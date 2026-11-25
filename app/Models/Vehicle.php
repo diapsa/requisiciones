@@ -9,8 +9,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * @property string $tank_capacity_liters
- * @property string $km_per_liter
+ * The decimal:2 casts always give numeric strings, such as "15.00".
+ *
+ * @property numeric-string $tank_capacity_liters
+ * @property numeric-string $km_per_liter
  */
 #[Fillable(['model', 'plate_number', 'tank_capacity_liters', 'km_per_liter', 'is_active'])]
 class Vehicle extends Model
