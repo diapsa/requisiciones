@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\RequisitionStatus;
 use App\Models\BankAccount;
 use App\Models\BusinessUnit;
 use App\Models\Department;
@@ -36,7 +37,7 @@ class RequisitionFactory extends Factory
             'requested_on' => now()->toDateString(),
             'starts_on' => now()->addDays(3)->toDateString(),
             'ends_on' => now()->addDays(5)->toDateString(),
-            'status' => 'draft',
+            'status' => RequisitionStatus::Draft,
         ];
     }
 }

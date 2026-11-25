@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\RequisitionStatus;
 use Database\Factories\RequisitionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
+ * @property RequisitionStatus $status
  * @property string|null $approved_amount
  */
 #[Fillable(['number', 'sequence', 'suffix', 'parent_id', 'requester_id', 'bank_account_id', 'department_id', 'business_unit_id', 'project_id', 'service_description', 'service_location', 'requested_on', 'starts_on', 'ends_on', 'status', 'approved_amount', 'submitted_at', 'terms_accepted_at'])]
@@ -28,6 +30,7 @@ class Requisition extends Model
             'requested_on' => 'date',
             'starts_on' => 'date',
             'ends_on' => 'date',
+            'status' => RequisitionStatus::class,
             'approved_amount' => 'decimal:2',
             'submitted_at' => 'datetime',
             'terms_accepted_at' => 'datetime',
