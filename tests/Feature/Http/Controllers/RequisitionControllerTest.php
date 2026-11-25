@@ -1,0 +1,311 @@
+<?php
+
+namespace Tests\Feature\Http\Controllers;
+
+use App\Enums\RequisitionStatus;
+use App\Enums\Role;
+use App\Models\BankAccount;
+use App\Models\BusinessUnit;
+use App\Models\Department;
+use App\Models\Project;
+use App\Models\Requisition;
+use App\Models\User;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+class RequisitionControllerTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_guests_are_redirected_to_the_login_page(): void
+    {
+        $this->get(route('requisitions.index'))->assertRedirect(route('login'));
+    }
+
+    public function test_forbids_users_without_the_create_requisitions_permission(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get(route('requisitions.index'))
+            ->assertForbidden();
+    }
+
+    public function test_a_requester_only_lists_their_own_requisitions_even_when_asking_for_all(): void
+    {
+        $requester = $this->userWithRole(Role::Requester);
+        Requisition::factory()->for($requester, 'requester')->create([
+            'number' => '001_SALT_CLIENTE',
+            'approved_amount' => '1500.50',
+        ]);
+        Requisition::factory()->create();
+
+        $this->actingAs($requester)
+            ->get(route('requisitions.index', ['scope' => 'all']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('requisitions/index')
+                ->where('scope', 'own')
+                ->where('scopes', [['value' => 'own', 'label' => 'Mías']])
+                ->has('requisitions', 1)
+                ->where('requisitions.0.number', '001_SALT_CLIENTE')
+                ->where('requisitions.0.status', 'draft')
+                ->where('requisitions.0.status_label', 'Borrador')
+                ->where('requisitions.0.total', '1500.50')
+                ->has('formOptions.bankAccounts', 1)
+            );
+    }
+
+    public function test_managers_and_administrators_list_every_requisition_by_default(): void
+    {
+        Requisition::factory()->for(User::factory()->create(['name' => 'Daniel Herrera']), 'requester')->create();
+        Requisition::factory()->create();
+
+        foreach ([$this->userWithRole(Role::Manager), $this->userWithRole(Role::Admin)] as $viewer) {
+            $this->actingAs($viewer)
+                ->get(route('requisitions.index'))
+                ->assertInertia(fn (Assert $page) => $page
+                    ->where('scope', 'all')
+                    ->where('scopes.0.value', 'all')
+                    ->where('scopes.1.value', 'own')
+                    ->has('requisitions', 2)
+                    ->where('requisitions.1.requester', 'Daniel Herrera')
+                );
+
+            $this->actingAs($viewer)
+                ->get(route('requisitions.index', ['scope' => 'own']))
+                ->assertInertia(fn (Assert $page) => $page->has('requisitions', 0));
+        }
+    }
+
+    public function test_a_coordinator_lists_their_teams_requisitions_but_not_other_teams(): void
+    {
+        $coordinator = $this->userWithRole(Role::Coordinator);
+        $teamMember = $this->userWithRole(Role::Requester, ['coordinator_id' => $coordinator->id]);
+        $teamRequisition = Requisition::factory()->for($teamMember, 'requester')->create();
+        Requisition::factory()->create();
+
+        $this->actingAs($coordinator)
+            ->get(route('requisitions.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('scope', 'own')
+                ->where('scopes.1', ['value' => 'team', 'label' => 'De mi equipo'])
+                ->has('requisitions', 0)
+            );
+
+        $this->actingAs($coordinator)
+            ->get(route('requisitions.index', ['scope' => 'team']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('scope', 'team')
+                ->has('requisitions', 1)
+                ->where('requisitions.0.number', $teamRequisition->number)
+            );
+    }
+
+    public function test_the_new_requisition_dialog_offers_only_the_active_bank_accounts_of_the_requester(): void
+    {
+        $requester = $this->userWithRole(Role::Requester);
+        $bankAccount = BankAccount::factory()->for($requester)->create(['bank_name' => 'BBVA', 'account_number' => '002010077777777771']);
+        BankAccount::factory()->for($requester)->create(['is_active' => false]);
+        BankAccount::factory()->create();
+
+        $this->actingAs($requester)
+            ->get(route('requisitions.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('formOptions.bankAccounts', 1)
+                ->where('formOptions.bankAccounts.0', ['id' => $bankAccount->id, 'label' => 'BBVA ••••7771'])
+                ->has('formOptions.businessUnits')
+                ->has('formOptions.projects')
+                ->has('formOptions.departments')
+            );
+    }
+
+    public function test_creates_a_draft_with_the_next_folio(): void
+    {
+        $requester = $this->userWithRole(Role::Requester);
+        $bankAccount = BankAccount::factory()->for($requester)->create();
+        Requisition::factory()->create(['sequence' => 88])->delete();
+
+        $response = $this->actingAs($requester)->post(route('requisitions.store'), $this->validPayload($bankAccount));
+
+        $requisition = Requisition::query()->where('requester_id', $requester->id)->sole();
+        $response->assertSessionHasNoErrors()
+            ->assertRedirect(route('requisitions.show', $requisition))
+            ->assertInertiaFlash('toast.message', 'Se creó el borrador 089_SALT_CLIENTE.');
+
+        $this->assertSame('089_SALT_CLIENTE', $requisition->number);
+        $this->assertSame(89, $requisition->sequence);
+        $this->assertSame(RequisitionStatus::Draft, $requisition->status);
+        $this->assertSame(today()->toDateString(), $requisition->requested_on->toDateString());
+        $this->assertSame('0.00', $requisition->approved_amount);
+        $this->assertSame('Revisión de equipo en planta', $requisition->service_description);
+    }
+
+    /**
+     * @param  array<string, string>  $overrides
+     */
+    #[DataProvider('invalidRequisitions')]
+    public function test_rejects_invalid_trip_data(array $overrides, string $field, string $message): void
+    {
+        $requester = $this->userWithRole(Role::Requester);
+        $bankAccount = BankAccount::factory()->for($requester)->create();
+
+        $this->actingAs($requester)
+            ->post(route('requisitions.store'), [...$this->validPayload($bankAccount), ...$overrides])
+            ->assertSessionHasErrors([$field => $message]);
+
+        $this->assertDatabaseCount('requisitions', 0);
+    }
+
+    /**
+     * @return array<string, array{array<string, string>, string, string}>
+     */
+    public static function invalidRequisitions(): array
+    {
+        return [
+            'missing business unit' => [['business_unit_id' => ''], 'business_unit_id', 'Elige la unidad de negocio.'],
+            'unknown project' => [['project_id' => '999'], 'project_id', 'Elige un proyecto de la lista.'],
+            'missing description' => [['service_description' => ''], 'service_description', 'Describe el servicio.'],
+            'ends before it starts' => [['starts_on' => '2026-12-10', 'ends_on' => '2026-12-09'], 'ends_on', 'La fecha de fin no puede ser anterior a la de inicio.'],
+        ];
+    }
+
+    public function test_rejects_a_bank_account_that_is_not_an_active_account_of_the_requester(): void
+    {
+        $requester = $this->userWithRole(Role::Requester);
+        $inactiveAccount = BankAccount::factory()->for($requester)->create(['is_active' => false]);
+        $someoneElsesAccount = BankAccount::factory()->create();
+
+        foreach ([$inactiveAccount, $someoneElsesAccount] as $bankAccount) {
+            $this->actingAs($requester)
+                ->post(route('requisitions.store'), $this->validPayload($bankAccount))
+                ->assertSessionHasErrors(['bank_account_id' => 'Elige una de las cuentas activas del solicitante.']);
+        }
+
+        $this->assertDatabaseCount('requisitions', 0);
+    }
+
+    public function test_the_requester_sees_their_draft_and_can_edit_it(): void
+    {
+        $requester = $this->userWithRole(Role::Requester);
+        $requisition = Requisition::factory()->for($requester, 'requester')->create();
+
+        $this->actingAs($requester)
+            ->get(route('requisitions.show', $requisition))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('requisitions/show')
+                ->where('requisition.number', $requisition->number)
+                ->where('can.update', true)
+                ->where('can.delete', true)
+                ->where('editForm.values.id', $requisition->id)
+                ->where('editForm.values.sequence', $requisition->sequence)
+                ->has('editForm.options.bankAccounts', 1)
+            );
+    }
+
+    public function test_the_coordinator_of_the_requester_and_a_manager_can_see_it_but_not_edit_it(): void
+    {
+        $coordinator = $this->userWithRole(Role::Coordinator);
+        $requester = $this->userWithRole(Role::Requester, ['coordinator_id' => $coordinator->id]);
+        $requisition = Requisition::factory()->for($requester, 'requester')->create();
+
+        foreach ([$coordinator, $this->userWithRole(Role::Manager)] as $viewer) {
+            $this->actingAs($viewer)
+                ->get(route('requisitions.show', $requisition))
+                ->assertOk()
+                ->assertInertia(fn (Assert $page) => $page
+                    ->where('can.update', false)
+                    ->where('can.delete', false)
+                    ->where('editForm', null)
+                );
+        }
+    }
+
+    public function test_other_requesters_and_coordinators_cannot_see_it(): void
+    {
+        $requisition = Requisition::factory()->create();
+
+        foreach ([$this->userWithRole(Role::Requester), $this->userWithRole(Role::Coordinator)] as $outsider) {
+            $this->actingAs($outsider)
+                ->get(route('requisitions.show', $requisition))
+                ->assertForbidden();
+        }
+    }
+
+    public function test_updates_a_draft_and_its_folio_keeps_the_consecutive(): void
+    {
+        $requester = $this->userWithRole(Role::Requester);
+        $bankAccount = BankAccount::factory()->for($requester)->create();
+        $requisition = Requisition::factory()->for($requester, 'requester')->for($bankAccount)->create(['sequence' => 89]);
+
+        $this->actingAs($requester)
+            ->put(route('requisitions.update', $requisition), [
+                ...$this->validPayload($bankAccount),
+                'project_id' => (string) Project::factory()->create(['code' => 'OTRO'])->id,
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('requisitions.show', $requisition));
+
+        $this->assertSame('089_SALT_OTRO', $requisition->refresh()->number);
+    }
+
+    public function test_a_sent_requisition_or_someone_elses_draft_cannot_be_changed_or_deleted(): void
+    {
+        $requester = $this->userWithRole(Role::Requester);
+        $bankAccount = BankAccount::factory()->for($requester)->create();
+        $submitted = Requisition::factory()->for($requester, 'requester')->for($bankAccount)->create(['status' => RequisitionStatus::Submitted]);
+        $someoneElsesDraft = Requisition::factory()->create();
+
+        $this->actingAs($requester)
+            ->get(route('requisitions.show', $submitted))
+            ->assertInertia(fn (Assert $page) => $page->where('editForm', null));
+
+        foreach ([$submitted, $someoneElsesDraft] as $requisition) {
+            $this->actingAs($requester)->put(route('requisitions.update', $requisition), $this->validPayload($bankAccount))->assertForbidden();
+            $this->actingAs($requester)->delete(route('requisitions.destroy', $requisition))->assertForbidden();
+            $this->assertNotSoftDeleted($requisition);
+        }
+    }
+
+    public function test_deletes_a_draft_without_freeing_its_folio(): void
+    {
+        $requester = $this->userWithRole(Role::Requester);
+        $requisition = Requisition::factory()->for($requester, 'requester')->create();
+
+        $this->actingAs($requester)
+            ->delete(route('requisitions.destroy', $requisition))
+            ->assertRedirect(route('requisitions.index'))
+            ->assertInertiaFlash('toast.type', 'success');
+
+        $this->assertSoftDeleted($requisition);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function validPayload(BankAccount $bankAccount): array
+    {
+        return [
+            'business_unit_id' => (string) BusinessUnit::query()->firstOrCreate(['code' => 'SALT'], ['name' => 'Saltillo'])->id,
+            'project_id' => (string) Project::query()->firstOrCreate(['code' => 'CLIENTE'], ['name' => 'Cliente'])->id,
+            'department_id' => (string) Department::factory()->create()->id,
+            'bank_account_id' => (string) $bankAccount->id,
+            'service_description' => 'Revisión de equipo en planta',
+            'starts_on' => '2026-12-07',
+            'ends_on' => '2026-12-09',
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function userWithRole(Role $role, array $attributes = []): User
+    {
+        $this->seed(RolePermissionSeeder::class);
+
+        return User::factory()->create($attributes)->assignRole($role);
+    }
+}

@@ -7,6 +7,7 @@ use App\Http\Controllers\ExpenseRateController;
 use App\Http\Controllers\ExpenseTypeController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\RequisitionController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserInvitationController;
 use App\Http\Controllers\VehicleController;
@@ -25,6 +26,10 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');
+
+    Route::middleware('can:create requisitions')->group(function () {
+        Route::resource('requisitions', RequisitionController::class)->except(['create', 'edit']);
+    });
 
     Route::middleware('can:manage catalogs')->group(function () {
         Route::resource('departments', DepartmentController::class)->only(['index', 'store', 'update', 'destroy']);

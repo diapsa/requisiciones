@@ -46,6 +46,7 @@ import { index as departmentsIndex } from '@/routes/departments';
 import { index as expenseRatesIndex } from '@/routes/expense-rates';
 import { index as expenseTypesIndex } from '@/routes/expense-types';
 import { index as projectsIndex } from '@/routes/projects';
+import { index as requisitionsIndex } from '@/routes/requisitions';
 import { index as usersIndex } from '@/routes/users';
 import { index as vehiclesIndex } from '@/routes/vehicles';
 import type { NavItem } from '@/types';
@@ -58,8 +59,13 @@ const mainNavItems: NavItem[] = [
     },
 ];
 
+const requisitionsNavItem: NavItem = {
+    title: 'Requisiciones',
+    href: requisitionsIndex(),
+    icon: ClipboardList,
+};
+
 const upcomingNavItems = [
-    { title: 'Requisiciones', icon: ClipboardList },
     { title: 'Autorizaciones', icon: ClipboardCheck },
     { title: 'Comprobaciones', icon: ReceiptText },
     { title: 'Depósitos y saldos', icon: Wallet },
@@ -116,6 +122,9 @@ export function AppSidebar() {
     const { auth } = usePage().props;
     const canManageCatalogs = auth.permissions.includes('manage catalogs');
     const canManageUsers = auth.permissions.includes('manage users');
+    const canCreateRequisitions = auth.permissions.includes(
+        'create requisitions',
+    );
 
     return (
         <Sidebar collapsible="icon" variant="inset">
@@ -141,6 +150,9 @@ export function AppSidebar() {
                 <SidebarGroup className="px-2 py-0">
                     <SidebarGroupLabel>Operación</SidebarGroupLabel>
                     <SidebarMenu>
+                        {canCreateRequisitions && (
+                            <NavMainItem item={requisitionsNavItem} />
+                        )}
                         {upcomingNavItems.map(({ title, icon: Icon }) => (
                             <SidebarMenuItem key={title}>
                                 <SidebarMenuButton
