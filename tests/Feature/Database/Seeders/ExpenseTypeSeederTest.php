@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Database\Seeders;
 
+use App\Enums\CalculationMethod;
 use App\Models\ExpenseType;
 use Database\Seeders\ExpenseTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -19,7 +20,7 @@ class ExpenseTypeSeederTest extends TestCase
 
         $this->assertCount(13, $expenseTypes);
         $this->assertSame('fuel', $expenseTypes->first()->code);
-        $this->assertSame('fuel_by_distance', $expenseTypes->first()->calculation_method);
+        $this->assertSame(CalculationMethod::FuelByDistance, $expenseTypes->first()->calculation_method);
         $this->assertSame('other', $expenseTypes->last()->code);
         $this->assertFalse($expenseTypes->firstWhere('code', 'airfare')->is_requestable);
         $this->assertTrue($expenseTypes->firstWhere('code', 'lodging')->is_requestable);

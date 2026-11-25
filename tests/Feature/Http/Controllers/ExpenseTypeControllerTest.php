@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Http\Controllers;
 
+use App\Enums\CalculationMethod;
 use App\Models\ExpenseRate;
 use App\Models\ExpenseType;
 use App\Models\RequisitionItem;
@@ -139,7 +140,7 @@ class ExpenseTypeControllerTest extends TestCase
             ->assertRedirect(route('expense-types.index'))
             ->assertInertiaFlash('toast.type', 'success');
 
-        $this->assertSame('per_night', $expenseType->refresh()->calculation_method);
+        $this->assertSame(CalculationMethod::PerNight, $expenseType->refresh()->calculation_method);
     }
 
     public function test_rejects_changing_the_code_to_another_expense_types_code(): void
