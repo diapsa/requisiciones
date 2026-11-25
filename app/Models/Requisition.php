@@ -11,10 +11,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
 /**
  * @property RequisitionStatus $status
+ * @property Carbon $requested_on
+ * @property Carbon $starts_on
+ * @property Carbon $ends_on
  * @property string|null $approved_amount
+ * @property Carbon|null $submitted_at
+ * @property Carbon|null $terms_accepted_at
  */
 #[Fillable(['number', 'sequence', 'suffix', 'parent_id', 'requester_id', 'bank_account_id', 'department_id', 'business_unit_id', 'project_id', 'service_description', 'service_location', 'requested_on', 'starts_on', 'ends_on', 'status', 'approved_amount', 'submitted_at', 'terms_accepted_at'])]
 class Requisition extends Model
@@ -35,6 +41,25 @@ class Requisition extends Model
             'submitted_at' => 'datetime',
             'terms_accepted_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Folio as in the Excel files: consecutive_UNIT_PROJECT[_suffix], for example 089_SALT_CLIENTE.
+     * Reads the codes by id, so it follows a business unit or project that was just changed.
+     */
+    public function folio(): string
+    {
+        $parts = [
+            str_pad((string) $this->sequence, 3, '0', STR_PAD_LEFT),
+            BusinessUnit::query()->findOrFail($this->business_unit_id)->code,
+            Project::query()->findOrFail($this->project_id)->code,
+        ];
+
+        if ($this->suffix !== null) {
+            $parts[] = $this->suffix;
+        }
+
+        return implode('_', $parts);
     }
 
     /** @return BelongsTo<Requisition, $this> */

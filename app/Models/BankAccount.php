@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 #[Fillable(['user_id', 'bank_name', 'account_holder', 'account_type', 'account_number', 'bank_city', 'branch_number', 'is_active'])]
 class BankAccount extends Model
@@ -28,6 +29,14 @@ class BankAccount extends Model
             'account_number' => 'encrypted',
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * Bank and last four digits, for example "BBVA ••••4321". The full number never leaves the server.
+     */
+    public function label(): string
+    {
+        return $this->bank_name.' ••••'.Str::substr($this->account_number, -4);
     }
 
     /** @return BelongsTo<User, $this> */
