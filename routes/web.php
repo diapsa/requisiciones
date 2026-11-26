@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AuthorizationController;
 use App\Http\Controllers\BankAccountController;
 use App\Http\Controllers\BusinessUnitController;
 use App\Http\Controllers\DepartmentController;
@@ -8,6 +9,7 @@ use App\Http\Controllers\ExpenseTypeController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\RequisitionController;
+use App\Http\Controllers\RequisitionDecisionController;
 use App\Http\Controllers\RequisitionItemController;
 use App\Http\Controllers\RequisitionSubmissionController;
 use App\Http\Controllers\UserController;
@@ -33,6 +35,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('requisitions', RequisitionController::class)->except(['create', 'edit']);
         Route::resource('requisitions.items', RequisitionItemController::class)->only(['store', 'update', 'destroy'])->scoped();
         Route::post('requisitions/{requisition}/submission', [RequisitionSubmissionController::class, 'store'])->name('requisitions.submission.store');
+        Route::post('requisitions/{requisition}/decision', [RequisitionDecisionController::class, 'store'])->name('requisitions.decision.store');
+        Route::get('authorizations', [AuthorizationController::class, 'index'])->name('authorizations.index');
     });
 
     Route::middleware('can:manage catalogs')->group(function () {

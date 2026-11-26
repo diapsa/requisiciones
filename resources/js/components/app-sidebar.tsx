@@ -40,6 +40,7 @@ import {
 } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { dashboard } from '@/routes';
+import { index as authorizationsIndex } from '@/routes/authorizations';
 import { index as bankAccountsIndex } from '@/routes/bank-accounts';
 import { index as businessUnitsIndex } from '@/routes/business-units';
 import { index as departmentsIndex } from '@/routes/departments';
@@ -65,8 +66,13 @@ const requisitionsNavItem: NavItem = {
     icon: ClipboardList,
 };
 
+const authorizationsNavItem: NavItem = {
+    title: 'Autorizaciones',
+    href: authorizationsIndex(),
+    icon: ClipboardCheck,
+};
+
 const upcomingNavItems = [
-    { title: 'Autorizaciones', icon: ClipboardCheck },
     { title: 'Comprobaciones', icon: ReceiptText },
     { title: 'Depósitos y saldos', icon: Wallet },
     { title: 'Reportes', icon: ChartColumn },
@@ -125,6 +131,9 @@ export function AppSidebar() {
     const canCreateRequisitions = auth.permissions.includes(
         'create requisitions',
     );
+    const canAuthorize =
+        auth.permissions.includes('approve team requisitions') ||
+        auth.permissions.includes('approve requisitions');
 
     return (
         <Sidebar collapsible="icon" variant="inset">
@@ -152,6 +161,9 @@ export function AppSidebar() {
                     <SidebarMenu>
                         {canCreateRequisitions && (
                             <NavMainItem item={requisitionsNavItem} />
+                        )}
+                        {canAuthorize && (
+                            <NavMainItem item={authorizationsNavItem} />
                         )}
                         {upcomingNavItems.map(({ title, icon: Icon }) => (
                             <SidebarMenuItem key={title}>

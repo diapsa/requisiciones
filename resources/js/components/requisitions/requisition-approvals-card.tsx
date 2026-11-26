@@ -2,7 +2,7 @@ import { CircleCheck, CircleDashed, CircleX, Undo2 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import type { RequisitionApproval, RequisitionStatus } from '@/types';
+import type { RequisitionApproval } from '@/types';
 
 const decisionAppearances: Record<
     RequisitionApproval['decision'],
@@ -31,13 +31,11 @@ const decidedAtFormatter = new Intl.DateTimeFormat('es-MX', {
  */
 export function RequisitionApprovalsCard({
     approvals,
-    status,
+    pendingStage,
 }: {
     approvals: RequisitionApproval[];
-    status: RequisitionStatus;
+    pendingStage: string | null;
 }) {
-    const isWaiting = status === 'submitted';
-
     return (
         <Card>
             <CardHeader>
@@ -83,14 +81,10 @@ export function RequisitionApprovalsCard({
                         );
                     })}
 
-                    {isWaiting && (
+                    {pendingStage && (
                         <li className="flex gap-3 text-sm text-muted-foreground">
                             <CircleDashed className="mt-0.5 size-5 shrink-0" />
-                            <p>
-                                {approvals.length === 0
-                                    ? 'En espera de la autorización del coordinador.'
-                                    : 'En espera de la autorización final del gerente.'}
-                            </p>
+                            <p>En espera de la decisión: {pendingStage}.</p>
                         </li>
                     )}
                 </ol>

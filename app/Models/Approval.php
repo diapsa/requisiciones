@@ -4,17 +4,17 @@ namespace App\Models;
 
 use App\Enums\ApprovalDecision;
 use App\Enums\ApprovalStage;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
-use Illuminate\Support\Carbon;
 
 /**
  * @property ApprovalStage $stage
  * @property ApprovalDecision $decision
  * @property string|null $comments
- * @property Carbon $decided_at
+ * @property CarbonImmutable $decided_at
  */
 #[Fillable(['approvable_type', 'approvable_id', 'approver_id', 'stage', 'decision', 'comments', 'decided_at'])]
 class Approval extends Model

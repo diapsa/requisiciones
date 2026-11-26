@@ -154,9 +154,11 @@ class RequisitionController extends Controller
                     'comments' => $approval->comments,
                     'decided_at' => $approval->decided_at->toIso8601String(),
                 ]),
+            'pendingStage' => $requisition->currentApprovalStage()?->label(),
             'can' => [
                 'update' => $canUpdate,
                 'delete' => Gate::allows('delete', $requisition),
+                'decide' => $requisition->currentApprovalStage() !== null && Gate::allows('decide', $requisition),
             ],
             'itemForm' => $canUpdate ? $this->itemFormOptions($requisition) : null,
             'editForm' => $canUpdate ? [

@@ -2,26 +2,31 @@
 
 namespace App\Models;
 
+use App\Enums\ApprovalDecision;
+use App\Enums\ApprovalStage;
 use App\Enums\RequisitionStatus;
+use App\Enums\Role;
 use Brick\Math\BigDecimal;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Database\Factories\RequisitionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Carbon;
 
 /**
  * @property RequisitionStatus $status
- * @property Carbon $requested_on
- * @property Carbon $starts_on
- * @property Carbon $ends_on
+ * @property CarbonImmutable $requested_on
+ * @property CarbonImmutable $starts_on
+ * @property CarbonImmutable $ends_on
  * @property string|null $approved_amount
- * @property Carbon|null $submitted_at
- * @property Carbon|null $terms_accepted_at
+ * @property CarbonImmutable|null $submitted_at
+ * @property CarbonImmutable|null $terms_accepted_at
  */
 #[Fillable(['number', 'sequence', 'suffix', 'parent_id', 'requester_id', 'bank_account_id', 'department_id', 'business_unit_id', 'project_id', 'service_description', 'service_location', 'requested_on', 'starts_on', 'ends_on', 'status', 'approved_amount', 'submitted_at', 'terms_accepted_at'])]
 class Requisition extends Model
@@ -42,6 +47,57 @@ class Requisition extends Model
             'submitted_at' => 'datetime',
             'terms_accepted_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Who has to decide next on a sent requisition: the coordinator first, then the manager.
+     * Only the decisions since it was last sent count, because a returned requisition starts over.
+     */
+    public function currentApprovalStage(): ?ApprovalStage
+    {
+        if ($this->status !== RequisitionStatus::Submitted) {
+            return null;
+        }
+
+        $approvedByCoordinator = $this->approvals()
+            ->where('stage', ApprovalStage::Coordinator)
+            ->where('decision', ApprovalDecision::Approved)
+            ->when($this->submitted_at, fn (Builder $query, CarbonInterface $submittedAt) => $query->where('decided_at', '>=', $submittedAt))
+            ->exists();
+
+        return $approvedByCoordinator ? ApprovalStage::Manager : ApprovalStage::Coordinator;
+    }
+
+    /**
+     * Sent requisitions waiting for the user's decision: their team's for a coordinator, the ones the
+     * coordinator already authorized for a manager, and all of them for an administrator.
+     * Nobody is asked to decide on their own requisitions.
+     *
+     * @param  Builder<Requisition>  $query
+     */
+    public function scopeAwaitingDecisionBy(Builder $query, User $user): void
+    {
+        $query->where('status', RequisitionStatus::Submitted)->where('requester_id', '!=', $user->id);
+
+        $approvedByCoordinator = fn (Builder $approvals) => $approvals
+            ->where('stage', ApprovalStage::Coordinator)
+            ->where('decision', ApprovalDecision::Approved)
+            ->where(fn (Builder $sinceSent) => $sinceSent
+                ->whereNull('requisitions.submitted_at')
+                ->orWhereColumn('approvals.decided_at', '>=', 'requisitions.submitted_at'));
+
+        if ($user->hasRole(Role::Admin)) {
+            return;
+        }
+
+        if ($user->can('approve requisitions')) {
+            $query->whereHas('approvals', $approvedByCoordinator);
+
+            return;
+        }
+
+        $query->whereRelation('requester', 'coordinator_id', $user->id)
+            ->whereDoesntHave('approvals', $approvedByCoordinator);
     }
 
     /**

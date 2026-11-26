@@ -168,3 +168,19 @@ export type RequisitionApproval = {
     comments: string | null;
     decided_at: string;
 };
+
+/**
+ * A sent requisition waiting for the signed-in user's decision.
+ */
+export type AuthorizationListItem = {
+    id: number;
+    number: string;
+    requester: string | null;
+    project: Pick<CodeOption, 'code' | 'name'> | null;
+    service_description: string;
+    starts_on: string;
+    ends_on: string;
+    submitted_at: string | null;
+    stage: string | null;
+    total: string;
+};

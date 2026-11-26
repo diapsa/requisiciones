@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\ApprovalStage;
 use App\Enums\RequisitionStatus;
 use App\Models\Requisition;
 use App\Models\User;
@@ -36,5 +37,22 @@ class RequisitionPolicy
     public function delete(User $user, Requisition $requisition): bool
     {
         return $this->update($user, $requisition);
+    }
+
+    /**
+     * Whoever's turn it is: the requester's coordinator first, then a manager. Nobody decides on their own requisition.
+     */
+    public function decide(User $user, Requisition $requisition): bool
+    {
+        if ($requisition->requester_id === $user->id) {
+            return false;
+        }
+
+        return match ($requisition->currentApprovalStage()) {
+            ApprovalStage::Coordinator => $user->can('approve team requisitions')
+                && $requisition->requester?->coordinator_id === $user->id,
+            ApprovalStage::Manager => $user->can('approve requisitions'),
+            ApprovalStage::DepositConfirmation, null => false,
+        };
     }
 }

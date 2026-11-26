@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { destroy } from '@/actions/App/Http/Controllers/RequisitionController';
 import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog';
 import { RequisitionApprovalsCard } from '@/components/requisitions/requisition-approvals-card';
+import { RequisitionDecisionCard } from '@/components/requisitions/requisition-decision-card';
 import { RequisitionFormDialog } from '@/components/requisitions/requisition-form-dialog';
 import { RequisitionItemsCard } from '@/components/requisitions/requisition-items-card';
 import { RequisitionStatusBadge } from '@/components/requisitions/requisition-status-badge';
@@ -37,6 +38,7 @@ export default function RequisitionsShow({
     requisition,
     items,
     approvals,
+    pendingStage,
     can,
     editForm,
     itemForm,
@@ -44,7 +46,8 @@ export default function RequisitionsShow({
     requisition: RequisitionDetail;
     items: RequisitionItem[];
     approvals: RequisitionApproval[];
-    can: { update: boolean; delete: boolean };
+    pendingStage: string | null;
+    can: { update: boolean; delete: boolean; decide: boolean };
     editForm: {
         options: RequisitionFormOptions;
         values: RequisitionFormValues;
@@ -117,6 +120,15 @@ export default function RequisitionsShow({
                     )}
                 </header>
 
+                {can.decide && pendingStage && (
+                    <RequisitionDecisionCard
+                        requisitionId={requisition.id}
+                        number={requisition.number}
+                        total={requisition.total}
+                        stage={pendingStage}
+                    />
+                )}
+
                 <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)]">
                     <Card>
                         <CardHeader>
@@ -185,11 +197,10 @@ export default function RequisitionsShow({
                     itemForm={itemForm}
                 />
 
-                {(approvals.length > 0 ||
-                    requisition.status === 'submitted') && (
+                {(approvals.length > 0 || pendingStage) && (
                     <RequisitionApprovalsCard
                         approvals={approvals}
-                        status={requisition.status}
+                        pendingStage={pendingStage}
                     />
                 )}
             </div>
