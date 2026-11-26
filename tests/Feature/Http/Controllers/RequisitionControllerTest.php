@@ -2,14 +2,21 @@
 
 namespace Tests\Feature\Http\Controllers;
 
+use App\Enums\ApprovalDecision;
+use App\Enums\ApprovalStage;
+use App\Enums\CalculationMethod;
 use App\Enums\RequisitionStatus;
 use App\Enums\Role;
 use App\Models\BankAccount;
 use App\Models\BusinessUnit;
 use App\Models\Department;
+use App\Models\ExpenseRate;
+use App\Models\ExpenseType;
 use App\Models\Project;
 use App\Models\Requisition;
+use App\Models\RequisitionItem;
 use App\Models\User;
+use App\Models\Vehicle;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -206,11 +213,51 @@ class RequisitionControllerTest extends TestCase
             );
     }
 
+    public function test_the_draft_offers_requestable_expense_types_with_their_rates_in_force_and_the_active_vehicles(): void
+    {
+        $requester = $this->userWithRole(Role::Requester);
+        $requisition = Requisition::factory()->for($requester, 'requester')->create([
+            'requested_on' => today(),
+            'starts_on' => today()->addDays(3),
+            'ends_on' => today()->addDays(5),
+        ]);
+        $notRequestable = ExpenseType::factory()->create(['is_requestable' => false]);
+        RequisitionItem::factory()->for($requisition)->for($notRequestable)->create(['amount' => '340.00']);
+        $meals = ExpenseType::factory()->create(['name' => 'Comida', 'calculation_method' => CalculationMethod::PerPersonMeals]);
+        ExpenseRate::factory()->for($meals)->create(['name' => 'Comida o cena', 'amount' => '170.00', 'valid_from' => today()->subMonth(), 'valid_until' => null]);
+        ExpenseRate::factory()->for($meals)->create(['name' => 'Tarifa anterior', 'valid_from' => today()->subYear(), 'valid_until' => today()->subDay()]);
+        ExpenseRate::factory()->for($meals)->create(['name' => 'Tarifa futura', 'valid_from' => today()->addMonth()]);
+        Vehicle::factory()->create(['model' => 'Nissan Versa']);
+        Vehicle::factory()->inactive()->create();
+
+        $this->actingAs($requester)
+            ->get(route('requisitions.show', $requisition))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('items', 1)
+                ->where('items.0.amount', '340.00')
+                ->has('itemForm.expenseTypes', 1)
+                ->where('itemForm.expenseTypes.0.name', 'Comida')
+                ->where('itemForm.expenseTypes.0.calculation_method', 'per_person_meals')
+                ->has('itemForm.expenseTypes.0.rates', 1)
+                ->where('itemForm.expenseTypes.0.rates.0.amount', '170.00')
+                ->has('itemForm.vehicles', 1)
+                ->where('itemForm.vehicles.0.model', 'Nissan Versa')
+                ->where('itemForm.tripDays', 3)
+            );
+    }
+
     public function test_the_coordinator_of_the_requester_and_a_manager_can_see_it_but_not_edit_it(): void
     {
         $coordinator = $this->userWithRole(Role::Coordinator);
         $requester = $this->userWithRole(Role::Requester, ['coordinator_id' => $coordinator->id]);
-        $requisition = Requisition::factory()->for($requester, 'requester')->create();
+        $requisition = Requisition::factory()->for($requester, 'requester')->create(['status' => RequisitionStatus::Rejected]);
+        $requisition->approvals()->create([
+            'approver_id' => $coordinator->id,
+            'stage' => ApprovalStage::Coordinator,
+            'decision' => ApprovalDecision::Rejected,
+            'comments' => 'El cliente movió la visita.',
+            'decided_at' => now(),
+        ]);
 
         foreach ([$coordinator, $this->userWithRole(Role::Manager)] as $viewer) {
             $this->actingAs($viewer)
@@ -220,6 +267,11 @@ class RequisitionControllerTest extends TestCase
                     ->where('can.update', false)
                     ->where('can.delete', false)
                     ->where('editForm', null)
+                    ->where('itemForm', null)
+                    ->where('approvals.0.stage', 'Coordinador')
+                    ->where('approvals.0.decision', 'rejected')
+                    ->where('approvals.0.decision_label', 'Rechazó')
+                    ->where('approvals.0.comments', 'El cliente movió la visita.')
                 );
         }
     }

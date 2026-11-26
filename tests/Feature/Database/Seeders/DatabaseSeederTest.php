@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Database\Seeders;
 
+use App\Enums\ApprovalDecision;
+use App\Enums\ApprovalStage;
 use App\Enums\RequisitionStatus;
 use App\Models\Requisition;
 use App\Models\User;
@@ -80,8 +82,11 @@ class DatabaseSeederTest extends TestCase
         );
         $this->assertSame(['1074.93', '3026.93', '6610.00', '1640.93'], $requisitions->pluck('approved_amount')->all());
         $this->assertSame(['solicitante@requisiciones.test'], $requisitions->map(fn (Requisition $requisition) => $requisition->requester?->email)->unique()->values()->all());
-        $this->assertSame(['coordinator', 'manager'], $requisitions[0]->approvals()->orderBy('decided_at')->pluck('stage')->all());
-        $this->assertSame('rejected', $requisitions[1]->approvals()->sole()->decision);
+        $this->assertSame(
+            [ApprovalStage::Coordinator, ApprovalStage::Manager],
+            $requisitions[0]->approvals()->orderBy('decided_at')->get()->pluck('stage')->all(),
+        );
+        $this->assertSame(ApprovalDecision::Rejected, $requisitions[1]->approvals()->sole()->decision);
         $this->assertNull($requisitions[3]->submitted_at);
     }
 

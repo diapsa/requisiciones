@@ -78,6 +78,14 @@ class CalculateRequisitionItemTest extends TestCase
         (new CalculateRequisitionItem)->handle($method, $inputs);
     }
 
+    public function test_rejects_an_input_that_is_not_a_number(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The unit_price input must be a number.');
+
+        (new CalculateRequisitionItem)->handle(CalculationMethod::Fixed, ['unit_price' => 'cien', 'quantity' => 1]);
+    }
+
     /**
      * @return array<string, array{CalculationMethod, array<string, numeric-string|int>, string}>
      */

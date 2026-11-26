@@ -1,3 +1,5 @@
+import type { CalculationMethod } from './catalogs';
+
 export type RequisitionStatus =
     | 'draft'
     | 'submitted'
@@ -90,4 +92,79 @@ export type RequisitionDetail = {
     starts_on: string;
     ends_on: string;
     total: string;
+};
+
+/**
+ * An item of a requisition. Only the fields its calculation method uses are filled.
+ */
+export type RequisitionItem = {
+    id: number;
+    expense_type_id: number;
+    expense_type: string | null;
+    calculation_method: CalculationMethod | null;
+    vehicle_id: number | null;
+    vehicle: string | null;
+    description: string | null;
+    origin: string | null;
+    destination: string | null;
+    distance_km: string | null;
+    tank_capacity_liters: string | null;
+    km_per_liter: string | null;
+    fuel_price_per_liter: string | null;
+    people_count: number | null;
+    days: number | null;
+    meals_per_day: number | null;
+    unit_price: string;
+    quantity: string;
+    unit: string;
+    amount: string;
+};
+
+export type ExpenseRateOption = {
+    id: number;
+    name: string;
+    amount: string;
+};
+
+export type RequestableExpenseType = {
+    id: number;
+    name: string;
+    calculation_method: CalculationMethod;
+    default_unit: string;
+    rates: ExpenseRateOption[];
+};
+
+export type VehicleOption = {
+    id: number;
+    model: string;
+    plate_number: string | null;
+    tank_capacity_liters: string;
+    km_per_liter: string;
+};
+
+/**
+ * What the item dialog needs: expense types with their rates in force, active vehicles and the trip length.
+ */
+export type RequisitionItemFormOptions = {
+    expenseTypes: RequestableExpenseType[];
+    vehicles: VehicleOption[];
+    tripDays: number;
+};
+
+/**
+ * A decision on the requisition, in the order it happened.
+ */
+export type RequisitionApproval = {
+    id: number;
+    stage: string;
+    decision:
+        | 'approved'
+        | 'rejected'
+        | 'returned'
+        | 'confirmed'
+        | 'not_received';
+    decision_label: string;
+    approver: string | null;
+    comments: string | null;
+    decided_at: string;
 };

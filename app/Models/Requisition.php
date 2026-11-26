@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\RequisitionStatus;
+use Brick\Math\BigDecimal;
 use Database\Factories\RequisitionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -41,6 +42,20 @@ class Requisition extends Model
             'submitted_at' => 'datetime',
             'terms_accepted_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Keep the total equal to the sum of the item amounts, added with exact decimals.
+     * Once authorized, the total stays fixed (docs/reglas-de-negocio.md#total-de-la-requisición).
+     */
+    public function refreshTotal(): void
+    {
+        $this->update([
+            'approved_amount' => (string) $this->items()->get()->reduce(
+                fn (BigDecimal $total, RequisitionItem $item): BigDecimal => $total->plus($item->amount),
+                BigDecimal::zero(),
+            ),
+        ]);
     }
 
     /**

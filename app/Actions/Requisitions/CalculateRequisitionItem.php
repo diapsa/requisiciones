@@ -4,6 +4,7 @@ namespace App\Actions\Requisitions;
 
 use App\Enums\CalculationMethod;
 use Brick\Math\BigRational;
+use Brick\Math\Exception\NumberFormatException;
 use Brick\Math\RoundingMode;
 use InvalidArgumentException;
 
@@ -15,10 +16,10 @@ class CalculateRequisitionItem
      * values, not from a rounded unit price. Values only become pesos and cents when they are returned,
      * because the columns store two decimals.
      *
-     * @param  array{unit_price?: numeric-string|int|null, quantity?: numeric-string|int|null, distance_km?: numeric-string|int|null, km_per_liter?: numeric-string|int|null, fuel_price_per_liter?: numeric-string|int|null, people_count?: int|null, days?: int|null, meals_per_day?: int|null}  $inputs
+     * @param  array{unit_price?: string|int|null, quantity?: string|int|null, distance_km?: string|int|null, km_per_liter?: string|int|null, fuel_price_per_liter?: string|int|null, people_count?: int|null, days?: int|null, meals_per_day?: int|null}  $inputs
      * @return array{unit_price: string, quantity: string, amount: string}
      *
-     * @throws InvalidArgumentException When an input the method needs is missing or is not greater than zero.
+     * @throws InvalidArgumentException When an input the method needs is missing, is not a number or is not greater than zero.
      */
     public function handle(CalculationMethod $method, array $inputs): array
     {
@@ -68,7 +69,7 @@ class CalculateRequisitionItem
     }
 
     /**
-     * @param  array<string, numeric-string|int|null>  $inputs
+     * @param  array<string, string|int|null>  $inputs
      *
      * @throws InvalidArgumentException
      */
@@ -76,10 +77,20 @@ class CalculateRequisitionItem
     {
         $value = $inputs[$key] ?? null;
 
-        if ($value === null || BigRational::of($value)->isNegativeOrZero()) {
+        if ($value === null) {
             throw new InvalidArgumentException("The {$key} input must be greater than zero.");
         }
 
-        return BigRational::of($value);
+        try {
+            $number = BigRational::of($value);
+        } catch (NumberFormatException) {
+            throw new InvalidArgumentException("The {$key} input must be a number.");
+        }
+
+        if ($number->isNegativeOrZero()) {
+            throw new InvalidArgumentException("The {$key} input must be greater than zero.");
+        }
+
+        return $number;
     }
 }

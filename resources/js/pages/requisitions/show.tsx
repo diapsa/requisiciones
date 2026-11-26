@@ -3,16 +3,21 @@ import { Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { destroy } from '@/actions/App/Http/Controllers/RequisitionController';
 import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog';
+import { RequisitionApprovalsCard } from '@/components/requisitions/requisition-approvals-card';
 import { RequisitionFormDialog } from '@/components/requisitions/requisition-form-dialog';
+import { RequisitionItemsCard } from '@/components/requisitions/requisition-items-card';
 import { RequisitionStatusBadge } from '@/components/requisitions/requisition-status-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { formatCurrency, formatDate } from '@/lib/catalogs';
 import { index, show } from '@/routes/requisitions';
 import type {
+    RequisitionApproval,
     RequisitionDetail,
     RequisitionFormOptions,
     RequisitionFormValues,
+    RequisitionItem,
+    RequisitionItemFormOptions,
 } from '@/types';
 
 const millisecondsPerDay = 24 * 60 * 60 * 1000;
@@ -29,15 +34,21 @@ function serviceDays(startsOn: string, endsOn: string): number {
 
 export default function RequisitionsShow({
     requisition,
+    items,
+    approvals,
     can,
     editForm,
+    itemForm,
 }: {
     requisition: RequisitionDetail;
+    items: RequisitionItem[];
+    approvals: RequisitionApproval[];
     can: { update: boolean; delete: boolean };
     editForm: {
         options: RequisitionFormOptions;
         values: RequisitionFormValues;
     } | null;
+    itemForm: RequisitionItemFormOptions | null;
 }) {
     const [isFormOpen, setIsFormOpen] = useState(false);
 
@@ -74,7 +85,7 @@ export default function RequisitionsShow({
                     </div>
 
                     {(can.update || can.delete) && (
-                        <div className="flex items-center gap-1">
+                        <div className="flex flex-wrap items-center gap-2">
                             {editForm && (
                                 <Button
                                     type="button"
@@ -158,16 +169,20 @@ export default function RequisitionsShow({
                     </Card>
                 </div>
 
-                <Card>
-                    <CardHeader>
-                        <h3 className="font-semibold">Partidas</h3>
-                    </CardHeader>
-                    <CardContent>
-                        <p className="rounded-lg border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
-                            Todavía no hay partidas.
-                        </p>
-                    </CardContent>
-                </Card>
+                <RequisitionItemsCard
+                    requisitionId={requisition.id}
+                    items={items}
+                    total={requisition.total}
+                    itemForm={itemForm}
+                />
+
+                {(approvals.length > 0 ||
+                    requisition.status === 'submitted') && (
+                    <RequisitionApprovalsCard
+                        approvals={approvals}
+                        status={requisition.status}
+                    />
+                )}
             </div>
 
             {editForm && (

@@ -7,13 +7,19 @@ use App\Actions\Requisitions\UpdateRequisition;
 use App\Enums\RequisitionScope;
 use App\Http\Requests\StoreRequisitionRequest;
 use App\Http\Requests\UpdateRequisitionRequest;
+use App\Models\Approval;
 use App\Models\BankAccount;
 use App\Models\BusinessUnit;
 use App\Models\Department;
+use App\Models\ExpenseRate;
+use App\Models\ExpenseType;
 use App\Models\Project;
 use App\Models\Requisition;
+use App\Models\RequisitionItem;
 use App\Models\User;
+use App\Models\Vehicle;
 use Illuminate\Container\Attributes\CurrentUser;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -109,10 +115,50 @@ class RequisitionController extends Controller
                 'ends_on' => $requisition->ends_on->toDateString(),
                 'total' => $requisition->approved_amount,
             ],
+            'items' => $requisition->items()
+                ->with(['expenseType:id,code,name,calculation_method', 'vehicle:id,model,plate_number'])
+                ->orderBy('id')
+                ->get()
+                ->map(fn (RequisitionItem $item): array => [
+                    'id' => $item->id,
+                    'expense_type_id' => $item->expense_type_id,
+                    'expense_type' => $item->expenseType?->name,
+                    'calculation_method' => $item->expenseType?->calculation_method->value,
+                    'vehicle_id' => $item->vehicle_id,
+                    'vehicle' => $item->vehicle?->model,
+                    'description' => $item->description,
+                    'origin' => $item->origin,
+                    'destination' => $item->destination,
+                    'distance_km' => $item->distance_km,
+                    'tank_capacity_liters' => $item->tank_capacity_liters,
+                    'km_per_liter' => $item->km_per_liter,
+                    'fuel_price_per_liter' => $item->fuel_price_per_liter,
+                    'people_count' => $item->people_count,
+                    'days' => $item->days,
+                    'meals_per_day' => $item->meals_per_day,
+                    'unit_price' => $item->unit_price,
+                    'quantity' => $item->quantity,
+                    'unit' => $item->unit,
+                    'amount' => $item->amount,
+                ]),
+            'approvals' => $requisition->approvals()
+                ->with('approver:id,name')
+                ->orderBy('decided_at')
+                ->get()
+                ->map(fn (Approval $approval): array => [
+                    'id' => $approval->id,
+                    'stage' => $approval->stage->label(),
+                    'decision' => $approval->decision->value,
+                    'decision_label' => $approval->decision->label(),
+                    'approver' => $approval->approver?->name,
+                    'comments' => $approval->comments,
+                    'decided_at' => $approval->decided_at->toIso8601String(),
+                ]),
             'can' => [
                 'update' => $canUpdate,
                 'delete' => Gate::allows('delete', $requisition),
             ],
+            'itemForm' => $canUpdate ? $this->itemFormOptions($requisition) : null,
             'editForm' => $canUpdate ? [
                 'options' => $this->formOptions($requisition->requester()->firstOrFail()),
                 'values' => [
@@ -176,6 +222,39 @@ class RequisitionController extends Controller
                     'id' => $bankAccount->id,
                     'label' => $bankAccount->label(),
                 ]),
+        ];
+    }
+
+    /**
+     * What the item dialog needs: the expense types that can be requested, with the rates in force on the
+     * request date, the active vehicles and how many days the trip lasts.
+     *
+     * @return array<string, mixed>
+     */
+    private function itemFormOptions(Requisition $requisition): array
+    {
+        return [
+            'expenseTypes' => ExpenseType::query()
+                ->where('is_requestable', true)
+                ->with(['expenseRates' => fn (HasMany $query) => $query->validOn($requisition->requested_on)->orderBy('name')])
+                ->orderBy('sort_order')
+                ->get()
+                ->map(fn (ExpenseType $expenseType): array => [
+                    'id' => $expenseType->id,
+                    'name' => $expenseType->name,
+                    'calculation_method' => $expenseType->calculation_method->value,
+                    'default_unit' => $expenseType->default_unit,
+                    'rates' => $expenseType->expenseRates->map(fn (ExpenseRate $rate): array => [
+                        'id' => $rate->id,
+                        'name' => $rate->name,
+                        'amount' => $rate->amount,
+                    ]),
+                ]),
+            'vehicles' => Vehicle::query()
+                ->where('is_active', true)
+                ->orderBy('model')
+                ->get(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter']),
+            'tripDays' => (int) $requisition->starts_on->diffInDays($requisition->ends_on) + 1,
         ];
     }
 }
