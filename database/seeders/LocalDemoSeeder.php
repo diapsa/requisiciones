@@ -3,17 +3,18 @@
 namespace Database\Seeders;
 
 use App\Actions\Requisitions\CalculateRequisitionItem;
+use App\Enums\ApprovalDecision;
+use App\Enums\ApprovalStage;
 use App\Enums\RequisitionStatus;
 use App\Models\BankAccount;
 use App\Models\BusinessUnit;
 use App\Models\Department;
+use App\Models\ExpenseRate;
 use App\Models\ExpenseType;
 use App\Models\Project;
 use App\Models\Requisition;
-use App\Models\RequisitionItem;
 use App\Models\User;
 use App\Models\Vehicle;
-use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 
@@ -59,8 +60,31 @@ class LocalDemoSeeder extends Seeder
             Project::query()->firstOrCreate(['code' => $code], ['name' => $name]);
         }
 
+        $this->rates();
+
         if (! $requester->requisitions()->withTrashed()->exists()) {
             $this->requisitions($requester, $coordinator, $manager);
+        }
+    }
+
+    /**
+     * Rates in force since the start of the year, offered as shortcuts when adding an item.
+     * The meal rate is the one in the company's Excel files.
+     */
+    private function rates(): void
+    {
+        $rates = [
+            ['fuel', 'Gasolina regular', self::FUEL_PRICE_PER_LITER],
+            ['fuel', 'Diésel', '26.20'],
+            ['meals', 'Comida o cena', self::MEAL_PRICE],
+            ['lodging', 'Hotel estándar', '950.00'],
+        ];
+
+        foreach ($rates as [$expenseTypeCode, $name, $amount]) {
+            ExpenseRate::query()->firstOrCreate(
+                ['expense_type_id' => ExpenseType::query()->where('code', $expenseTypeCode)->firstOrFail()->id, 'name' => $name],
+                ['amount' => $amount, 'valid_from' => CarbonImmutable::today()->startOfYear(), 'valid_until' => null],
+            );
         }
     }
 
@@ -101,8 +125,8 @@ class LocalDemoSeeder extends Seeder
         $this->addFuel($rearming, $versa, 'Ramos Arizpe, Coah.', 26, 2);
         $this->addMeals($rearming, people: 2, days: 1, mealsPerDay: 1);
         $this->addFixed($rearming, 'materials', 'Consumibles para el mantenimiento: lijas, solventes y cinta', '650.00', 1);
-        $this->decide($rearming, $coordinator, 'coordinator', 'approved', $today->subDays(15)->setTime(11, 0));
-        $this->decide($rearming, $manager, 'manager', 'approved', $today->subDays(14)->setTime(10, 15));
+        $this->decide($rearming, $coordinator, ApprovalStage::Coordinator, ApprovalDecision::Approved, $today->subDays(15)->setTime(11, 0));
+        $this->decide($rearming, $manager, ApprovalStage::Manager, ApprovalDecision::Approved, $today->subDays(14)->setTime(10, 15));
 
         $monterrey = $this->requisition($requester, 'ENVASES', RequisitionStatus::Rejected, $today->subDays(8), $today->subDays(5), $today->subDays(4),
             'Diagnóstico de falla en la llenadora de la línea 2.');
@@ -110,7 +134,7 @@ class LocalDemoSeeder extends Seeder
         $this->addFixed($monterrey, 'tolls', 'Caseta Saltillo – Monterrey', '168.00', 2);
         $this->addMeals($monterrey, people: 2, days: 2, mealsPerDay: 2);
         $this->addLodging($monterrey, 'Hotel en Monterrey, una habitación doble', '1050.00', 1);
-        $this->decide($monterrey, $coordinator, 'coordinator', 'rejected', $today->subDays(7)->setTime(16, 40),
+        $this->decide($monterrey, $coordinator, ApprovalStage::Coordinator, ApprovalDecision::Rejected, $today->subDays(7)->setTime(16, 40),
             'El cliente movió la visita; se atiende en la del próximo mes.');
 
         $monclova = $this->requisition($requester, 'ACEROS', RequisitionStatus::Submitted, $today->subDay(), $today->addDays(6), $today->addDays(8),
@@ -221,18 +245,13 @@ class LocalDemoSeeder extends Seeder
             'unit' => $expenseType->default_unit,
         ]);
 
-        $requisition->update([
-            'approved_amount' => (string) $requisition->items()->get()->reduce(
-                fn (BigDecimal $total, RequisitionItem $item): BigDecimal => $total->plus($item->amount),
-                BigDecimal::zero(),
-            ),
-        ]);
+        $requisition->refreshTotal();
     }
 
     /**
      * Record the decision of the coordinator or the manager (docs/reglas-de-negocio.md#autorizaciones-approvals).
      */
-    private function decide(Requisition $requisition, User $approver, string $stage, string $decision, CarbonImmutable $decidedAt, ?string $comments = null): void
+    private function decide(Requisition $requisition, User $approver, ApprovalStage $stage, ApprovalDecision $decision, CarbonImmutable $decidedAt, ?string $comments = null): void
     {
         $requisition->approvals()->create([
             'approver_id' => $approver->id,
