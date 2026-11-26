@@ -7,6 +7,7 @@ import { RequisitionApprovalsCard } from '@/components/requisitions/requisition-
 import { RequisitionFormDialog } from '@/components/requisitions/requisition-form-dialog';
 import { RequisitionItemsCard } from '@/components/requisitions/requisition-items-card';
 import { RequisitionStatusBadge } from '@/components/requisitions/requisition-status-badge';
+import { SubmitRequisitionDialog } from '@/components/requisitions/submit-requisition-dialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { formatCurrency, formatDate } from '@/lib/catalogs';
@@ -86,6 +87,14 @@ export default function RequisitionsShow({
 
                     {(can.update || can.delete) && (
                         <div className="flex flex-wrap items-center gap-2">
+                            {can.update && (
+                                <SubmitRequisitionDialog
+                                    requisitionId={requisition.id}
+                                    number={requisition.number}
+                                    total={requisition.total}
+                                    itemsCount={items.length}
+                                />
+                            )}
                             {editForm && (
                                 <Button
                                     type="button"

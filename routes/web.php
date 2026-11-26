@@ -9,6 +9,7 @@ use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\RequisitionController;
 use App\Http\Controllers\RequisitionItemController;
+use App\Http\Controllers\RequisitionSubmissionController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserInvitationController;
 use App\Http\Controllers\VehicleController;
@@ -31,6 +32,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('can:create requisitions')->group(function () {
         Route::resource('requisitions', RequisitionController::class)->except(['create', 'edit']);
         Route::resource('requisitions.items', RequisitionItemController::class)->only(['store', 'update', 'destroy'])->scoped();
+        Route::post('requisitions/{requisition}/submission', [RequisitionSubmissionController::class, 'store'])->name('requisitions.submission.store');
     });
 
     Route::middleware('can:manage catalogs')->group(function () {
