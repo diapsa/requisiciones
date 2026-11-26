@@ -75,7 +75,6 @@ class LocalDemoSeeder extends Seeder
     {
         $rates = [
             ['fuel', 'Gasolina regular', self::FUEL_PRICE_PER_LITER],
-            ['fuel', 'Diésel', '26.20'],
             ['meals', 'Comida o cena', self::MEAL_PRICE],
             ['lodging', 'Hotel estándar', '950.00'],
         ];
