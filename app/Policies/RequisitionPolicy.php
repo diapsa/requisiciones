@@ -13,13 +13,12 @@ use App\Models\User;
 class RequisitionPolicy
 {
     /**
-     * The requester, the requester's coordinator and whoever can see every requisition.
+     * The requester and whoever can see every requisition: coordinators and managers, because any of them may authorize it.
      */
     public function view(User $user, Requisition $requisition): bool
     {
         return $requisition->requester_id === $user->id
-            || $user->can('view all requisitions')
-            || ($user->can('approve team requisitions') && $requisition->requester?->coordinator_id === $user->id);
+            || $user->can('view all requisitions');
     }
 
     /**
@@ -40,7 +39,8 @@ class RequisitionPolicy
     }
 
     /**
-     * Whoever's turn it is: the requester's coordinator first, then a manager. Nobody decides on their own requisition.
+     * Whoever's turn it is: any coordinator first, then any manager. The role is enough; nobody is assigned to a requester.
+     * Nobody decides on their own requisition.
      */
     public function decide(User $user, Requisition $requisition): bool
     {
@@ -49,10 +49,31 @@ class RequisitionPolicy
         }
 
         return match ($requisition->currentApprovalStage()) {
-            ApprovalStage::Coordinator => $user->can('approve team requisitions')
-                && $requisition->requester?->coordinator_id === $user->id,
+            ApprovalStage::Coordinator => $user->can('approve team requisitions'),
             ApprovalStage::Manager => $user->can('approve requisitions'),
             ApprovalStage::DepositConfirmation, null => false,
         };
+    }
+
+    /**
+     * The requester registers the deposit they received, because the manager deposits outside the system
+     * (docs/reglas-de-negocio.md#autorizaciones-approvals).
+     */
+    public function registerDeposit(User $user, Requisition $requisition): bool
+    {
+        return $requisition->requester_id === $user->id
+            && $user->can('register deposits')
+            && $requisition->acceptsDeposits();
+    }
+
+    /**
+     * The requester reports their expenses once the requisition is authorized, one report at a time.
+     */
+    public function createExpenseReport(User $user, Requisition $requisition): bool
+    {
+        return $requisition->requester_id === $user->id
+            && $user->can('create expense reports')
+            && $requisition->acceptsExpenseReports()
+            && $requisition->draftExpenseReport() === null;
     }
 }

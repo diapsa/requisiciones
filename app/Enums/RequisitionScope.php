@@ -10,7 +10,6 @@ use App\Models\User;
 enum RequisitionScope: string
 {
     case Own = 'own';
-    case Team = 'team';
     case All = 'all';
 
     /**
@@ -20,14 +19,13 @@ enum RequisitionScope: string
     {
         return match ($this) {
             self::Own => 'Mías',
-            self::Team => 'De mi equipo',
             self::All => 'Todas',
         };
     }
 
     /**
-     * The scopes the user can choose, the default one first: whoever sees every requisition starts with all of them,
-     * a coordinator adds their team and everyone else only sees their own.
+     * The scopes the user can choose, the default one first: whoever sees every requisition (coordinators and managers)
+     * starts with all of them, and everyone else only sees their own.
      *
      * @return non-empty-list<self>
      */
@@ -35,10 +33,6 @@ enum RequisitionScope: string
     {
         if ($user->can('view all requisitions')) {
             return [self::All, self::Own];
-        }
-
-        if ($user->can('approve team requisitions')) {
-            return [self::Own, self::Team];
         }
 
         return [self::Own];

@@ -12,6 +12,7 @@ use App\Models\BusinessUnit;
 use App\Models\Department;
 use App\Models\ExpenseRate;
 use App\Models\ExpenseType;
+use App\Models\Payment;
 use App\Models\Project;
 use App\Models\Requisition;
 use App\Models\RequisitionItem;
@@ -86,27 +87,26 @@ class RequisitionControllerTest extends TestCase
         }
     }
 
-    public function test_a_coordinator_lists_their_teams_requisitions_but_not_other_teams(): void
+    public function test_a_coordinator_lists_every_requisition_by_default_and_can_list_only_their_own(): void
     {
         $coordinator = $this->userWithRole(Role::Coordinator);
-        $teamMember = $this->userWithRole(Role::Requester, ['coordinator_id' => $coordinator->id]);
-        $teamRequisition = Requisition::factory()->for($teamMember, 'requester')->create();
+        $ownRequisition = Requisition::factory()->for($coordinator, 'requester')->create();
         Requisition::factory()->create();
 
         $this->actingAs($coordinator)
             ->get(route('requisitions.index'))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('scope', 'own')
-                ->where('scopes.1', ['value' => 'team', 'label' => 'De mi equipo'])
-                ->has('requisitions', 0)
+                ->where('scope', 'all')
+                ->where('scopes', [['value' => 'all', 'label' => 'Todas'], ['value' => 'own', 'label' => 'Mías']])
+                ->has('requisitions', 2)
             );
 
         $this->actingAs($coordinator)
-            ->get(route('requisitions.index', ['scope' => 'team']))
+            ->get(route('requisitions.index', ['scope' => 'own']))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('scope', 'team')
+                ->where('scope', 'own')
                 ->has('requisitions', 1)
-                ->where('requisitions.0.number', $teamRequisition->number)
+                ->where('requisitions.0.number', $ownRequisition->number)
             );
     }
 
@@ -246,10 +246,10 @@ class RequisitionControllerTest extends TestCase
             );
     }
 
-    public function test_the_coordinator_of_the_requester_and_a_manager_can_see_it_but_not_edit_it(): void
+    public function test_any_coordinator_and_a_manager_can_see_it_but_not_edit_it(): void
     {
         $coordinator = $this->userWithRole(Role::Coordinator);
-        $requester = $this->userWithRole(Role::Requester, ['coordinator_id' => $coordinator->id]);
+        $requester = $this->userWithRole(Role::Requester);
         $requisition = Requisition::factory()->for($requester, 'requester')->create(['status' => RequisitionStatus::Rejected]);
         $requisition->approvals()->create([
             'approver_id' => $coordinator->id,
@@ -276,15 +276,66 @@ class RequisitionControllerTest extends TestCase
         }
     }
 
-    public function test_other_requesters_and_coordinators_cannot_see_it(): void
+    public function test_an_authorized_requisition_shows_its_deposits_and_only_the_requester_can_register_one(): void
+    {
+        $coordinator = $this->userWithRole(Role::Coordinator);
+        $requester = $this->userWithRole(Role::Requester);
+        $requisition = Requisition::factory()->for($requester, 'requester')->create([
+            'status' => RequisitionStatus::AdvanceReceived,
+            'approved_amount' => '3000.00',
+        ]);
+        $deposit = Payment::factory()->for($requisition)->create([
+            'paid_on' => '2026-11-20',
+            'amount' => '2000.00',
+            'reference' => '0012345',
+            'proof_path' => 'payments/1/transferencia.pdf',
+        ]);
+        $deposit->approvals()->create([
+            'approver_id' => $requester->id,
+            'stage' => ApprovalStage::DepositConfirmation,
+            'decision' => ApprovalDecision::Confirmed,
+            'decided_at' => now(),
+        ]);
+
+        $this->actingAs($requester)
+            ->get(route('requisitions.show', $requisition))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('requisition.deposited', '2000.00')
+                ->where('deposits', [[
+                    'id' => $deposit->id,
+                    'paid_on' => '2026-11-20',
+                    'amount' => '2000.00',
+                    'payment_method' => 'transfer',
+                    'payment_method_label' => 'Transferencia',
+                    'reference' => '0012345',
+                    'has_proof' => true,
+                ]])
+                ->where('approvals.0.stage', 'Confirmación del depósito')
+                ->where('approvals.0.decision_label', 'Confirmó el depósito')
+                ->where('can.registerDeposit', true)
+                ->where('paymentMethods.0', ['value' => 'transfer', 'label' => 'Transferencia'])
+                ->where('can.createExpenseReport', true)
+                ->has('expenseReports', 0)
+            );
+
+        $this->actingAs($coordinator)
+            ->get(route('requisitions.show', $requisition))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('deposits', 1)
+                ->where('can.registerDeposit', false)
+                ->where('paymentMethods', null)
+                ->where('can.createExpenseReport', false)
+            );
+    }
+
+    public function test_other_requesters_cannot_see_it(): void
     {
         $requisition = Requisition::factory()->create();
 
-        foreach ([$this->userWithRole(Role::Requester), $this->userWithRole(Role::Coordinator)] as $outsider) {
-            $this->actingAs($outsider)
-                ->get(route('requisitions.show', $requisition))
-                ->assertForbidden();
-        }
+        $this->actingAs($this->userWithRole(Role::Requester))
+            ->get(route('requisitions.show', $requisition))
+            ->assertForbidden();
     }
 
     public function test_updates_a_draft_and_its_folio_keeps_the_consecutive(): void

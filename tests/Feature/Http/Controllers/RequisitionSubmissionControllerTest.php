@@ -59,15 +59,16 @@ class RequisitionSubmissionControllerTest extends TestCase
         $this->assertSame(RequisitionStatus::Draft, $requisition->refresh()->status);
     }
 
-    public function test_does_not_send_it_when_nobody_would_give_the_first_authorization(): void
+    public function test_does_not_send_it_when_no_other_coordinator_could_give_the_first_authorization(): void
     {
-        $requester = $this->requester(withCoordinator: false);
-        $requisition = Requisition::factory()->for($requester, 'requester')->create();
+        $this->seed(RolePermissionSeeder::class);
+        $onlyCoordinator = User::factory()->create()->assignRole(Role::Coordinator);
+        $requisition = Requisition::factory()->for($onlyCoordinator, 'requester')->create();
         RequisitionItem::factory()->for($requisition)->create();
 
-        $this->actingAs($requester)
+        $this->actingAs($onlyCoordinator)
             ->post(route('requisitions.submission.store', $requisition), ['terms' => 'on'])
-            ->assertSessionHasErrors(['requisition' => 'El solicitante no tiene coordinador. Pídele al administrador que se lo asigne en Usuarios.']);
+            ->assertSessionHasErrors(['requisition' => 'No hay ningún coordinador que pueda autorizarla. Pídele al administrador que le dé ese rol a alguien en Usuarios.']);
 
         $this->assertSame(RequisitionStatus::Draft, $requisition->refresh()->status);
     }
@@ -89,11 +90,14 @@ class RequisitionSubmissionControllerTest extends TestCase
         $this->assertSame(RequisitionStatus::Draft, $someoneElsesDraft->refresh()->status);
     }
 
-    private function requester(bool $withCoordinator = true): User
+    /**
+     * A requester, and a coordinator who can give the first authorization.
+     */
+    private function requester(): User
     {
         $this->seed(RolePermissionSeeder::class);
-        $coordinator = $withCoordinator ? User::factory()->create()->assignRole(Role::Coordinator) : null;
+        User::factory()->create()->assignRole(Role::Coordinator);
 
-        return User::factory()->create(['coordinator_id' => $coordinator?->id])->assignRole(Role::Requester);
+        return User::factory()->create()->assignRole(Role::Requester);
     }
 }

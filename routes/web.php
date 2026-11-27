@@ -4,12 +4,20 @@ use App\Http\Controllers\AuthorizationController;
 use App\Http\Controllers\BankAccountController;
 use App\Http\Controllers\BusinessUnitController;
 use App\Http\Controllers\DepartmentController;
+use App\Http\Controllers\DepositProofController;
 use App\Http\Controllers\ExpenseRateController;
+use App\Http\Controllers\ExpenseReports\ExpenseController;
+use App\Http\Controllers\ExpenseReports\ExpenseFileController;
+use App\Http\Controllers\ExpenseReports\ExpenseReportController;
+use App\Http\Controllers\ExpenseReports\ExpenseReportDecisionController;
+use App\Http\Controllers\ExpenseReports\ExpenseReportSubmissionController;
+use App\Http\Controllers\ExpenseReports\RequisitionExpenseReportController;
 use App\Http\Controllers\ExpenseTypeController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\RequisitionController;
 use App\Http\Controllers\RequisitionDecisionController;
+use App\Http\Controllers\RequisitionDepositController;
 use App\Http\Controllers\RequisitionItemController;
 use App\Http\Controllers\RequisitionSubmissionController;
 use App\Http\Controllers\UserController;
@@ -36,7 +44,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('requisitions.items', RequisitionItemController::class)->only(['store', 'update', 'destroy'])->scoped();
         Route::post('requisitions/{requisition}/submission', [RequisitionSubmissionController::class, 'store'])->name('requisitions.submission.store');
         Route::post('requisitions/{requisition}/decision', [RequisitionDecisionController::class, 'store'])->name('requisitions.decision.store');
+        Route::post('requisitions/{requisition}/deposits', [RequisitionDepositController::class, 'store'])->name('requisitions.deposits.store');
+        Route::get('requisitions/{requisition}/deposits/{payment}/proof', [DepositProofController::class, 'show'])->scopeBindings()->name('requisitions.deposits.proof');
         Route::get('authorizations', [AuthorizationController::class, 'index'])->name('authorizations.index');
+    });
+
+    Route::middleware('can:create expense reports')->group(function () {
+        Route::post('requisitions/{requisition}/expense-reports', [RequisitionExpenseReportController::class, 'store'])->name('requisitions.expense-reports.store');
+        Route::resource('expense-reports', ExpenseReportController::class)->only(['show', 'destroy'])->parameters(['expense-reports' => 'expenseReport']);
+        Route::resource('expense-reports.expenses', ExpenseController::class)->only(['store', 'update', 'destroy'])->parameters(['expense-reports' => 'expenseReport'])->scoped();
+        Route::get('expense-reports/{expenseReport}/expenses/{expense}/{file}', [ExpenseFileController::class, 'show'])->whereIn('file', ['receipt', 'xml'])->scopeBindings()->name('expense-reports.expenses.file');
+        Route::post('expense-reports/{expenseReport}/submission', [ExpenseReportSubmissionController::class, 'store'])->name('expense-reports.submission.store');
+        Route::post('expense-reports/{expenseReport}/decision', [ExpenseReportDecisionController::class, 'store'])->name('expense-reports.decision.store');
     });
 
     Route::middleware('can:manage catalogs')->group(function () {

@@ -49,11 +49,20 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Grant every ability to administrators before any permission or policy is checked.
+     * Grant administrator access except where the expense report policy enforces workflow rules.
      */
     protected function configureAuthorization(): void
     {
-        Gate::before(fn (User $user, string $ability): ?bool => $user->hasRole('admin') ? true : null);
+        Gate::before(function (User $user, string $ability, array $arguments): ?bool {
+            if (
+                ($arguments[0] ?? null) instanceof ExpenseReport
+                && in_array($ability, ['update', 'delete', 'decide'], true)
+            ) {
+                return null;
+            }
+
+            return $user->hasRole('admin') ? true : null;
+        });
     }
 
     /**

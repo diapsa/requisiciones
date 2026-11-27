@@ -27,11 +27,6 @@ const scopeTexts: Record<
         description: 'Tus solicitudes de viáticos y en qué etapa va cada una.',
         empty: 'Todavía no tienes requisiciones.',
     },
-    team: {
-        title: 'Requisiciones de mi equipo',
-        description: 'Las solicitudes de las personas que coordinas.',
-        empty: 'Nadie de tu equipo tiene requisiciones todavía.',
-    },
     all: {
         title: 'Todas las requisiciones',
         description: 'Las solicitudes de viáticos de toda la empresa.',

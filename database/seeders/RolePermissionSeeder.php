@@ -26,6 +26,7 @@ class RolePermissionSeeder extends Seeder
             ...$requester,
             'approve team requisitions',
             'approve team expense reports',
+            'view all requisitions',
         ];
 
         $manager = [

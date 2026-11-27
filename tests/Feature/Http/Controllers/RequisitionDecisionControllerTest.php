@@ -29,7 +29,7 @@ class RequisitionDecisionControllerTest extends TestCase
         $this->seed(RolePermissionSeeder::class);
         $this->coordinator = User::factory()->create()->assignRole(Role::Coordinator);
         $this->manager = User::factory()->create()->assignRole(Role::Manager);
-        $this->requester = User::factory()->create(['coordinator_id' => $this->coordinator->id])->assignRole(Role::Requester);
+        $this->requester = User::factory()->create()->assignRole(Role::Requester);
     }
 
     public function test_the_coordinator_authorizes_and_it_waits_for_the_manager(): void
@@ -119,16 +119,25 @@ class RequisitionDecisionControllerTest extends TestCase
         $this->assertNull($requisition->currentApprovalStage());
     }
 
-    public function test_only_the_requesters_coordinator_decides_at_the_first_stage(): void
+    public function test_any_coordinator_decides_at_the_first_stage_but_nobody_on_their_own_requisition(): void
     {
         $requisition = $this->sentRequisition();
-        $otherCoordinator = User::factory()->create()->assignRole(Role::Coordinator);
+        $anotherCoordinator = User::factory()->create()->assignRole(Role::Coordinator);
+        $coordinatorsOwnRequisition = Requisition::factory()->for($anotherCoordinator, 'requester')->create([
+            'status' => RequisitionStatus::Submitted,
+            'submitted_at' => now()->subHour(),
+        ]);
 
-        foreach ([$otherCoordinator, $this->requester] as $user) {
-            $this->actingAs($user)
-                ->post(route('requisitions.decision.store', $requisition), ['decision' => 'approved'])
-                ->assertForbidden();
-        }
+        $this->actingAs($anotherCoordinator)
+            ->post(route('requisitions.decision.store', $coordinatorsOwnRequisition), ['decision' => 'approved'])
+            ->assertForbidden();
+
+        $this->actingAs($anotherCoordinator)
+            ->post(route('requisitions.decision.store', $requisition), ['decision' => 'approved'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(ApprovalStage::Manager, $requisition->refresh()->currentApprovalStage());
+        $this->assertSame(0, $coordinatorsOwnRequisition->approvals()->count());
     }
 
     public function test_nobody_decides_on_a_requisition_that_is_not_waiting(): void

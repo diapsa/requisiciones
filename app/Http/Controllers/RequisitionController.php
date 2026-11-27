@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Actions\Requisitions\CreateRequisition;
 use App\Actions\Requisitions\UpdateRequisition;
+use App\Enums\PaymentMethod;
+use App\Enums\PaymentType;
 use App\Enums\RequisitionScope;
 use App\Http\Requests\StoreRequisitionRequest;
 use App\Http\Requests\UpdateRequisitionRequest;
@@ -12,13 +14,16 @@ use App\Models\BankAccount;
 use App\Models\BusinessUnit;
 use App\Models\Department;
 use App\Models\ExpenseRate;
+use App\Models\ExpenseReport;
 use App\Models\ExpenseType;
+use App\Models\Payment;
 use App\Models\Project;
 use App\Models\Requisition;
 use App\Models\RequisitionItem;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Container\Attributes\CurrentUser;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -45,7 +50,6 @@ class RequisitionController extends Controller
 
         match ($scope) {
             RequisitionScope::Own => $query->whereBelongsTo($user, 'requester'),
-            RequisitionScope::Team => $query->whereRelation('requester', 'coordinator_id', $user->id),
             RequisitionScope::All => $query,
         };
 
@@ -87,14 +91,15 @@ class RequisitionController extends Controller
     }
 
     /**
-     * A requisition with its trip data, what the signed-in user can do with it and, when they can
-     * change it, what the edit dialog needs.
+     * A requisition with its trip data, the deposits received, its approval history (deposit confirmations
+     * included), what the signed-in user can do with it and, when they can change it, what the edit dialog needs.
      */
     public function show(Requisition $requisition): Response
     {
         Gate::authorize('view', $requisition);
 
         $canUpdate = Gate::allows('update', $requisition);
+        $canRegisterDeposit = $requisition->acceptsDeposits() && Gate::allows('registerDeposit', $requisition);
 
         $requisition->load(['requester:id,name', 'businessUnit:id,code,name', 'project:id,code,name', 'department:id,name', 'bankAccount']);
 
@@ -114,6 +119,7 @@ class RequisitionController extends Controller
                 'starts_on' => $requisition->starts_on->toDateString(),
                 'ends_on' => $requisition->ends_on->toDateString(),
                 'total' => $requisition->approved_amount,
+                'deposited' => $requisition->depositedAmount(),
             ],
             'items' => $requisition->items()
                 ->with(['expenseType:id,code,name,calculation_method', 'vehicle:id,model,plate_number'])
@@ -141,9 +147,27 @@ class RequisitionController extends Controller
                     'unit' => $item->unit,
                     'amount' => $item->amount,
                 ]),
-            'approvals' => $requisition->approvals()
+            'deposits' => $requisition->payments()
+                ->where('type', PaymentType::Advance)
+                ->orderBy('paid_on')
+                ->orderBy('id')
+                ->get()
+                ->map(fn (Payment $payment): array => [
+                    'id' => $payment->id,
+                    'paid_on' => $payment->paid_on->toDateString(),
+                    'amount' => $payment->amount,
+                    'payment_method' => $payment->payment_method->value,
+                    'payment_method_label' => $payment->payment_method->label(),
+                    'reference' => $payment->reference,
+                    'has_proof' => $payment->proof_path !== null,
+                ]),
+            'approvals' => Approval::query()
+                ->where(fn (Builder $query) => $query
+                    ->whereMorphedTo('approvable', $requisition)
+                    ->orWhereHasMorph('approvable', Payment::class, fn (Builder $payments) => $payments->whereBelongsTo($requisition)))
                 ->with('approver:id,name')
                 ->orderBy('decided_at')
+                ->orderBy('id')
                 ->get()
                 ->map(fn (Approval $approval): array => [
                     'id' => $approval->id,
@@ -154,12 +178,26 @@ class RequisitionController extends Controller
                     'comments' => $approval->comments,
                     'decided_at' => $approval->decided_at->toIso8601String(),
                 ]),
+            'expenseReports' => $requisition->expenseReports()
+                ->orderBy('sequence')
+                ->get()
+                ->map(fn (ExpenseReport $expenseReport): array => [
+                    'id' => $expenseReport->id,
+                    'sequence' => $expenseReport->sequence,
+                    'status' => $expenseReport->status->value,
+                    'status_label' => $expenseReport->status->label(),
+                    'submitted_at' => $expenseReport->submitted_at?->toIso8601String(),
+                    'total' => $expenseReport->totalAmount(),
+                ]),
             'pendingStage' => $requisition->currentApprovalStage()?->label(),
             'can' => [
                 'update' => $canUpdate,
                 'delete' => Gate::allows('delete', $requisition),
                 'decide' => $requisition->currentApprovalStage() !== null && Gate::allows('decide', $requisition),
+                'registerDeposit' => $canRegisterDeposit,
+                'createExpenseReport' => $requisition->acceptsExpenseReports() && Gate::allows('createExpenseReport', $requisition),
             ],
+            'paymentMethods' => $canRegisterDeposit ? PaymentMethod::options() : null,
             'itemForm' => $canUpdate ? $this->itemFormOptions($requisition) : null,
             'editForm' => $canUpdate ? [
                 'options' => $this->formOptions($requisition->requester()->firstOrFail()),

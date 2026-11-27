@@ -131,9 +131,14 @@ export function AppSidebar() {
     const canCreateRequisitions = auth.permissions.includes(
         'create requisitions',
     );
+    const canReviewExpenseReports =
+        auth.permissions.includes('view all requisitions') &&
+        (auth.permissions.includes('approve team expense reports') ||
+            auth.permissions.includes('review expense reports'));
     const canAuthorize =
         auth.permissions.includes('approve team requisitions') ||
-        auth.permissions.includes('approve requisitions');
+        auth.permissions.includes('approve requisitions') ||
+        canReviewExpenseReports;
 
     return (
         <Sidebar collapsible="icon" variant="inset">

@@ -39,9 +39,9 @@ export type RequisitionFormOptions = {
 };
 
 /**
- * Which requisitions the list shows: the user's own, their team's (coordinators) or all of them.
+ * Which requisitions the list shows: the user's own or, for coordinators and managers, all of them.
  */
-export type RequisitionScope = 'own' | 'team' | 'all';
+export type RequisitionScope = 'own' | 'all';
 
 export type RequisitionScopeOption = {
     value: RequisitionScope;
@@ -92,6 +92,28 @@ export type RequisitionDetail = {
     starts_on: string;
     ends_on: string;
     total: string;
+    /** Sum of the advances the requester registered as received. */
+    deposited: string;
+};
+
+export type PaymentMethod = 'transfer' | 'cash' | 'card';
+
+export type PaymentMethodOption = {
+    value: PaymentMethod;
+    label: string;
+};
+
+/**
+ * An advance the requester registered as received, oldest first.
+ */
+export type RequisitionDeposit = {
+    id: number;
+    paid_on: string;
+    amount: string;
+    payment_method: PaymentMethod;
+    payment_method_label: string;
+    reference: string | null;
+    has_proof: boolean;
 };
 
 /**

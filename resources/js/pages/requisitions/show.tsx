@@ -5,6 +5,8 @@ import { destroy } from '@/actions/App/Http/Controllers/RequisitionController';
 import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog';
 import { RequisitionApprovalsCard } from '@/components/requisitions/requisition-approvals-card';
 import { RequisitionDecisionCard } from '@/components/requisitions/requisition-decision-card';
+import { RequisitionDepositsCard } from '@/components/requisitions/requisition-deposits-card';
+import { RequisitionExpenseReportsCard } from '@/components/requisitions/requisition-expense-reports-card';
 import { RequisitionFormDialog } from '@/components/requisitions/requisition-form-dialog';
 import { RequisitionItemsCard } from '@/components/requisitions/requisition-items-card';
 import { RequisitionStatusBadge } from '@/components/requisitions/requisition-status-badge';
@@ -14,7 +16,10 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { formatCurrency, formatDate } from '@/lib/catalogs';
 import { index, show } from '@/routes/requisitions';
 import type {
+    ExpenseReportSummary,
+    PaymentMethodOption,
     RequisitionApproval,
+    RequisitionDeposit,
     RequisitionDetail,
     RequisitionFormOptions,
     RequisitionFormValues,
@@ -23,6 +28,15 @@ import type {
 } from '@/types';
 
 const millisecondsPerDay = 24 * 60 * 60 * 1000;
+
+/**
+ * From authorization on, the requisition has an advance to follow.
+ */
+const statusesWithAdvance: RequisitionDetail['status'][] = [
+    'approved',
+    'advance_received',
+    'closed',
+];
 
 /**
  * Days of the service, counting the first and the last ("YYYY-MM-DD" dates, read as UTC so the time zone cannot shift them).
@@ -37,17 +51,29 @@ function serviceDays(startsOn: string, endsOn: string): number {
 export default function RequisitionsShow({
     requisition,
     items,
+    deposits,
+    expenseReports,
     approvals,
     pendingStage,
     can,
+    paymentMethods,
     editForm,
     itemForm,
 }: {
     requisition: RequisitionDetail;
     items: RequisitionItem[];
+    deposits: RequisitionDeposit[];
+    expenseReports: ExpenseReportSummary[];
     approvals: RequisitionApproval[];
     pendingStage: string | null;
-    can: { update: boolean; delete: boolean; decide: boolean };
+    can: {
+        update: boolean;
+        delete: boolean;
+        decide: boolean;
+        registerDeposit: boolean;
+        createExpenseReport: boolean;
+    };
+    paymentMethods: PaymentMethodOption[] | null;
     editForm: {
         options: RequisitionFormOptions;
         values: RequisitionFormValues;
@@ -126,6 +152,29 @@ export default function RequisitionsShow({
                         number={requisition.number}
                         total={requisition.total}
                         stage={pendingStage}
+                    />
+                )}
+
+                {(statusesWithAdvance.includes(requisition.status) ||
+                    deposits.length > 0) && (
+                    <RequisitionDepositsCard
+                        requisitionId={requisition.id}
+                        number={requisition.number}
+                        total={requisition.total}
+                        deposited={requisition.deposited}
+                        deposits={deposits}
+                        paymentMethods={
+                            can.registerDeposit ? paymentMethods : null
+                        }
+                    />
+                )}
+
+                {(statusesWithAdvance.includes(requisition.status) ||
+                    expenseReports.length > 0) && (
+                    <RequisitionExpenseReportsCard
+                        requisitionId={requisition.id}
+                        expenseReports={expenseReports}
+                        canCreate={can.createExpenseReport}
                     />
                 )}
 

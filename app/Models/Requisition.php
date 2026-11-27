@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Enums\ApprovalDecision;
 use App\Enums\ApprovalStage;
+use App\Enums\ExpenseReportStatus;
+use App\Enums\PaymentType;
 use App\Enums\RequisitionStatus;
 use App\Enums\Role;
 use Brick\Math\BigDecimal;
@@ -69,8 +71,8 @@ class Requisition extends Model
     }
 
     /**
-     * Sent requisitions waiting for the user's decision: their team's for a coordinator, the ones the
-     * coordinator already authorized for a manager, and all of them for an administrator.
+     * Sent requisitions waiting for the user's decision: the ones no coordinator has authorized yet for a coordinator,
+     * the ones a coordinator already authorized for a manager, and all of them for an administrator.
      * Nobody is asked to decide on their own requisitions.
      *
      * @param  Builder<Requisition>  $query
@@ -96,8 +98,7 @@ class Requisition extends Model
             return;
         }
 
-        $query->whereRelation('requester', 'coordinator_id', $user->id)
-            ->whereDoesntHave('approvals', $approvedByCoordinator);
+        $query->whereDoesntHave('approvals', $approvedByCoordinator);
     }
 
     /**
@@ -112,6 +113,43 @@ class Requisition extends Model
                 BigDecimal::zero(),
             ),
         ]);
+    }
+
+    /**
+     * The manager deposits the advance once the requisition is authorized, and may do it in more than one deposit.
+     */
+    public function acceptsDeposits(): bool
+    {
+        return in_array($this->status, [RequisitionStatus::Approved, RequisitionStatus::AdvanceReceived], true);
+    }
+
+    /**
+     * Expenses are reported once the requisition is authorized, with or without the deposit registered yet,
+     * because the requester may have paid something out of pocket.
+     */
+    public function acceptsExpenseReports(): bool
+    {
+        return $this->acceptsDeposits();
+    }
+
+    /**
+     * The report the requester is still filling in, if any. There is at most one at a time.
+     */
+    public function draftExpenseReport(): ?ExpenseReport
+    {
+        return $this->expenseReports()->where('status', ExpenseReportStatus::Draft)->first();
+    }
+
+    /**
+     * What the requester has registered as received so far, added with exact decimals.
+     */
+    public function depositedAmount(): string
+    {
+        return (string) $this->payments()
+            ->where('type', PaymentType::Advance)
+            ->get()
+            ->reduce(fn (BigDecimal $total, Payment $payment): BigDecimal => $total->plus($payment->amount), BigDecimal::zero())
+            ->toScale(2);
     }
 
     /**
