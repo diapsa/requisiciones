@@ -53,7 +53,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::middleware('can:create expense reports')->group(function () {
         Route::post('requisitions/{requisition}/expense-reports', [RequisitionExpenseReportController::class, 'store'])->name('requisitions.expense-reports.store');
-        Route::resource('expense-reports', ExpenseReportController::class)->only(['show', 'destroy'])->parameters(['expense-reports' => 'expenseReport']);
+        Route::resource('expense-reports', ExpenseReportController::class)->only(['index', 'show', 'destroy'])->parameters(['expense-reports' => 'expenseReport']);
         Route::resource('expense-reports.expenses', ExpenseController::class)->only(['store', 'update', 'destroy'])->parameters(['expense-reports' => 'expenseReport'])->scoped();
         Route::get('expense-reports/{expenseReport}/expenses/{expense}/{file}', [ExpenseFileController::class, 'show'])->whereIn('file', ['receipt', 'xml'])->scopeBindings()->name('expense-reports.expenses.file');
         Route::post('expense-reports/{expenseReport}/submission', [ExpenseReportSubmissionController::class, 'store'])->name('expense-reports.submission.store');

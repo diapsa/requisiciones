@@ -9,8 +9,11 @@ use App\Models\Expense;
 use App\Models\ExpenseReport;
 use App\Models\ExpenseType;
 use App\Models\Requisition;
+use App\Models\User;
 use App\Services\ExpenseReports\CompareRequisitionBudget;
 use App\Services\ExpenseReports\SaveExpense;
+use Illuminate\Container\Attributes\CurrentUser;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -20,6 +23,31 @@ use Inertia\Response;
 
 class ExpenseReportController extends Controller
 {
+    public function index(#[CurrentUser] User $user): Response
+    {
+        $canViewAll = $user->can('view all requisitions');
+
+        $reports = ExpenseReport::query()
+            ->whereHas('requisition', fn (Builder $query) => $query
+                ->when(! $canViewAll, fn (Builder $query) => $query->where('requester_id', $user->id)))
+            ->with(['requisition:id,number,requester_id', 'requisition.requester:id,name'])
+            ->withSum('expenses', 'total_amount')
+            ->withCasts(['expenses_sum_total_amount' => 'decimal:2'])
+            ->latest('id')
+            ->simplePaginate(20)
+            ->through(fn (ExpenseReport $report): array => [
+                'id' => $report->id,
+                'sequence' => $report->sequence,
+                'requisition_number' => $report->requisition?->number,
+                'requester' => $report->requisition?->requester?->name,
+                'status' => $report->status->value,
+                'status_label' => $report->status->label(),
+                'total' => $report->getAttribute('expenses_sum_total_amount') ?? '0.00',
+            ]);
+
+        return Inertia::render('expense-reports/index', ['expenseReports' => $reports]);
+    }
+
     /**
      * A report with its expenses, the budget of the requisition against everything reported so far and, when the
      * signed-in user can change it, what the expense dialog needs.

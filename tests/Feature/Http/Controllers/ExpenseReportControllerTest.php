@@ -46,6 +46,31 @@ class ExpenseReportControllerTest extends TestCase
         $this->meals = ExpenseType::factory()->create(['name' => 'Comida', 'sort_order' => 1]);
     }
 
+    public function test_the_expense_reports_index_lists_only_reports_the_user_can_view(): void
+    {
+        $ownReport = ExpenseReport::factory()->for($this->requisition)->create();
+        Expense::factory()->for($ownReport)->create(['total_amount' => '80.00']);
+        $otherReport = ExpenseReport::factory()->create();
+        $otherReport->requisition()->firstOrFail()->delete();
+
+        $visibleToReviewer = ExpenseReport::factory()->create();
+
+        $this->actingAs($this->requester)->get('/expense-reports')
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('expense-reports/index')
+                ->has('expenseReports.data', 1)
+                ->where('expenseReports.data.0.id', $ownReport->id)
+                ->where('expenseReports.data.0.requisition_number', $this->requisition->number)
+                ->where('expenseReports.data.0.total', '80.00'));
+
+        $reviewer = User::factory()->create()->assignRole(Role::Coordinator);
+        $this->actingAs($reviewer)->get(route('expense-reports.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('expenseReports.data', 2)
+                ->where('expenseReports.data.0.id', $visibleToReviewer->id)
+                ->where('expenseReports.data.1.id', $ownReport->id));
+    }
+
     public function test_the_requester_opens_a_report_for_an_authorized_requisition_one_draft_at_a_time(): void
     {
         $this->actingAs($this->requester)

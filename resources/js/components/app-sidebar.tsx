@@ -45,6 +45,7 @@ import { index as bankAccountsIndex } from '@/routes/bank-accounts';
 import { index as businessUnitsIndex } from '@/routes/business-units';
 import { index as departmentsIndex } from '@/routes/departments';
 import { index as expenseRatesIndex } from '@/routes/expense-rates';
+import { index as expenseReportsIndex } from '@/routes/expense-reports';
 import { index as expenseTypesIndex } from '@/routes/expense-types';
 import { index as projectsIndex } from '@/routes/projects';
 import { index as requisitionsIndex } from '@/routes/requisitions';
@@ -72,8 +73,13 @@ const authorizationsNavItem: NavItem = {
     icon: ClipboardCheck,
 };
 
+const expenseReportsNavItem: NavItem = {
+    title: 'Comprobaciones',
+    href: expenseReportsIndex(),
+    icon: ReceiptText,
+};
+
 const upcomingNavItems = [
-    { title: 'Comprobaciones', icon: ReceiptText },
     { title: 'Depósitos y saldos', icon: Wallet },
     { title: 'Reportes', icon: ChartColumn },
 ];
@@ -170,6 +176,9 @@ export function AppSidebar() {
                         {canAuthorize && (
                             <NavMainItem item={authorizationsNavItem} />
                         )}
+                        {auth.permissions.includes(
+                            'create expense reports',
+                        ) && <NavMainItem item={expenseReportsNavItem} />}
                         {upcomingNavItems.map(({ title, icon: Icon }) => (
                             <SidebarMenuItem key={title}>
                                 <SidebarMenuButton
