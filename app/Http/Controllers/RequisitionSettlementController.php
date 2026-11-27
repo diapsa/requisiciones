@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\Requisitions\CloseRequisitionSettlement;
 use App\Http\Requests\CloseRequisitionSettlementRequest;
 use App\Models\Requisition;
 use App\Models\User;
+use App\Services\Requisitions\CloseRequisitionSettlement;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;

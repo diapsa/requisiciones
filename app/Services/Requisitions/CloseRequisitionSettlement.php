@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Actions\Requisitions;
+namespace App\Services\Requisitions;
 
+use App\Actions\Requisitions\RegisterDeposit;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentType;
 use App\Enums\RequisitionStatus;

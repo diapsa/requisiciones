@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\Requisitions\CalculateRequisitionSettlement;
 use App\Actions\Requisitions\CreateRequisition;
 use App\Actions\Requisitions\UpdateRequisition;
 use App\Enums\PaymentMethod;
@@ -24,6 +23,7 @@ use App\Models\Requisition;
 use App\Models\RequisitionItem;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Services\Requisitions\CalculateRequisitionSettlement;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;

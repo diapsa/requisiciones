@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Actions\Requisitions;
+namespace App\Services\Requisitions;
 
 use App\Enums\ExpenseReportStatus;
 use App\Enums\PaymentType;
