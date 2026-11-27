@@ -7,6 +7,7 @@ import { RequisitionApprovalsCard } from '@/components/requisitions/requisition-
 import { RequisitionDecisionCard } from '@/components/requisitions/requisition-decision-card';
 import { RequisitionDepositsCard } from '@/components/requisitions/requisition-deposits-card';
 import { RequisitionExpenseReportsCard } from '@/components/requisitions/requisition-expense-reports-card';
+import { RequisitionSettlementCard } from '@/components/requisitions/requisition-settlement-card';
 import { RequisitionFormDialog } from '@/components/requisitions/requisition-form-dialog';
 import { RequisitionItemsCard } from '@/components/requisitions/requisition-items-card';
 import { RequisitionStatusBadge } from '@/components/requisitions/requisition-status-badge';
@@ -24,6 +25,7 @@ import type {
     RequisitionFormOptions,
     RequisitionFormValues,
     RequisitionItem,
+    RequisitionSettlement,
     RequisitionItemFormOptions,
 } from '@/types';
 
@@ -53,6 +55,7 @@ export default function RequisitionsShow({
     items,
     deposits,
     expenseReports,
+    settlement,
     approvals,
     pendingStage,
     can,
@@ -64,6 +67,7 @@ export default function RequisitionsShow({
     items: RequisitionItem[];
     deposits: RequisitionDeposit[];
     expenseReports: ExpenseReportSummary[];
+    settlement: RequisitionSettlement | null;
     approvals: RequisitionApproval[];
     pendingStage: string | null;
     can: {
@@ -72,6 +76,7 @@ export default function RequisitionsShow({
         decide: boolean;
         registerDeposit: boolean;
         createExpenseReport: boolean;
+        closeSettlement: boolean;
     };
     paymentMethods: PaymentMethodOption[] | null;
     editForm: {
@@ -175,6 +180,15 @@ export default function RequisitionsShow({
                         requisitionId={requisition.id}
                         expenseReports={expenseReports}
                         canCreate={can.createExpenseReport}
+                    />
+                )}
+
+                {settlement && (
+                    <RequisitionSettlementCard
+                        requisitionId={requisition.id}
+                        settlement={settlement}
+                        canClose={can.closeSettlement}
+                        closed={requisition.status === 'closed'}
                     />
                 )}
 

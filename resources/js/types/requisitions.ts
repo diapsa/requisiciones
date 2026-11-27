@@ -98,6 +98,27 @@ export type RequisitionDetail = {
 
 export type PaymentMethod = 'transfer' | 'cash' | 'card';
 
+export type SettlementPayment = {
+    id: number;
+    type_label: string;
+    amount: string;
+    paid_on: string;
+    payment_method_label: string;
+    reference: string | null;
+    has_proof: boolean;
+};
+
+export type RequisitionSettlement = {
+    advances: string;
+    approved_expenses: string;
+    balance: string;
+    pending_balance: string;
+    blocker: string | null;
+    closed_at: string | null;
+    closed_by: string | null;
+    payments: SettlementPayment[];
+};
+
 export type PaymentMethodOption = {
     value: PaymentMethod;
     label: string;
