@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Actions\Users;
+namespace App\Services\Users;
 
 use App\Models\User;
 use Illuminate\Support\Arr;

@@ -2,14 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\Users\CreateUser;
-use App\Actions\Users\SendUserInvitation;
-use App\Actions\Users\UpdateUser;
 use App\Enums\Role;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
 use App\Models\User;
 use App\Notifications\UserInvitation;
+use App\Services\Users\CreateUser;
+use App\Services\Users\SendUserInvitation;
+use App\Services\Users\UpdateUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;

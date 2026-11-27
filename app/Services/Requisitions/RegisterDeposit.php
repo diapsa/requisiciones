@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Actions\Requisitions;
+namespace App\Services\Requisitions;
 
 use App\Enums\ApprovalDecision;
 use App\Enums\ApprovalStage;

@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Actions\Requisitions\CalculateRequisitionItem;
 use App\Enums\ApprovalDecision;
 use App\Enums\ApprovalStage;
 use App\Enums\RequisitionStatus;
@@ -15,6 +14,7 @@ use App\Models\Project;
 use App\Models\Requisition;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Services\Requisitions\CalculateRequisitionItem;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 

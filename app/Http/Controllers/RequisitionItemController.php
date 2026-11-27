@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\Requisitions\SaveRequisitionItem;
 use App\Http\Requests\SaveRequisitionItemRequest;
 use App\Models\Requisition;
 use App\Models\RequisitionItem;
+use App\Services\Requisitions\SaveRequisitionItem;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;

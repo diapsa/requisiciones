@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\Requisitions\DecideRequisition;
 use App\Enums\ApprovalDecision;
 use App\Http\Requests\DecideRequisitionRequest;
 use App\Models\Requisition;
 use App\Models\User;
+use App\Services\Requisitions\DecideRequisition;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;

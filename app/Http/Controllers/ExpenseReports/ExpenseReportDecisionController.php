@@ -2,13 +2,13 @@
 
 namespace App\Http\Controllers\ExpenseReports;
 
-use App\Actions\ExpenseReports\DecideExpenseReport;
 use App\Enums\ApprovalDecision;
 use App\Enums\ApprovalStage;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DecideExpenseReportRequest;
 use App\Models\ExpenseReport;
 use App\Models\User;
+use App\Services\ExpenseReports\DecideExpenseReport;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;

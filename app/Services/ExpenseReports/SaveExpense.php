@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Actions\ExpenseReports;
+namespace App\Services\ExpenseReports;
 
 use App\Enums\ReceiptType;
 use App\Models\Expense;

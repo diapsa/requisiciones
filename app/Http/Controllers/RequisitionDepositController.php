@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\Requisitions\RegisterDeposit;
 use App\Http\Requests\RegisterDepositRequest;
 use App\Models\Requisition;
 use App\Models\User;
+use App\Services\Requisitions\RegisterDeposit;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Number;

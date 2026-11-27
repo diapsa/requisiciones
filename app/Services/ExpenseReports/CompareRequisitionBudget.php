@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Actions\ExpenseReports;
+namespace App\Services\ExpenseReports;
 
 use App\Enums\ExpenseReportStatus;
 use App\Models\Expense;

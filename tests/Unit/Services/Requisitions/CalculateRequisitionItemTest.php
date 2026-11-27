@@ -1,9 +1,9 @@
 <?php
 
-namespace Tests\Unit\Actions\Requisitions;
+namespace Tests\Unit\Services\Requisitions;
 
-use App\Actions\Requisitions\CalculateRequisitionItem;
 use App\Enums\CalculationMethod;
+use App\Services\Requisitions\CalculateRequisitionItem;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;

@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers\ExpenseReports;
 
-use App\Actions\ExpenseReports\SaveExpense;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SaveExpenseRequest;
 use App\Models\Expense;
 use App\Models\ExpenseReport;
+use App\Services\ExpenseReports\SaveExpense;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;

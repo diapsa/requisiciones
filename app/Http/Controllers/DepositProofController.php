@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\Requisitions\RegisterDeposit;
 use App\Models\Payment;
 use App\Models\Requisition;
+use App\Services\Requisitions\RegisterDeposit;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;

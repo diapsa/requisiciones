@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\Requisitions\SubmitRequisition;
 use App\Http\Requests\SubmitRequisitionRequest;
 use App\Models\Requisition;
+use App\Services\Requisitions\SubmitRequisition;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 

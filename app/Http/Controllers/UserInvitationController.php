@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\Users\SendUserInvitation;
 use App\Models\User;
+use App\Services\Users\SendUserInvitation;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 

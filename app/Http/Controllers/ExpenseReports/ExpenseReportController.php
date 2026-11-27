@@ -2,8 +2,6 @@
 
 namespace App\Http\Controllers\ExpenseReports;
 
-use App\Actions\ExpenseReports\CompareRequisitionBudget;
-use App\Actions\ExpenseReports\SaveExpense;
 use App\Enums\ReceiptType;
 use App\Http\Controllers\Controller;
 use App\Models\Approval;
@@ -11,6 +9,8 @@ use App\Models\Expense;
 use App\Models\ExpenseReport;
 use App\Models\ExpenseType;
 use App\Models\Requisition;
+use App\Services\ExpenseReports\CompareRequisitionBudget;
+use App\Services\ExpenseReports\SaveExpense;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;

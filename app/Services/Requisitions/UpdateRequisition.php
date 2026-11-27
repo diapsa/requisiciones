@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Actions\Requisitions;
+namespace App\Services\Requisitions;
 
 use App\Models\Requisition;
 use Illuminate\Support\Facades\DB;

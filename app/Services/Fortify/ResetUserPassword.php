@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Actions\Fortify;
+namespace App\Services\Fortify;
 
 use App\Concerns\PasswordValidationRules;
 use App\Models\User;
