@@ -19,6 +19,7 @@ use App\Http\Controllers\RequisitionController;
 use App\Http\Controllers\RequisitionDecisionController;
 use App\Http\Controllers\RequisitionDepositController;
 use App\Http\Controllers\RequisitionItemController;
+use App\Http\Controllers\RequisitionSettlementController;
 use App\Http\Controllers\RequisitionSubmissionController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserInvitationController;
@@ -46,6 +47,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('requisitions/{requisition}/decision', [RequisitionDecisionController::class, 'store'])->name('requisitions.decision.store');
         Route::post('requisitions/{requisition}/deposits', [RequisitionDepositController::class, 'store'])->name('requisitions.deposits.store');
         Route::get('requisitions/{requisition}/deposits/{payment}/proof', [DepositProofController::class, 'show'])->scopeBindings()->name('requisitions.deposits.proof');
+        Route::post('requisitions/{requisition}/settlement', [RequisitionSettlementController::class, 'store'])->name('requisitions.settlement.store');
         Route::get('authorizations', [AuthorizationController::class, 'index'])->name('authorizations.index');
     });
 

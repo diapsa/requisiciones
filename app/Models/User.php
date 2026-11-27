@@ -74,7 +74,8 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->requisitions()->withTrashed()->exists()
             || $this->approvals()->exists()
             || $this->bankAccounts()->exists()
-            || $this->coordinatedUsers()->exists();
+            || $this->coordinatedUsers()->exists()
+            || Requisition::query()->where('closed_by', $this->id)->exists();
     }
 
     /**

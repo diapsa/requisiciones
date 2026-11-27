@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Validation\ValidationException;
 
 /**
  * @property RequisitionStatus $status
@@ -29,8 +30,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string|null $approved_amount
  * @property CarbonImmutable|null $submitted_at
  * @property CarbonImmutable|null $terms_accepted_at
+ * @property CarbonImmutable|null $closed_at
+ * @property int|null $closed_by
  */
-#[Fillable(['number', 'sequence', 'suffix', 'parent_id', 'requester_id', 'bank_account_id', 'department_id', 'business_unit_id', 'project_id', 'service_description', 'service_location', 'requested_on', 'starts_on', 'ends_on', 'status', 'approved_amount', 'submitted_at', 'terms_accepted_at'])]
+#[Fillable(['number', 'sequence', 'suffix', 'parent_id', 'requester_id', 'bank_account_id', 'department_id', 'business_unit_id', 'project_id', 'service_description', 'service_location', 'requested_on', 'starts_on', 'ends_on', 'status', 'approved_amount', 'submitted_at', 'terms_accepted_at', 'closed_at', 'closed_by'])]
 class Requisition extends Model
 {
     /** @use HasFactory<RequisitionFactory> */
@@ -48,6 +51,8 @@ class Requisition extends Model
             'approved_amount' => 'decimal:2',
             'submitted_at' => 'datetime',
             'terms_accepted_at' => 'datetime',
+            'closed_at' => 'datetime',
+            'closed_by' => 'integer',
         ];
     }
 
@@ -132,6 +137,42 @@ class Requisition extends Model
         return $this->acceptsDeposits();
     }
 
+    public function settlementBlocker(): ?string
+    {
+        if ($this->status === RequisitionStatus::Closed) {
+            return 'Esta requisición ya está cerrada.';
+        }
+
+        if (! $this->acceptsExpenseReports()) {
+            return 'La requisición debe estar autorizada o con depósito recibido.';
+        }
+
+        $statuses = $this->expenseReports()->get(['status'])->pluck('status');
+
+        if (
+            $statuses->contains(ExpenseReportStatus::Draft)
+            || $statuses->contains(ExpenseReportStatus::Submitted)
+        ) {
+            return 'Resuelve las comprobaciones en borrador o en revisión antes de cerrar.';
+        }
+
+        return $statuses->contains(ExpenseReportStatus::Approved)
+            ? null
+            : 'Hace falta al menos una comprobación aprobada.';
+    }
+
+    /** Must be called inside the transaction that writes the requisition or its related records. */
+    public function lockForOpenMutation(): self
+    {
+        $requisition = self::query()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
+
+        if ($requisition->status === RequisitionStatus::Closed) {
+            throw ValidationException::withMessages(['requisition' => 'Esta requisición ya está cerrada.']);
+        }
+
+        return $requisition;
+    }
+
     /**
      * The report the requester is still filling in, if any. There is at most one at a time.
      */
@@ -187,6 +228,12 @@ class Requisition extends Model
     public function requester(): BelongsTo
     {
         return $this->belongsTo(User::class, 'requester_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function closedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'closed_by');
     }
 
     /** @return BelongsTo<BankAccount, $this> */

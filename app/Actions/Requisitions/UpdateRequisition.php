@@ -3,6 +3,7 @@
 namespace App\Actions\Requisitions;
 
 use App\Models\Requisition;
+use Illuminate\Support\Facades\DB;
 
 class UpdateRequisition
 {
@@ -13,10 +14,13 @@ class UpdateRequisition
      */
     public function handle(Requisition $requisition, array $attributes): Requisition
     {
-        $requisition->fill($attributes);
-        $requisition->number = $requisition->folio();
-        $requisition->save();
+        return DB::transaction(function () use ($requisition, $attributes): Requisition {
+            $requisition = $requisition->lockForOpenMutation();
+            $requisition->fill($attributes);
+            $requisition->number = $requisition->folio();
+            $requisition->save();
 
-        return $requisition;
+            return $requisition;
+        });
     }
 }

@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Requisitions\CalculateRequisitionSettlement;
 use App\Actions\Requisitions\CreateRequisition;
 use App\Actions\Requisitions\UpdateRequisition;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentType;
 use App\Enums\RequisitionScope;
+use App\Enums\RequisitionStatus;
 use App\Http\Requests\StoreRequisitionRequest;
 use App\Http\Requests\UpdateRequisitionRequest;
 use App\Models\Approval;
@@ -27,6 +29,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -94,12 +97,14 @@ class RequisitionController extends Controller
      * A requisition with its trip data, the deposits received, its approval history (deposit confirmations
      * included), what the signed-in user can do with it and, when they can change it, what the edit dialog needs.
      */
-    public function show(Requisition $requisition): Response
+    public function show(Requisition $requisition, CalculateRequisitionSettlement $calculateSettlement): Response
     {
         Gate::authorize('view', $requisition);
 
         $canUpdate = Gate::allows('update', $requisition);
         $canRegisterDeposit = $requisition->acceptsDeposits() && Gate::allows('registerDeposit', $requisition);
+        $hasSettlement = $requisition->acceptsExpenseReports() || $requisition->status === RequisitionStatus::Closed;
+        $settlementBlocker = $hasSettlement ? $requisition->settlementBlocker() : null;
 
         $requisition->load(['requester:id,name', 'businessUnit:id,code,name', 'project:id,code,name', 'department:id,name', 'bankAccount']);
 
@@ -189,12 +194,33 @@ class RequisitionController extends Controller
                     'submitted_at' => $expenseReport->submitted_at?->toIso8601String(),
                     'total' => $expenseReport->totalAmount(),
                 ]),
+            'settlement' => $hasSettlement ? [
+                ...$calculateSettlement->handle($requisition),
+                'blocker' => $requisition->status === RequisitionStatus::Closed ? null : $settlementBlocker,
+                'closed_at' => $requisition->closed_at?->toIso8601String(),
+                'closed_by' => $requisition->closedBy?->name,
+                'payments' => $requisition->payments()
+                    ->where('type', '!=', PaymentType::Advance)
+                    ->orderBy('paid_on')
+                    ->orderBy('id')
+                    ->get()
+                    ->map(fn (Payment $payment): array => [
+                        'id' => $payment->id,
+                        'type_label' => $payment->type->label(),
+                        'amount' => $payment->amount,
+                        'paid_on' => $payment->paid_on->toDateString(),
+                        'payment_method_label' => $payment->payment_method->label(),
+                        'reference' => $payment->reference,
+                        'has_proof' => $payment->proof_path !== null,
+                    ]),
+            ] : null,
             'pendingStage' => $requisition->currentApprovalStage()?->label(),
             'can' => [
                 'update' => $canUpdate,
                 'delete' => Gate::allows('delete', $requisition),
                 'decide' => $requisition->currentApprovalStage() !== null && Gate::allows('decide', $requisition),
                 'registerDeposit' => $canRegisterDeposit,
+                'closeSettlement' => $hasSettlement && $settlementBlocker === null && Gate::allows('closeSettlement', $requisition),
                 'createExpenseReport' => $requisition->acceptsExpenseReports() && Gate::allows('createExpenseReport', $requisition),
             ],
             'paymentMethods' => $canRegisterDeposit ? PaymentMethod::options() : null,
@@ -236,7 +262,7 @@ class RequisitionController extends Controller
     {
         Gate::authorize('delete', $requisition);
 
-        $requisition->delete();
+        DB::transaction(fn () => $requisition->lockForOpenMutation()->delete());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "Se eliminó el borrador {$requisition->number}."]);
 

@@ -66,6 +66,13 @@ class RequisitionPolicy
             && $requisition->acceptsDeposits();
     }
 
+    public function closeSettlement(User $user, Requisition $requisition): bool
+    {
+        return $requisition->requester_id !== $user->id
+            && $this->view($user, $requisition)
+            && $user->can('close settlements');
+    }
+
     /**
      * The requester reports their expenses once the requisition is authorized, one report at a time.
      */

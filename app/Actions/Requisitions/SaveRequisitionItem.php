@@ -21,6 +21,7 @@ class SaveRequisitionItem
     public function handle(Requisition $requisition, RequisitionItem $item, array $attributes): RequisitionItem
     {
         return DB::transaction(function () use ($requisition, $item, $attributes): RequisitionItem {
+            $requisition = $requisition->lockForOpenMutation();
             $expenseType = ExpenseType::query()->findOrFail($attributes['expense_type_id']);
             $vehicle = $attributes['vehicle_id'] === null ? null : Vehicle::query()->findOrFail($attributes['vehicle_id']);
 

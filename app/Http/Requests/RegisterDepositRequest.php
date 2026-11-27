@@ -35,7 +35,7 @@ class RegisterDepositRequest extends FormRequest
         return [
             'paid_on' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'amount' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999999.99'],
-            'payment_method' => ['required', Rule::enum(PaymentMethod::class)],
+            'payment_method' => ['required', Rule::enum(PaymentMethod::class)->only(PaymentMethod::depositMethods())],
             'reference' => ['nullable', 'string', 'max:100'],
             'proof' => [
                 Rule::requiredIf(fn (): bool => PaymentMethod::tryFrom($this->string('payment_method')->toString())?->needsProof() ?? true),

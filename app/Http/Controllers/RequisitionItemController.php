@@ -48,6 +48,7 @@ class RequisitionItemController extends Controller
         Gate::authorize('update', $requisition);
 
         DB::transaction(function () use ($requisition, $item): void {
+            $requisition = $requisition->lockForOpenMutation();
             $item->delete();
             $requisition->refreshTotal();
         });

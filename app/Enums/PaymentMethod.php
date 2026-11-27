@@ -10,6 +10,7 @@ enum PaymentMethod: string
     case Transfer = 'transfer';
     case Cash = 'cash';
     case Card = 'card';
+    case Payroll = 'payroll';
 
     /**
      * Name shown in the interface.
@@ -20,6 +21,7 @@ enum PaymentMethod: string
             self::Transfer => 'Transferencia',
             self::Cash => 'Efectivo',
             self::Card => 'Depósito a tarjeta',
+            self::Payroll => 'Nómina',
         };
     }
 
@@ -40,7 +42,13 @@ enum PaymentMethod: string
     {
         return array_map(
             fn (self $method): array => ['value' => $method->value, 'label' => $method->label()],
-            self::cases(),
+            self::depositMethods(),
         );
+    }
+
+    /** @return list<self> */
+    public static function depositMethods(): array
+    {
+        return [self::Transfer, self::Cash, self::Card];
     }
 }

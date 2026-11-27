@@ -23,6 +23,7 @@ class DecideRequisition
     public function handle(Requisition $requisition, User $approver, ApprovalDecision $decision, ?string $comments): Requisition
     {
         return DB::transaction(function () use ($requisition, $approver, $decision, $comments): Requisition {
+            $requisition = $requisition->lockForOpenMutation();
             $stage = $requisition->currentApprovalStage()
                 ?? throw new LogicException("Requisition {$requisition->number} is not waiting for a decision.");
 

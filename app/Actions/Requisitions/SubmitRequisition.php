@@ -15,6 +15,7 @@ class SubmitRequisition
     public function handle(Requisition $requisition): Requisition
     {
         return DB::transaction(function () use ($requisition): Requisition {
+            $requisition = $requisition->lockForOpenMutation();
             $requisition->refreshTotal();
             $requisition->update([
                 'status' => RequisitionStatus::Submitted,

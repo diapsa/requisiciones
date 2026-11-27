@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Enums\RequisitionStatus;
 use App\Models\ExpenseReport;
 use App\Models\Payment;
 use App\Models\Requisition;
@@ -49,14 +50,25 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Grant administrator access except where the expense report policy enforces workflow rules.
+     * Grant administrator access while preserving approval and closure rules.
      */
     protected function configureAuthorization(): void
     {
         Gate::before(function (User $user, string $ability, array $arguments): ?bool {
+            $subject = $arguments[0] ?? null;
+
             if (
-                ($arguments[0] ?? null) instanceof ExpenseReport
+                $subject instanceof ExpenseReport
                 && in_array($ability, ['update', 'delete', 'decide'], true)
+            ) {
+                return null;
+            }
+
+            if (
+                $subject instanceof Requisition
+                && ($ability === 'closeSettlement'
+                    || ($subject->status === RequisitionStatus::Closed
+                        && in_array($ability, ['update', 'delete'], true)))
             ) {
                 return null;
             }

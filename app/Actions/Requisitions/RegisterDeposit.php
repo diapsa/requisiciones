@@ -12,6 +12,7 @@ use App\Models\Requisition;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
@@ -35,6 +36,9 @@ class RegisterDeposit
 
         try {
             return DB::transaction(function () use ($requisition, $requester, $attributes, $proofPath): Payment {
+                $requisition = $requisition->lockForOpenMutation();
+                Gate::forUser($requester)->authorize('registerDeposit', $requisition);
+
                 $payment = $requisition->payments()->create([
                     ...$attributes,
                     'type' => PaymentType::Advance,
