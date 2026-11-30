@@ -5,7 +5,7 @@ import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog
 import { RequisitionItemDialog } from '@/components/requisitions/requisition-item-dialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { formatCurrency, formatNumber } from '@/lib/catalogs';
+import { formatCurrency, formatNumber, formatUnit } from '@/lib/catalogs';
 import type { RequisitionItem, RequisitionItemFormOptions } from '@/types';
 
 /**
@@ -150,7 +150,10 @@ export function RequisitionItemsCard({
                                         <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
                                             {formatNumber(item.quantity)}{' '}
                                             <span className="text-xs text-muted-foreground">
-                                                {item.unit}
+                                                {formatUnit(
+                                                    item.unit,
+                                                    Number(item.quantity),
+                                                )}
                                             </span>
                                         </td>
                                         <td className="py-3 pl-4 text-right font-medium whitespace-nowrap tabular-nums">

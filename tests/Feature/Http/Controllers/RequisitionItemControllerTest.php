@@ -108,11 +108,11 @@ class RequisitionItemControllerTest extends TestCase
                 'people_count',
                 'Escribe cuántas personas viajan.',
             ],
-            'six meals a day' => [
+            'three meals a day, counting breakfast' => [
                 CalculationMethod::PerPersonMeals,
-                ['people_count' => '2', 'days' => '3', 'meals_per_day' => '6', 'unit_price' => '170'],
+                ['people_count' => '2', 'days' => '3', 'meals_per_day' => '3', 'unit_price' => '170'],
                 'meals_per_day',
-                'Escribe entre 1 y 5 comidas al día.',
+                'Escribe 1 o 2 comidas al día: comida y cena. El desayuno va en su propia partida.',
             ],
             'a fixed expense without a description' => [
                 CalculationMethod::Fixed,

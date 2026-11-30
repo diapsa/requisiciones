@@ -47,7 +47,7 @@ class SaveRequisitionItemRequest extends FormRequest
                 CalculationMethod::PerPersonMeals => [
                     'people_count' => ['required', 'integer', 'min:1', 'max:50'],
                     'days' => ['required', 'integer', 'min:1', 'max:365'],
-                    'meals_per_day' => ['required', 'integer', 'min:1', 'max:5'],
+                    'meals_per_day' => ['required', 'integer', 'min:1', 'max:2'],
                     'unit_price' => $money,
                 ],
                 CalculationMethod::PerNight => [
@@ -92,7 +92,7 @@ class SaveRequisitionItemRequest extends FormRequest
             'days.required' => 'Escribe los días.',
             'days.*' => 'Escribe un número de días entre 1 y 365.',
             'meals_per_day.required' => 'Escribe cuántas comidas al día.',
-            'meals_per_day.*' => 'Escribe entre 1 y 5 comidas al día.',
+            'meals_per_day.*' => 'Escribe 1 o 2 comidas al día: comida y cena. El desayuno va en su propia partida.',
             'description.required' => 'Describe el gasto.',
             'description.max' => 'La descripción no puede tener más de 255 caracteres.',
             'unit_price.required' => 'Escribe el precio.',

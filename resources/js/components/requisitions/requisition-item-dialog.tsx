@@ -23,7 +23,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { formatCurrency, formatNumber } from '@/lib/catalogs';
+import { formatCurrency, formatNumber, formatUnit } from '@/lib/catalogs';
 import { cn } from '@/lib/utils';
 import type {
     CalculationMethod,
@@ -253,8 +253,10 @@ function MethodFields({
                     <NumberField
                         name="meals_per_day"
                         label="Comidas al día"
+                        hint="Comida y cena. El desayuno va en su propia partida."
                         defaultValue={String(item?.meals_per_day ?? 2)}
                         step="1"
+                        max="2"
                         error={errors.meals_per_day}
                         disabled={disabled}
                     />
@@ -324,7 +326,8 @@ function MethodFields({
                     />
                     <NumberField
                         name="quantity"
-                        label={`Cantidad (${expenseType.default_unit})`}
+                        label={quantityLabel(expenseType.default_unit)}
+                        hint={quantityHints[expenseType.code]}
                         defaultValue={item ? formatNumber(item.quantity) : '1'}
                         step="0.01"
                         error={errors.quantity}
@@ -334,6 +337,22 @@ function MethodFields({
             );
     }
 }
+
+/**
+ * "Cantidad de tickets", or just "Cantidad" for a lump-sum unit.
+ */
+function quantityLabel(unit: string): string {
+    const units = formatUnit(unit, 2);
+
+    return units === '' ? 'Cantidad' : `Cantidad de ${units}`;
+}
+
+/**
+ * How to count the quantity of the expense types where it is not obvious.
+ */
+const quantityHints: Record<string, string> = {
+    tolls: 'Cada vez que pagas una caseta es un ticket: ida y vuelta por una caseta son 2.',
+};
 
 function FuelFields({
     options,
@@ -505,6 +524,7 @@ function NumberField({
     hint,
     defaultValue,
     step,
+    max,
     error,
     disabled,
 }: {
@@ -513,6 +533,7 @@ function NumberField({
     hint?: string;
     defaultValue: string;
     step: string;
+    max?: string;
     error?: string;
     disabled: boolean;
 }) {
@@ -527,6 +548,7 @@ function NumberField({
                 type="number"
                 inputMode="decimal"
                 min="0"
+                max={max}
                 step={step}
                 defaultValue={defaultValue}
                 required

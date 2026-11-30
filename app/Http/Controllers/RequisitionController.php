@@ -307,6 +307,7 @@ class RequisitionController extends Controller
                 ->get()
                 ->map(fn (ExpenseType $expenseType): array => [
                     'id' => $expenseType->id,
+                    'code' => $expenseType->code,
                     'name' => $expenseType->name,
                     'calculation_method' => $expenseType->calculation_method->value,
                     'default_unit' => $expenseType->default_unit,

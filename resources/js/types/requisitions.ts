@@ -171,6 +171,7 @@ export type ExpenseRateOption = {
 
 export type RequestableExpenseType = {
     id: number;
+    code: string;
     name: string;
     calculation_method: CalculationMethod;
     default_unit: string;
