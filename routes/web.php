@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthorizationController;
+use App\Http\Controllers\BalanceController;
 use App\Http\Controllers\BankAccountController;
 use App\Http\Controllers\BusinessUnitController;
 use App\Http\Controllers\DepartmentController;
@@ -74,6 +75,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::post('users/{user}/invitation', [UserInvitationController::class, 'store'])->name('users.invitation.store');
     });
+
+    Route::get('balances', [BalanceController::class, 'index'])
+        ->middleware('can:close settlements')
+        ->name('balances.index');
 });
 
 require __DIR__.'/settings.php';
