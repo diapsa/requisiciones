@@ -6,14 +6,16 @@ Reglas tomadas de los formatos de Excel actuales. Las marcadas como **por confir
 
 Se manejan con `spatie/laravel-permission`. No hay registro público: el administrador da de alta a los usuarios.
 
-| Rol           | En pantalla   | Qué hace                                                                                                           |
-| ------------- | ------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `requester`   | Solicitante   | Rol base. Captura requisiciones, registra el depósito que recibió y captura sus comprobaciones                     |
-| `coordinator` | Coordinador   | Lo del solicitante, más autorizar las requisiciones y comprobaciones de su equipo (`users.coordinator_id`)         |
-| `manager`     | Gerente       | Lo del solicitante, más la autorización final, revisar comprobaciones, cerrar saldos y ver todas las requisiciones |
-| `admin`       | Administrador | Todo, incluidos usuarios y catálogos                                                                               |
+| Rol           | En pantalla   | Qué hace                                                                                                            |
+| ------------- | ------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `requester`   | Solicitante   | Rol base. Captura requisiciones, registra el depósito que recibió y captura sus comprobaciones                      |
+| `coordinator` | Coordinador   | Lo del solicitante, más la primera autorización de las requisiciones y comprobaciones y ver todas las requisiciones |
+| `manager`     | Gerente       | Lo del solicitante, más la autorización final, revisar comprobaciones, cerrar saldos y ver todas las requisiciones  |
+| `admin`       | Administrador | Todo, incluidos usuarios y catálogos                                                                                |
 
+- Basta con el rol: no se asigna un coordinador a cada solicitante. Cualquier coordinador puede dar la primera autorización y cualquier gerente la final.
 - Nadie autoriza sus propias requisiciones ni comprobaciones.
+- Una requisición solo se puede enviar si hay al menos un coordinador distinto del solicitante.
 - El gerente deposita fuera del sistema; quien lo registra es el solicitante, porque el gerente no siempre tiene tiempo.
 
 ## Estados
@@ -38,13 +40,17 @@ Mientras está en `submitted`, la etapa en la que va (coordinador o gerente) se 
 
 ### Autorizaciones (`approvals`)
 
-| Etapa (`stage`)        | Quién la registra           | Cuándo                                | Decisiones (`decision`)             |
-| ---------------------- | --------------------------- | ------------------------------------- | ----------------------------------- |
-| `coordinator`          | Coordinador del solicitante | Al enviarse la requisición            | `approved`, `rejected` o `returned` |
-| `manager`              | Gerente                     | Después del coordinador               | `approved`, `rejected` o `returned` |
-| `deposit_confirmation` | **El solicitante**          | Cuando recibe un depósito del gerente | `confirmed` o `not_received`        |
+| Etapa (`stage`)        | Quién la registra     | Cuándo                                | Decisiones (`decision`)             |
+| ---------------------- | --------------------- | ------------------------------------- | ----------------------------------- |
+| `coordinator`          | Cualquier coordinador | Al enviarse la requisición            | `approved`, `rejected` o `returned` |
+| `manager`              | Cualquier gerente     | Después del coordinador               | `approved`, `rejected` o `returned` |
+| `deposit_confirmation` | **El solicitante**    | Cuando recibe un depósito del gerente | `confirmed` o `not_received`        |
 
 La confirmación del depósito equivale al "Pago recibido" del Excel. El solicitante registra el depósito en `payments` (`type` = `advance`, con su comprobante) y su confirmación en `approvals` (`approvable_type` = `payment`). Se hace por cada depósito, porque una requisición puede tener más de uno. Al registrar el primero, la requisición pasa a `advance_received`; si marca `not_received`, el gerente debe revisarlo antes de continuar.
+
+- Solo se registran depósitos de requisiciones `approved` o `advance_received`, y solo los registra el solicitante.
+- El comprobante (PDF o imagen de hasta 10 MB) es obligatorio en transferencias y depósitos a tarjeta; en efectivo es opcional, porque puede no haber recibo. Se guarda en el disco privado y solo lo abre quien puede ver la requisición.
+- Se pueden registrar depósitos que sumen más de lo autorizado; la diferencia se aclara en la comprobación.
 
 En `approvable_type` se guardan alias cortos (`requisition`, `expense_report`, `payment`) y no el nombre de la clase; están definidos en el morph map de `AppServiceProvider`.
 
@@ -193,3 +199,5 @@ El Excel dice "del 23 al 30"; falta confirmar qué pasa con el día 31.
 6. ¿La ciudad sin etiqueta de la comprobación es la ciudad del servicio?
 7. ¿Se siguen necesitando plaza y sucursal bancaria, o basta con la CLABE?
 8. Plazo de comprobación para regresos el día 31.
+9. ¿El comprobante es opcional cuando el anticipo se entrega en efectivo?
+10. ¿Cuándo marca el solicitante `not_received`? Si el gerente no registra sus depósitos, no hay un depósito que el solicitante pueda rechazar.

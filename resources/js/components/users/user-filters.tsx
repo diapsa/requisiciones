@@ -9,50 +9,40 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import {
-    ACTIVE_ACCOUNTS,
-    ALL,
-    PENDING_ACCOUNTS,
-    WITHOUT_COORDINATOR,
-} from '@/lib/users';
-import type { RoleOption, UserOption } from '@/types';
+import { ACTIVE_ACCOUNTS, ALL, PENDING_ACCOUNTS } from '@/lib/users';
+import type { RoleOption } from '@/types';
 
 export type UserFilterValues = {
     search: string;
     role: string;
-    coordinator: string;
     account: string;
 };
 
 export const emptyUserFilters: UserFilterValues = {
     search: '',
     role: ALL,
-    coordinator: ALL,
     account: ALL,
 };
 
 /**
- * Search by name or email, and filter by role, coordinator and account status.
+ * Search by name or email, and filter by role and account status.
  */
 export function UserFilters({
     roles,
-    coordinators,
     filters,
     onChange,
 }: {
     roles: RoleOption[];
-    coordinators: UserOption[];
     filters: UserFilterValues;
     onChange: (filters: UserFilterValues) => void;
 }) {
     const hasFilters =
         filters.search !== '' ||
         filters.role !== ALL ||
-        filters.coordinator !== ALL ||
         filters.account !== ALL;
 
     return (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto] lg:items-end">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(2,minmax(0,1fr))_auto] lg:items-end">
             <div className="grid gap-1.5 sm:col-span-2 lg:col-span-1">
                 <Label
                     htmlFor="users-search"
@@ -95,42 +85,6 @@ export function UserFilters({
                         {roles.map((role) => (
                             <SelectItem key={role.value} value={role.value}>
                                 {role.label}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </div>
-
-            <div className="grid gap-1.5">
-                <Label
-                    htmlFor="users-coordinator-filter"
-                    className="text-xs text-muted-foreground"
-                >
-                    Coordinador
-                </Label>
-                <Select
-                    value={filters.coordinator}
-                    onValueChange={(coordinator) =>
-                        onChange({ ...filters, coordinator })
-                    }
-                >
-                    <SelectTrigger
-                        id="users-coordinator-filter"
-                        className="w-full"
-                    >
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value={ALL}>Todos</SelectItem>
-                        <SelectItem value={WITHOUT_COORDINATOR}>
-                            Sin coordinador
-                        </SelectItem>
-                        {coordinators.map((coordinator) => (
-                            <SelectItem
-                                key={coordinator.id}
-                                value={String(coordinator.id)}
-                            >
-                                Equipo de {coordinator.name}
                             </SelectItem>
                         ))}
                     </SelectContent>

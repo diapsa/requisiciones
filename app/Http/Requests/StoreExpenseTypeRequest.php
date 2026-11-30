@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Models\ExpenseType;
+use App\Enums\CalculationMethod;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
@@ -36,7 +36,7 @@ class StoreExpenseTypeRequest extends FormRequest
         return [
             'code' => ['required', 'string', 'max:30', 'regex:/^[a-z][a-z0-9_]*$/', Rule::unique('expense_types', 'code')],
             'name' => ['required', 'string', 'max:100'],
-            'calculation_method' => ['required', Rule::in(ExpenseType::CALCULATION_METHODS)],
+            'calculation_method' => ['required', Rule::enum(CalculationMethod::class)],
             'default_unit' => ['required', 'string', 'max:20'],
             'is_requestable' => ['required', 'boolean'],
             'sort_order' => ['required', 'integer', 'min:0', 'max:65535'],
@@ -58,7 +58,7 @@ class StoreExpenseTypeRequest extends FormRequest
             'name.required' => 'Escribe el nombre del tipo de gasto.',
             'name.max' => 'El nombre no puede tener más de 100 caracteres.',
             'calculation_method.required' => 'Elige cómo se calcula el importe.',
-            'calculation_method.in' => 'Elige un método de cálculo de la lista.',
+            'calculation_method.enum' => 'Elige un método de cálculo de la lista.',
             'default_unit.required' => 'Escribe la unidad.',
             'default_unit.max' => 'La unidad no puede tener más de 20 caracteres.',
             'sort_order.required' => 'Escribe el orden.',

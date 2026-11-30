@@ -29,6 +29,33 @@ export function formatNumber(value: string): string {
 }
 
 /**
+ * Units that only mean "one lump sum" and add nothing next to the quantity.
+ */
+const lumpSumUnits = new Set(['único', 'unico']);
+
+/**
+ * A catalog unit ("TICKET", "NOCHE") as it reads in a sentence: lowercase and, when the quantity is not one,
+ * in plural ("2 tickets", "3 noches"). Lump-sum units ("ÚNICO") are left out, so the quantity stands alone.
+ */
+export function formatUnit(unit: string, quantity: number): string {
+    const word = unit.trim().toLocaleLowerCase('es-MX');
+
+    if (word === '' || lumpSumUnits.has(word)) {
+        return '';
+    }
+
+    if (quantity === 1) {
+        return word;
+    }
+
+    if (word.endsWith('z')) {
+        return `${word.slice(0, -1)}ces`;
+    }
+
+    return /[lnrdj]$/.test(word) ? `${word}es` : `${word}s`;
+}
+
+/**
  * Format a "YYYY-MM-DD" date as "DD/MM/YYYY" without going through Date, so the time zone cannot shift the day.
  */
 export function formatDate(date: string): string {

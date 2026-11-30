@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\CalculationMethod;
 use App\Models\ExpenseType;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -20,7 +21,7 @@ class ExpenseTypeFactory extends Factory
         return [
             'code' => fake()->unique()->lexify('type_????'),
             'name' => rtrim(fake()->unique()->sentence(2, false), '.'),
-            'calculation_method' => 'fixed',
+            'calculation_method' => CalculationMethod::Fixed,
             'default_unit' => 'ÚNICO',
             'is_requestable' => true,
             'sort_order' => fake()->numberBetween(1, 100),

@@ -45,10 +45,10 @@ class UserControllerTest extends TestCase
         Notification::assertNothingSent();
     }
 
-    public function test_lists_users_with_their_role_coordinator_and_account_status_without_sensitive_data(): void
+    public function test_lists_users_with_their_role_and_account_status_without_sensitive_data(): void
     {
-        $coordinator = $this->userWithRole(Role::Coordinator, ['name' => 'Carla']);
-        $this->userWithRole(Role::Requester, ['name' => 'Beto', 'coordinator_id' => $coordinator->id]);
+        $this->userWithRole(Role::Coordinator, ['name' => 'Carla']);
+        $this->userWithRole(Role::Requester, ['name' => 'Beto']);
         $pendingUser = $this->userWithRole(Role::Requester, ['name' => 'Diana', 'email_verified_at' => null]);
         Password::broker('invitations')->createToken($pendingUser);
         $admin = $this->userWithRole(Role::Admin, ['name' => 'Zoe']);
@@ -61,15 +61,13 @@ class UserControllerTest extends TestCase
                 ->has('users', 4)
                 ->where('users.0.name', 'Beto')
                 ->where('users.0.role', 'requester')
-                ->where('users.0.coordinator.name', 'Carla')
                 ->where('users.0.is_active', true)
                 ->where('users.0.invitation', null)
                 ->where('users.0.has_history', false)
                 ->missing('users.0.password')
                 ->missing('users.0.two_factor_secret')
                 ->where('users.1.name', 'Carla')
-                ->where('users.1.coordinated_users_count', 1)
-                ->where('users.1.has_history', true)
+                ->where('users.1.role', 'coordinator')
                 ->where('users.2.name', 'Diana')
                 ->where('users.2.is_active', false)
                 ->whereType('users.2.invitation.sent_at', 'string')
@@ -78,8 +76,6 @@ class UserControllerTest extends TestCase
                 ->where('roles.0.value', 'requester')
                 ->where('roles.0.label', 'Solicitante')
                 ->where('roles.1.value', 'coordinator')
-                ->has('coordinators', 1)
-                ->where('coordinators.0.name', 'Carla')
                 ->where('invitationExpiresInHours', 24)
             );
     }
@@ -107,10 +103,8 @@ class UserControllerTest extends TestCase
 
     public function test_creates_a_pending_user_and_emails_the_invitation(): void
     {
-        $coordinator = $this->userWithRole(Role::Coordinator);
-
         $this->actingAs($this->userWithRole(Role::Admin))
-            ->post(route('users.store'), $this->validPayload(['coordinator_id' => (string) $coordinator->id]))
+            ->post(route('users.store'), $this->validPayload())
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('users.index'))
             ->assertInertiaFlash('toast.type', 'success');
@@ -118,7 +112,6 @@ class UserControllerTest extends TestCase
         $user = User::query()->where('email', 'ana@diapsa.test')->sole();
         $this->assertSame('Ana López', $user->name);
         $this->assertTrue($user->hasRole(Role::Requester));
-        $this->assertTrue($user->coordinator->is($coordinator));
         $this->assertFalse($user->hasVerifiedEmail());
 
         Notification::assertSentTo($user, UserInvitation::class, function (UserInvitation $notification) use ($user): bool {
@@ -128,15 +121,6 @@ class UserControllerTest extends TestCase
                 && str_contains((string) $mail->render(), 'Configurar mi contraseña')
                 && Password::broker('invitations')->tokenExists($user, $notification->token);
         });
-    }
-
-    public function test_creates_a_user_without_coordinator(): void
-    {
-        $this->actingAs($this->userWithRole(Role::Admin))
-            ->post(route('users.store'), $this->validPayload(['coordinator_id' => 'none']))
-            ->assertSessionHasNoErrors();
-
-        $this->assertNull(User::query()->where('email', 'ana@diapsa.test')->sole()->coordinator_id);
     }
 
     /**
@@ -177,17 +161,6 @@ class UserControllerTest extends TestCase
         $this->assertDatabaseCount('users', 2);
     }
 
-    public function test_rejects_a_coordinator_without_the_coordinator_role(): void
-    {
-        $manager = $this->userWithRole(Role::Manager);
-
-        $this->actingAs($this->userWithRole(Role::Admin))
-            ->post(route('users.store'), $this->validPayload(['coordinator_id' => (string) $manager->id]))
-            ->assertSessionHasErrors(['coordinator_id' => 'Elige un coordinador de la lista.']);
-
-        $this->assertDatabaseMissing('users', ['email' => 'ana@diapsa.test']);
-    }
-
     public function test_updates_a_user_and_their_role(): void
     {
         $user = $this->userWithRole(Role::Requester, ['email' => 'ana@diapsa.test']);
@@ -218,20 +191,6 @@ class UserControllerTest extends TestCase
 
         $this->assertSame('ana.lopez@diapsa.test', $user->refresh()->email);
         Notification::assertSentTo($user, UserInvitation::class);
-    }
-
-    public function test_rejects_making_a_coordinator_their_own_coordinator(): void
-    {
-        $coordinator = $this->userWithRole(Role::Coordinator, ['email' => 'ana@diapsa.test']);
-
-        $this->actingAs($this->userWithRole(Role::Admin))
-            ->put(route('users.update', $coordinator), $this->validPayload([
-                'role' => 'coordinator',
-                'coordinator_id' => (string) $coordinator->id,
-            ]))
-            ->assertSessionHasErrors(['coordinator_id' => 'Elige un coordinador de la lista.']);
-
-        $this->assertNull($coordinator->refresh()->coordinator_id);
     }
 
     public function test_an_administrator_cannot_change_their_own_role(): void
@@ -315,7 +274,6 @@ class UserControllerTest extends TestCase
         return [
             'soft-deleted requisition' => [fn (User $user) => Requisition::factory()->for($user, 'requester')->create()->delete()],
             'bank account' => [fn (User $user) => BankAccount::factory()->for($user)->create()],
-            'user in their charge' => [fn (User $user) => User::factory()->create(['coordinator_id' => $user->id])],
         ];
     }
 
@@ -346,7 +304,6 @@ class UserControllerTest extends TestCase
             'name' => 'Ana López',
             'email' => 'ana@diapsa.test',
             'role' => 'requester',
-            'coordinator_id' => 'none',
             ...$overrides,
         ];
     }

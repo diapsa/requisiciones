@@ -1,5 +1,5 @@
 import { Form } from '@inertiajs/react';
-import { MailPlus, Pencil, TriangleAlert } from 'lucide-react';
+import { MailPlus, Pencil } from 'lucide-react';
 import { destroy } from '@/actions/App/Http/Controllers/UserController';
 import { store as resendInvitation } from '@/actions/App/Http/Controllers/UserInvitationController';
 import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog';
@@ -13,13 +13,7 @@ import {
 } from '@/components/ui/tooltip';
 import { useInitials } from '@/hooks/use-initials';
 import { formatRequisitionCount } from '@/lib/catalogs';
-import {
-    COORDINATOR,
-    countLabel,
-    formatShortDate,
-    REQUESTER,
-    roleAppearance,
-} from '@/lib/users';
+import { countLabel, formatShortDate, roleAppearance } from '@/lib/users';
 import { cn } from '@/lib/utils';
 import type { RoleOption, UserListItem } from '@/types';
 
@@ -51,9 +45,6 @@ export function UserTable({
                             Cuenta
                         </th>
                         <th scope="col" className="px-4 py-3 font-medium">
-                            Coordinador y equipo
-                        </th>
-                        <th scope="col" className="px-4 py-3 font-medium">
                             Actividad
                         </th>
                         <th scope="col" className="w-px px-4 py-3">
@@ -65,7 +56,7 @@ export function UserTable({
                     {users.length === 0 ? (
                         <tr>
                             <td
-                                colSpan={6}
+                                colSpan={5}
                                 className="px-4 py-10 text-center text-muted-foreground"
                             >
                                 Ningún usuario coincide con los filtros.{' '}
@@ -166,9 +157,6 @@ function UserRow({
             </td>
             <td className="px-4 py-3">
                 <AccountStatus user={user} />
-            </td>
-            <td className="px-4 py-3">
-                <CoordinatorAndTeam user={user} />
             </td>
             <td className="px-4 py-3">
                 <div className="grid gap-0.5">
@@ -286,55 +274,5 @@ function ResendInvitationButton({ user }: { user: UserListItem }) {
                 </Tooltip>
             )}
         </Form>
-    );
-}
-
-/**
- * Who authorizes the user's requisitions and, for coordinators, how many people they authorize.
- */
-function CoordinatorAndTeam({ user }: { user: UserListItem }) {
-    const isCoordinator = user.role === COORDINATOR;
-
-    return (
-        <div className="grid gap-0.5">
-            {user.coordinator ? (
-                <span className="wrap-anywhere">
-                    <span className="text-muted-foreground">Lo autoriza </span>
-                    {user.coordinator.name}
-                </span>
-            ) : user.role === REQUESTER ? (
-                <span className="inline-flex items-center gap-1.5 font-medium text-amber-700 dark:text-amber-400">
-                    <TriangleAlert className="size-3.5" />
-                    Sin coordinador
-                </span>
-            ) : (
-                <span className="text-muted-foreground">—</span>
-            )}
-
-            {user.coordinated_users_count > 0 && (
-                <span
-                    className={cn(
-                        'text-xs',
-                        isCoordinator
-                            ? 'text-muted-foreground'
-                            : 'text-amber-700 dark:text-amber-400',
-                    )}
-                >
-                    Coordina a{' '}
-                    {countLabel(
-                        user.coordinated_users_count,
-                        'persona',
-                        'personas',
-                    )}
-                    {!isCoordinator && ', pero ya no es coordinador'}
-                </span>
-            )}
-
-            {isCoordinator && user.coordinated_users_count === 0 && (
-                <span className="text-xs text-muted-foreground">
-                    Todavía no tiene equipo
-                </span>
-            )}
-        </div>
     );
 }

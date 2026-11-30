@@ -7,13 +7,10 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
-use Laravel\Fortify\Contracts\PasskeyUser;
-use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -30,24 +27,12 @@ use Spatie\Permission\Traits\HasRoles;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'email', 'password', 'coordinator_id'])]
+#[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
-class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
+class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasRoles, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
-
-    /** @return BelongsTo<User, $this> */
-    public function coordinator(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'coordinator_id');
-    }
-
-    /** @return HasMany<User, $this> */
-    public function coordinatedUsers(): HasMany
-    {
-        return $this->hasMany(User::class, 'coordinator_id');
-    }
+    use HasFactory, HasRoles, Notifiable, TwoFactorAuthenticatable;
 
     /** @return HasMany<BankAccount, $this> */
     public function bankAccounts(): HasMany
@@ -68,7 +53,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
-     * Whether the user appears in requisitions, approvals, bank accounts or as someone's coordinator.
+     * Whether the user appears in requisitions, approvals or bank accounts.
      * Deleting a user with history would break those records, so they have to stay.
      */
     public function hasHistory(): bool
@@ -76,7 +61,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->requisitions()->withTrashed()->exists()
             || $this->approvals()->exists()
             || $this->bankAccounts()->exists()
-            || $this->coordinatedUsers()->exists();
+            || Requisition::query()->where('closed_by', $this->id)->exists();
     }
 
     /**

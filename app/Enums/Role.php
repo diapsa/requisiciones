@@ -32,7 +32,7 @@ enum Role: string
     {
         return match ($this) {
             self::Requester => 'Captura requisiciones, registra el depósito que recibe y comprueba sus gastos.',
-            self::Coordinator => 'Da la primera autorización a las requisiciones y comprobaciones de su equipo.',
+            self::Coordinator => 'Da la primera autorización a las requisiciones y comprobaciones de cualquier solicitante.',
             self::Manager => 'Da la autorización final, revisa comprobaciones y cierra saldos.',
             self::Admin => 'Puede hacer todo, incluido administrar usuarios y catálogos.',
         };

@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Policies;
+
+use App\Enums\ApprovalStage;
+use App\Enums\RequisitionStatus;
+use App\Models\Requisition;
+use App\Models\User;
+
+/**
+ * Administrators get every ability through Gate::before in AppServiceProvider.
+ */
+class RequisitionPolicy
+{
+    /**
+     * The requester and whoever can see every requisition: coordinators and managers, because any of them may authorize it.
+     */
+    public function view(User $user, Requisition $requisition): bool
+    {
+        return $requisition->requester_id === $user->id
+            || $user->can('view all requisitions');
+    }
+
+    /**
+     * Only the requester changes a requisition, and only while it is a draft.
+     */
+    public function update(User $user, Requisition $requisition): bool
+    {
+        return $requisition->requester_id === $user->id
+            && $requisition->status === RequisitionStatus::Draft;
+    }
+
+    /**
+     * A draft can be deleted by whoever can change it; once sent it has to be cancelled instead.
+     */
+    public function delete(User $user, Requisition $requisition): bool
+    {
+        return $this->update($user, $requisition);
+    }
+
+    /**
+     * Whoever's turn it is: any coordinator first, then any manager. The role is enough; nobody is assigned to a requester.
+     * Nobody decides on their own requisition.
+     */
+    public function decide(User $user, Requisition $requisition): bool
+    {
+        if ($requisition->requester_id === $user->id) {
+            return false;
+        }
+
+        return match ($requisition->currentApprovalStage()) {
+            ApprovalStage::Coordinator => $user->can('approve team requisitions'),
+            ApprovalStage::Manager => $user->can('approve requisitions'),
+            ApprovalStage::DepositConfirmation, null => false,
+        };
+    }
+
+    /**
+     * The requester registers the deposit they received, because the manager deposits outside the system
+     * (docs/reglas-de-negocio.md#autorizaciones-approvals).
+     */
+    public function registerDeposit(User $user, Requisition $requisition): bool
+    {
+        return $requisition->requester_id === $user->id
+            && $user->can('register deposits')
+            && $requisition->acceptsDeposits();
+    }
+
+    public function closeSettlement(User $user, Requisition $requisition): bool
+    {
+        return $requisition->requester_id !== $user->id
+            && $this->view($user, $requisition)
+            && $user->can('close settlements');
+    }
+
+    /**
+     * The requester reports their expenses once the requisition is authorized, one report at a time.
+     */
+    public function createExpenseReport(User $user, Requisition $requisition): bool
+    {
+        return $requisition->requester_id === $user->id
+            && $user->can('create expense reports')
+            && $requisition->acceptsExpenseReports()
+            && $requisition->draftExpenseReport() === null;
+    }
+}

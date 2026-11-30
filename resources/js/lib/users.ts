@@ -10,14 +10,10 @@ import type { LucideIcon } from 'lucide-react';
 /** Filter value that matches every user. */
 export const ALL = 'all';
 
-/** Coordinator value for "no coordinator", because Radix does not allow an empty option value. */
-export const WITHOUT_COORDINATOR = 'none';
-
 export const ACTIVE_ACCOUNTS = 'active';
 export const PENDING_ACCOUNTS = 'pending';
 
 export const REQUESTER = 'requester';
-export const COORDINATOR = 'coordinator';
 
 export type RoleAppearance = {
     icon: LucideIcon;

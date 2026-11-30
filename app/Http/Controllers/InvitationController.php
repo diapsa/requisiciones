@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\Users\AcceptInvitation;
 use App\Http\Requests\AcceptInvitationRequest;
+use App\Services\Users\AcceptInvitation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rules\Password;

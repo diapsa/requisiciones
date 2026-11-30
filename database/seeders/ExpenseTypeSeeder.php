@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\CalculationMethod;
 use App\Models\ExpenseType;
 use Illuminate\Database\Seeder;
 
@@ -11,22 +12,22 @@ class ExpenseTypeSeeder extends Seeder
      * Initial catalog from docs/reglas-de-negocio.md#tipos-de-gasto, in screen order:
      * code, name, calculation method, unit and whether it can be requested in a requisition.
      *
-     * @var list<array{string, string, string, string, bool}>
+     * @var list<array{string, string, CalculationMethod, string, bool}>
      */
     private const EXPENSE_TYPES = [
-        ['fuel', 'Combustibles y lubricantes', 'fuel_by_distance', 'CARGA', true],
-        ['tolls', 'Casetas', 'fixed', 'TICKET', true],
-        ['meals', 'Comida', 'per_person_meals', 'CONSUMO', true],
-        ['breakfast', 'Desayuno (despensa)', 'breakfast_reference', 'DESAYUNO', true],
-        ['lodging', 'Hospedaje', 'per_night', 'NOCHE', true],
-        ['materials', 'Materiales', 'fixed', 'ÚNICO', true],
-        ['airfare', 'Boletos de avión', 'fixed', 'ÚNICO', false],
-        ['bus_fare', 'Boletos de autobús', 'fixed', 'ÚNICO', false],
-        ['taxi', 'Taxis', 'fixed', 'ÚNICO', false],
-        ['parking', 'Estacionamiento', 'fixed', 'ÚNICO', false],
-        ['office_supplies', 'Papelería', 'fixed', 'ÚNICO', false],
-        ['courier', 'Mensajería', 'fixed', 'ÚNICO', false],
-        ['other', 'Otros', 'fixed', 'ÚNICO', true],
+        ['fuel', 'Combustibles y lubricantes', CalculationMethod::FuelByDistance, 'CARGA', true],
+        ['tolls', 'Casetas', CalculationMethod::Fixed, 'TICKET', true],
+        ['meals', 'Comida', CalculationMethod::PerPersonMeals, 'CONSUMO', true],
+        ['breakfast', 'Desayuno (despensa)', CalculationMethod::BreakfastReference, 'DESAYUNO', true],
+        ['lodging', 'Hospedaje', CalculationMethod::PerNight, 'NOCHE', true],
+        ['materials', 'Materiales', CalculationMethod::Fixed, 'ÚNICO', true],
+        ['airfare', 'Boletos de avión', CalculationMethod::Fixed, 'ÚNICO', false],
+        ['bus_fare', 'Boletos de autobús', CalculationMethod::Fixed, 'ÚNICO', false],
+        ['taxi', 'Taxis', CalculationMethod::Fixed, 'ÚNICO', false],
+        ['parking', 'Estacionamiento', CalculationMethod::Fixed, 'ÚNICO', false],
+        ['office_supplies', 'Papelería', CalculationMethod::Fixed, 'ÚNICO', false],
+        ['courier', 'Mensajería', CalculationMethod::Fixed, 'ÚNICO', false],
+        ['other', 'Otros', CalculationMethod::Fixed, 'ÚNICO', true],
     ];
 
     /**

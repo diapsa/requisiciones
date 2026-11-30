@@ -1,0 +1,329 @@
+import { Form } from '@inertiajs/react';
+import { useState } from 'react';
+import { show as proof } from '@/actions/App/Http/Controllers/DepositProofController';
+import { store } from '@/actions/App/Http/Controllers/RequisitionSettlementController';
+import InputError from '@/components/input-error';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { formatCurrency, formatDate } from '@/lib/catalogs';
+import type { PaymentMethod, RequisitionSettlement } from '@/types';
+
+const closureDate = new Intl.DateTimeFormat('es-MX', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+});
+
+export function RequisitionSettlementCard({
+    requisitionId,
+    settlement,
+    canClose,
+    closed,
+}: {
+    requisitionId: number;
+    settlement: RequisitionSettlement;
+    canClose: boolean;
+    closed: boolean;
+}) {
+    const pending = settlement.pending_balance;
+    const hasBalance = pending !== '0.00';
+    const amount = formatCurrency(pending.replace(/^-/, ''));
+    const pendingLabel = !hasBalance
+        ? 'Sin saldo pendiente'
+        : pending.startsWith('-')
+          ? 'Reembolso pendiente'
+          : 'Sobrante pendiente';
+
+    return (
+        <Card>
+            <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
+                <h3 className="font-semibold">Liquidación</h3>
+                {canClose && (
+                    <CloseSettlementDialog
+                        key={pending}
+                        requisitionId={requisitionId}
+                        pending={pending}
+                    />
+                )}
+            </CardHeader>
+            <CardContent className="grid gap-4">
+                <dl className="grid gap-4 text-sm sm:grid-cols-3">
+                    <div>
+                        <dt className="text-muted-foreground">
+                            Anticipos recibidos
+                        </dt>
+                        <dd className="font-medium tabular-nums">
+                            {formatCurrency(settlement.advances)}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt className="text-muted-foreground">
+                            Gastos aprobados
+                        </dt>
+                        <dd className="font-medium tabular-nums">
+                            {formatCurrency(settlement.approved_expenses)}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt className="text-muted-foreground">
+                            {pendingLabel}
+                        </dt>
+                        <dd className="font-medium tabular-nums">{amount}</dd>
+                    </div>
+                </dl>
+                {settlement.blocker && (
+                    <p className="text-sm text-muted-foreground">
+                        {settlement.blocker}
+                    </p>
+                )}
+                {settlement.payments.length > 0 && (
+                    <ul
+                        aria-label="Movimientos de liquidación"
+                        className="divide-y rounded-md border"
+                    >
+                        {settlement.payments.map((payment) => (
+                            <li
+                                key={payment.id}
+                                className="flex flex-wrap items-center justify-between gap-3 p-3 text-sm"
+                            >
+                                <div>
+                                    <p className="font-medium">
+                                        {payment.type_label} ·{' '}
+                                        {formatCurrency(payment.amount)}
+                                    </p>
+                                    <p className="text-muted-foreground">
+                                        {formatDate(payment.paid_on)} ·{' '}
+                                        {payment.payment_method_label}
+                                        {payment.reference &&
+                                            ` · ${payment.reference}`}
+                                    </p>
+                                </div>
+                                {payment.has_proof && (
+                                    <Button asChild size="sm" variant="outline">
+                                        <a
+                                            href={proof.url([
+                                                requisitionId,
+                                                payment.id,
+                                            ])}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                        >
+                                            Ver comprobante
+                                        </a>
+                                    </Button>
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                )}
+                {closed && (
+                    <p className="text-sm text-muted-foreground">
+                        Requisición cerrada
+                        {settlement.closed_at &&
+                            ` el ${closureDate.format(new Date(settlement.closed_at))}`}
+                        {settlement.closed_by && ` por ${settlement.closed_by}`}
+                        .
+                    </p>
+                )}
+            </CardContent>
+        </Card>
+    );
+}
+
+const fieldClass = 'grid gap-1.5 text-sm font-medium';
+const selectClass =
+    'h-9 rounded-md border border-input bg-background px-3 font-normal';
+
+function CloseSettlementDialog({
+    requisitionId,
+    pending,
+}: {
+    requisitionId: number;
+    pending: string;
+}) {
+    const hasBalance = pending !== '0.00';
+    const isReimbursement = pending.startsWith('-');
+    const [type, setType] = useState<'refund' | 'payroll_deduction'>('refund');
+    const [method, setMethod] = useState<PaymentMethod | ''>('');
+    const payroll = !isReimbursement && type === 'payroll_deduction';
+    const needsProof = payroll || method === 'transfer' || method === 'card';
+    const action = hasBalance
+        ? 'Registrar liquidación y cerrar'
+        : 'Cerrar requisición';
+
+    return (
+        <Dialog>
+            <DialogTrigger asChild>
+                <Button type="button">{action}</Button>
+            </DialogTrigger>
+            <DialogContent className="scrollbar-subtle max-h-[90vh] overflow-y-auto sm:max-w-lg">
+                <DialogHeader>
+                    <DialogTitle>{action}</DialogTitle>
+                    <DialogDescription>
+                        {hasBalance
+                            ? `Confirma el movimiento de ${formatCurrency(pending.replace(/^-/, ''))} que ya se realizó.`
+                            : 'El saldo está cuadrado. Confirma el cierre de la requisición.'}
+                    </DialogDescription>
+                </DialogHeader>
+
+                <Form
+                    {...store.form(requisitionId)}
+                    options={{ preserveScroll: true }}
+                    className="grid gap-4"
+                >
+                    {({ processing, errors }) => (
+                        <>
+                            <input
+                                type="hidden"
+                                name="expected_balance"
+                                value={pending}
+                            />
+                            <InputError
+                                role="alert"
+                                message={errors.expected_balance}
+                            />
+                            <InputError
+                                role="alert"
+                                message={errors.settlement}
+                            />
+                            {hasBalance && (
+                                <>
+                                    {isReimbursement ? (
+                                        <input
+                                            type="hidden"
+                                            name="type"
+                                            value="reimbursement"
+                                        />
+                                    ) : (
+                                        <label className={fieldClass}>
+                                            Tipo de movimiento
+                                            <select
+                                                name="type"
+                                                className={selectClass}
+                                                value={type}
+                                                onChange={(event) =>
+                                                    setType(
+                                                        event.target.value ===
+                                                            'payroll_deduction'
+                                                            ? 'payroll_deduction'
+                                                            : 'refund',
+                                                    )
+                                                }
+                                            >
+                                                <option value="refund">
+                                                    Devolución del sobrante
+                                                </option>
+                                                <option value="payroll_deduction">
+                                                    Descuento de nómina
+                                                </option>
+                                            </select>
+                                        </label>
+                                    )}
+                                    <InputError
+                                        role="alert"
+                                        message={errors.type}
+                                    />
+                                    <label className={fieldClass}>
+                                        Fecha del movimiento
+                                        <Input
+                                            type="date"
+                                            name="paid_on"
+                                            required
+                                        />
+                                    </label>
+                                    <InputError
+                                        role="alert"
+                                        message={errors.paid_on}
+                                    />
+                                    {!payroll && (
+                                        <label className={fieldClass}>
+                                            Forma de pago
+                                            <select
+                                                name="payment_method"
+                                                className={selectClass}
+                                                value={method}
+                                                onChange={(event) =>
+                                                    setMethod(
+                                                        event.target.value as
+                                                            | PaymentMethod
+                                                            | '',
+                                                    )
+                                                }
+                                                required
+                                            >
+                                                <option value="">
+                                                    Selecciona una opción
+                                                </option>
+                                                <option value="transfer">
+                                                    Transferencia
+                                                </option>
+                                                <option value="cash">
+                                                    Efectivo
+                                                </option>
+                                                <option value="card">
+                                                    Depósito a tarjeta
+                                                </option>
+                                            </select>
+                                        </label>
+                                    )}
+                                    <InputError
+                                        role="alert"
+                                        message={errors.payment_method}
+                                    />
+                                    <label className={fieldClass}>
+                                        Referencia (opcional)
+                                        <Input
+                                            name="reference"
+                                            maxLength={100}
+                                        />
+                                    </label>
+                                    <InputError
+                                        role="alert"
+                                        message={errors.reference}
+                                    />
+                                    <label className={fieldClass}>
+                                        Comprobante{' '}
+                                        {needsProof
+                                            ? '(obligatorio)'
+                                            : '(opcional)'}
+                                        <Input
+                                            name="proof"
+                                            type="file"
+                                            accept=".pdf,.jpg,.jpeg,.png,.webp"
+                                            required={needsProof}
+                                        />
+                                    </label>
+                                    <InputError
+                                        role="alert"
+                                        message={errors.proof}
+                                    />
+                                </>
+                            )}
+                            {!hasBalance && (
+                                <InputError
+                                    role="alert"
+                                    message={errors.type}
+                                />
+                            )}
+                            <Button
+                                type="submit"
+                                className="justify-self-end"
+                                disabled={processing}
+                            >
+                                {action}
+                            </Button>
+                        </>
+                    )}
+                </Form>
+            </DialogContent>
+        </Dialog>
+    );
+}

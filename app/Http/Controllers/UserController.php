@@ -2,14 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\Users\CreateUser;
-use App\Actions\Users\SendUserInvitation;
-use App\Actions\Users\UpdateUser;
 use App\Enums\Role;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
 use App\Models\User;
 use App\Notifications\UserInvitation;
+use App\Services\Users\CreateUser;
+use App\Services\Users\SendUserInvitation;
+use App\Services\Users\UpdateUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -21,7 +21,7 @@ use Inertia\Response;
 class UserController extends Controller
 {
     /**
-     * Show the users with their role, coordinator and account status. Passwords and two-factor data never leave the server.
+     * Show the users with their role and account status. Passwords and two-factor data never leave the server.
      */
     public function index(): Response
     {
@@ -29,12 +29,11 @@ class UserController extends Controller
 
         return Inertia::render('users/index', [
             'users' => User::query()
-                ->with(['roles:id,name', 'coordinator:id,name'])
+                ->with('roles:id,name')
                 ->withCount([
                     'requisitions' => fn ($query) => $query->withTrashed(),
                     'approvals',
                     'bankAccounts',
-                    'coordinatedUsers',
                 ])
                 ->orderBy('name')
                 ->get()
@@ -43,16 +42,13 @@ class UserController extends Controller
                     'name' => $user->name,
                     'email' => $user->email,
                     'role' => $user->getRoleNames()->first(),
-                    'coordinator' => $user->coordinator?->only(['id', 'name']),
                     'requisitions_count' => $user->requisitions_count,
                     'approvals_count' => $user->approvals_count,
-                    'coordinated_users_count' => $user->coordinated_users_count,
                     'is_active' => $user->hasVerifiedEmail(),
                     'invitation' => $user->hasVerifiedEmail() ? null : $this->invitationStatus($invitationsSentAt->get($user->email)),
-                    'has_history' => $user->requisitions_count + $user->approvals_count + $user->bank_accounts_count + $user->coordinated_users_count > 0,
+                    'has_history' => $user->requisitions_count + $user->approvals_count + $user->bank_accounts_count > 0,
                 ]),
             'roles' => Role::options(),
-            'coordinators' => User::role(Role::Coordinator)->select(['id', 'name'])->orderBy('name')->get(),
             'invitationExpiresInHours' => UserInvitation::expiresInHours(),
         ]);
     }
@@ -72,7 +68,7 @@ class UserController extends Controller
     }
 
     /**
-     * Update a user's data, role and coordinator. A pending user whose email changed gets the invitation at the new address.
+     * Update a user's data and role. A pending user whose email changed gets the invitation at the new address.
      */
     public function update(UpdateUserRequest $request, User $user, UpdateUser $updateUser, SendUserInvitation $sendUserInvitation): RedirectResponse
     {
@@ -103,7 +99,7 @@ class UserController extends Controller
         }
 
         if ($user->hasHistory()) {
-            Inertia::flash('toast', ['type' => 'error', 'message' => 'No se puede eliminar: tiene requisiciones, autorizaciones, cuentas bancarias o personas a su cargo.']);
+            Inertia::flash('toast', ['type' => 'error', 'message' => 'No se puede eliminar: tiene requisiciones, autorizaciones o cuentas bancarias.']);
 
             return to_route('users.index');
         }

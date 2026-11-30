@@ -2,71 +2,326 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\PaymentMethod;
+use App\Enums\PaymentType;
+use App\Enums\RequisitionScope;
+use App\Enums\RequisitionStatus;
+use App\Http\Requests\StoreRequisitionRequest;
+use App\Http\Requests\UpdateRequisitionRequest;
+use App\Models\Approval;
+use App\Models\BankAccount;
+use App\Models\BusinessUnit;
+use App\Models\Department;
+use App\Models\ExpenseRate;
+use App\Models\ExpenseReport;
+use App\Models\ExpenseType;
+use App\Models\Payment;
+use App\Models\Project;
 use App\Models\Requisition;
-use Illuminate\Http\JsonResponse;
+use App\Models\RequisitionItem;
+use App\Models\User;
+use App\Models\Vehicle;
+use App\Services\Requisitions\CalculateRequisitionSettlement;
+use App\Services\Requisitions\CreateRequisition;
+use App\Services\Requisitions\UpdateRequisition;
+use Illuminate\Container\Attributes\CurrentUser;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
 
-/**
- * Campos y validaciones del diccionario de docs/base-de-datos.md.
- */
 class RequisitionController extends Controller
 {
-    public function index(): JsonResponse
+    /**
+     * The requisitions in the chosen scope, newest first, and the options of the "new requisition" dialog.
+     * A scope the user cannot use falls back to their default one, so nothing outside the policy is listed.
+     */
+    public function index(Request $request, #[CurrentUser] User $user): Response
     {
-        return response()->json(Requisition::query()->orderBy('id')->paginate());
-    }
+        $scopes = RequisitionScope::availableFor($user);
+        $scope = RequisitionScope::tryFrom($request->string('scope')->toString());
 
-    public function show(Requisition $requisition): JsonResponse
-    {
-        return response()->json($requisition);
-    }
-
-    public function store(Request $request): JsonResponse
-    {
-        $data = $request->validate($this->rules());
-
-        return response()->json(Requisition::query()->create($data), 201);
-    }
-
-    public function update(Request $request, Requisition $requisition): JsonResponse
-    {
-        $attributes = $requisition->getAttributes();
-        foreach (['requested_on', 'starts_on', 'ends_on'] as $date) {
-            if ($requisition->getRawOriginal($date) !== null) {
-                $attributes[$date] = substr((string) $requisition->getRawOriginal($date), 0, 10);
-            }
+        if (! in_array($scope, $scopes, true)) {
+            $scope = $scopes[0];
         }
-        $rules = $this->rules($requisition);
-        $data = Validator::make(array_replace($attributes, $request->only(array_keys($rules))), $rules)->validate();
-        $requisition->update($data);
 
-        return response()->json($requisition);
+        $query = Requisition::query()->with(['project:id,code,name', 'requester:id,name']);
+
+        match ($scope) {
+            RequisitionScope::Own => $query->whereBelongsTo($user, 'requester'),
+            RequisitionScope::All => $query,
+        };
+
+        return Inertia::render('requisitions/index', [
+            'requisitions' => $query
+                ->latest('id')
+                ->get()
+                ->map(fn (Requisition $requisition): array => [
+                    'id' => $requisition->id,
+                    'number' => $requisition->number,
+                    'status' => $requisition->status->value,
+                    'status_label' => $requisition->status->label(),
+                    'requester' => $requisition->requester?->name,
+                    'project' => $requisition->project?->only(['code', 'name']),
+                    'service_description' => $requisition->service_description,
+                    'starts_on' => $requisition->starts_on->toDateString(),
+                    'ends_on' => $requisition->ends_on->toDateString(),
+                    'total' => $requisition->approved_amount,
+                ]),
+            'scope' => $scope->value,
+            'scopes' => array_map(
+                fn (RequisitionScope $option): array => ['value' => $option->value, 'label' => $option->label()],
+                $scopes,
+            ),
+            'formOptions' => $this->formOptions($user),
+        ]);
     }
 
-    /** @return array<string, list<mixed>> */
-    private function rules(?Requisition $requisition = null): array
+    /**
+     * Save a new draft with the next folio and open it.
+     */
+    public function store(StoreRequisitionRequest $request, #[CurrentUser] User $user, CreateRequisition $createRequisition): RedirectResponse
+    {
+        $requisition = $createRequisition->handle($user, $request->requisitionAttributes());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Se creó el borrador {$requisition->number}."]);
+
+        return to_route('requisitions.show', $requisition);
+    }
+
+    /**
+     * A requisition with its trip data, the deposits received, its approval history (deposit confirmations
+     * included), what the signed-in user can do with it and, when they can change it, what the edit dialog needs.
+     */
+    public function show(Requisition $requisition, CalculateRequisitionSettlement $calculateSettlement): Response
+    {
+        Gate::authorize('view', $requisition);
+
+        $canUpdate = Gate::allows('update', $requisition);
+        $canRegisterDeposit = $requisition->acceptsDeposits() && Gate::allows('registerDeposit', $requisition);
+        $hasSettlement = $requisition->acceptsExpenseReports() || $requisition->status === RequisitionStatus::Closed;
+        $settlementBlocker = $hasSettlement ? $requisition->settlementBlocker() : null;
+
+        $requisition->load(['requester:id,name', 'businessUnit:id,code,name', 'project:id,code,name', 'department:id,name', 'bankAccount']);
+
+        return Inertia::render('requisitions/show', [
+            'requisition' => [
+                'id' => $requisition->id,
+                'number' => $requisition->number,
+                'status' => $requisition->status->value,
+                'status_label' => $requisition->status->label(),
+                'requester' => $requisition->requester?->name,
+                'business_unit' => $requisition->businessUnit?->only(['code', 'name']),
+                'project' => $requisition->project?->only(['code', 'name']),
+                'department' => $requisition->department?->name,
+                'bank_account' => $requisition->bankAccount?->label(),
+                'service_description' => $requisition->service_description,
+                'requested_on' => $requisition->requested_on->toDateString(),
+                'starts_on' => $requisition->starts_on->toDateString(),
+                'ends_on' => $requisition->ends_on->toDateString(),
+                'total' => $requisition->approved_amount,
+                'deposited' => $requisition->depositedAmount(),
+            ],
+            'items' => $requisition->items()
+                ->with(['expenseType:id,code,name,calculation_method', 'vehicle:id,model,plate_number'])
+                ->orderBy('id')
+                ->get()
+                ->map(fn (RequisitionItem $item): array => [
+                    'id' => $item->id,
+                    'expense_type_id' => $item->expense_type_id,
+                    'expense_type' => $item->expenseType?->name,
+                    'calculation_method' => $item->expenseType?->calculation_method->value,
+                    'vehicle_id' => $item->vehicle_id,
+                    'vehicle' => $item->vehicle?->model,
+                    'description' => $item->description,
+                    'origin' => $item->origin,
+                    'destination' => $item->destination,
+                    'distance_km' => $item->distance_km,
+                    'tank_capacity_liters' => $item->tank_capacity_liters,
+                    'km_per_liter' => $item->km_per_liter,
+                    'fuel_price_per_liter' => $item->fuel_price_per_liter,
+                    'people_count' => $item->people_count,
+                    'days' => $item->days,
+                    'meals_per_day' => $item->meals_per_day,
+                    'unit_price' => $item->unit_price,
+                    'quantity' => $item->quantity,
+                    'unit' => $item->unit,
+                    'amount' => $item->amount,
+                ]),
+            'deposits' => $requisition->payments()
+                ->where('type', PaymentType::Advance)
+                ->orderBy('paid_on')
+                ->orderBy('id')
+                ->get()
+                ->map(fn (Payment $payment): array => [
+                    'id' => $payment->id,
+                    'paid_on' => $payment->paid_on->toDateString(),
+                    'amount' => $payment->amount,
+                    'payment_method' => $payment->payment_method->value,
+                    'payment_method_label' => $payment->payment_method->label(),
+                    'reference' => $payment->reference,
+                    'has_proof' => $payment->proof_path !== null,
+                ]),
+            'approvals' => Approval::query()
+                ->where(fn (Builder $query) => $query
+                    ->whereMorphedTo('approvable', $requisition)
+                    ->orWhereHasMorph('approvable', Payment::class, fn (Builder $payments) => $payments->whereBelongsTo($requisition)))
+                ->with('approver:id,name')
+                ->orderBy('decided_at')
+                ->orderBy('id')
+                ->get()
+                ->map(fn (Approval $approval): array => [
+                    'id' => $approval->id,
+                    'stage' => $approval->stage->label(),
+                    'decision' => $approval->decision->value,
+                    'decision_label' => $approval->decision->label(),
+                    'approver' => $approval->approver?->name,
+                    'comments' => $approval->comments,
+                    'decided_at' => $approval->decided_at->toIso8601String(),
+                ]),
+            'expenseReports' => $requisition->expenseReports()
+                ->orderBy('sequence')
+                ->get()
+                ->map(fn (ExpenseReport $expenseReport): array => [
+                    'id' => $expenseReport->id,
+                    'sequence' => $expenseReport->sequence,
+                    'status' => $expenseReport->status->value,
+                    'status_label' => $expenseReport->status->label(),
+                    'submitted_at' => $expenseReport->submitted_at?->toIso8601String(),
+                    'total' => $expenseReport->totalAmount(),
+                ]),
+            'settlement' => $hasSettlement ? [
+                ...$calculateSettlement->handle($requisition),
+                'blocker' => $requisition->status === RequisitionStatus::Closed ? null : $settlementBlocker,
+                'closed_at' => $requisition->closed_at?->toIso8601String(),
+                'closed_by' => $requisition->closedBy?->name,
+                'payments' => $requisition->payments()
+                    ->where('type', '!=', PaymentType::Advance)
+                    ->orderBy('paid_on')
+                    ->orderBy('id')
+                    ->get()
+                    ->map(fn (Payment $payment): array => [
+                        'id' => $payment->id,
+                        'type_label' => $payment->type->label(),
+                        'amount' => $payment->amount,
+                        'paid_on' => $payment->paid_on->toDateString(),
+                        'payment_method_label' => $payment->payment_method->label(),
+                        'reference' => $payment->reference,
+                        'has_proof' => $payment->proof_path !== null,
+                    ]),
+            ] : null,
+            'pendingStage' => $requisition->currentApprovalStage()?->label(),
+            'can' => [
+                'update' => $canUpdate,
+                'delete' => Gate::allows('delete', $requisition),
+                'decide' => $requisition->currentApprovalStage() !== null && Gate::allows('decide', $requisition),
+                'registerDeposit' => $canRegisterDeposit,
+                'closeSettlement' => $hasSettlement && $settlementBlocker === null && Gate::allows('closeSettlement', $requisition),
+                'createExpenseReport' => $requisition->acceptsExpenseReports() && Gate::allows('createExpenseReport', $requisition),
+            ],
+            'paymentMethods' => $canRegisterDeposit ? PaymentMethod::options() : null,
+            'itemForm' => $canUpdate ? $this->itemFormOptions($requisition) : null,
+            'editForm' => $canUpdate ? [
+                'options' => $this->formOptions($requisition->requester()->firstOrFail()),
+                'values' => [
+                    'id' => $requisition->id,
+                    'number' => $requisition->number,
+                    'sequence' => $requisition->sequence,
+                    'business_unit_id' => $requisition->business_unit_id,
+                    'project_id' => $requisition->project_id,
+                    'department_id' => $requisition->department_id,
+                    'bank_account_id' => $requisition->bank_account_id,
+                    'service_description' => $requisition->service_description,
+                    'starts_on' => $requisition->starts_on->toDateString(),
+                    'ends_on' => $requisition->ends_on->toDateString(),
+                ],
+            ] : null,
+        ]);
+    }
+
+    /**
+     * Save the trip data of a draft. UpdateRequisitionRequest checks the policy before validating.
+     */
+    public function update(UpdateRequisitionRequest $request, Requisition $requisition, UpdateRequisition $updateRequisition): RedirectResponse
+    {
+        $updateRequisition->handle($requisition, $request->requisitionAttributes());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Borrador actualizado.']);
+
+        return to_route('requisitions.show', $requisition);
+    }
+
+    /**
+     * Delete a draft. It is soft deleted, so its folio is not given to another requisition.
+     */
+    public function destroy(Requisition $requisition): RedirectResponse
+    {
+        Gate::authorize('delete', $requisition);
+
+        DB::transaction(fn () => $requisition->lockForOpenMutation()->delete());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Se eliminó el borrador {$requisition->number}."]);
+
+        return to_route('requisitions.index');
+    }
+
+    /**
+     * Catalogs for the form, and the active bank accounts of the requester for the deposit.
+     *
+     * @return array<string, mixed>
+     */
+    private function formOptions(User $requester): array
     {
         return [
-            'number' => ['required', 'string', 'max:50', Rule::unique('requisitions', 'number')->ignore($requisition)],
-            'sequence' => ['required', 'integer', 'between:0,4294967295'],
-            'suffix' => ['nullable', 'string', 'max:5'],
-            'parent_id' => ['nullable', 'integer', 'exists:requisitions,id'],
-            'requester_id' => ['required', 'integer', 'exists:users,id'],
-            'bank_account_id' => ['required', 'integer', 'exists:bank_accounts,id'],
-            'department_id' => ['required', 'integer', 'exists:departments,id'],
-            'business_unit_id' => ['required', 'integer', 'exists:business_units,id'],
-            'project_id' => ['required', 'integer', 'exists:projects,id'],
-            'service_description' => ['required', 'string'],
-            'service_location' => ['nullable', 'string', 'max:100'],
-            'requested_on' => ['required', 'date_format:Y-m-d'],
-            'starts_on' => ['required', 'date_format:Y-m-d'],
-            'ends_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:starts_on'],
-            'status' => ['required', 'in:draft,submitted,approved,rejected,advance_received,closed,cancelled'],
-            'approved_amount' => ['nullable', 'numeric', 'decimal:0,2', 'between:-9999999999.99,9999999999.99'],
-            'submitted_at' => ['nullable', 'date'],
-            'terms_accepted_at' => ['nullable', 'date'],
+            'businessUnits' => BusinessUnit::query()->orderBy('code')->get(['id', 'code', 'name']),
+            'projects' => Project::query()->orderBy('code')->get(['id', 'code', 'name']),
+            'departments' => Department::query()->orderBy('name')->get(['id', 'name']),
+            'bankAccounts' => $requester->bankAccounts()
+                ->where('is_active', true)
+                ->orderBy('bank_name')
+                ->get()
+                ->map(fn (BankAccount $bankAccount): array => [
+                    'id' => $bankAccount->id,
+                    'label' => $bankAccount->label(),
+                ]),
+        ];
+    }
+
+    /**
+     * What the item dialog needs: the expense types that can be requested, with the rates in force on the
+     * request date, the active vehicles and how many days the trip lasts.
+     *
+     * @return array<string, mixed>
+     */
+    private function itemFormOptions(Requisition $requisition): array
+    {
+        return [
+            'expenseTypes' => ExpenseType::query()
+                ->where('is_requestable', true)
+                ->with(['expenseRates' => fn (HasMany $query) => $query->validOn($requisition->requested_on)->orderBy('name')])
+                ->orderBy('sort_order')
+                ->get()
+                ->map(fn (ExpenseType $expenseType): array => [
+                    'id' => $expenseType->id,
+                    'code' => $expenseType->code,
+                    'name' => $expenseType->name,
+                    'calculation_method' => $expenseType->calculation_method->value,
+                    'default_unit' => $expenseType->default_unit,
+                    'rates' => $expenseType->expenseRates->map(fn (ExpenseRate $rate): array => [
+                        'id' => $rate->id,
+                        'name' => $rate->name,
+                        'amount' => $rate->amount,
+                    ]),
+                ]),
+            'vehicles' => Vehicle::query()
+                ->where('is_active', true)
+                ->orderBy('model')
+                ->get(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter']),
+            'tripDays' => (int) $requisition->starts_on->diffInDays($requisition->ends_on) + 1,
         ];
     }
 }
