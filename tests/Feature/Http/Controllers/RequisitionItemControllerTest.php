@@ -241,8 +241,7 @@ class RequisitionItemControllerTest extends TestCase
     private function draft(): array
     {
         $this->seed(RolePermissionSeeder::class);
-        $coordinator = User::factory()->create()->assignRole(Role::Coordinator);
-        $requester = User::factory()->create(['coordinator_id' => $coordinator->id])->assignRole(Role::Requester);
+        $requester = User::factory()->create()->assignRole(Role::Requester);
 
         return [$requester, Requisition::factory()->for($requester, 'requester')->create(['approved_amount' => 0])];
     }

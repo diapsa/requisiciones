@@ -1,5 +1,5 @@
 import { Head, usePage } from '@inertiajs/react';
-import { TriangleAlert, UserPlus } from 'lucide-react';
+import { UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { AuthorizationChain } from '@/components/users/authorization-chain';
@@ -13,11 +13,9 @@ import {
     countLabel,
     normalizeForSearch,
     PENDING_ACCOUNTS,
-    REQUESTER,
-    WITHOUT_COORDINATOR,
 } from '@/lib/users';
 import { index } from '@/routes/users';
-import type { RoleOption, UserListItem, UserOption } from '@/types';
+import type { RoleOption, UserListItem } from '@/types';
 
 /**
  * Whether the user matches every filter. The search ignores case and accents.
@@ -27,17 +25,6 @@ function matchesFilters(
     filters: UserFilterValues,
 ): boolean {
     if (filters.role !== ALL && user.role !== filters.role) {
-        return false;
-    }
-
-    if (filters.coordinator === WITHOUT_COORDINATOR) {
-        if (user.coordinator !== null) {
-            return false;
-        }
-    } else if (
-        filters.coordinator !== ALL &&
-        String(user.coordinator?.id) !== filters.coordinator
-    ) {
         return false;
     }
 
@@ -59,12 +46,10 @@ function matchesFilters(
 export default function UsersIndex({
     users,
     roles,
-    coordinators,
     invitationExpiresInHours,
 }: {
     users: UserListItem[];
     roles: RoleOption[];
-    coordinators: UserOption[];
     invitationExpiresInHours: number;
 }) {
     const { auth } = usePage().props;
@@ -75,9 +60,6 @@ export default function UsersIndex({
     const editingUser = users.find((user) => user.id === editingUserId);
     const visibleUsers = users.filter((user) => matchesFilters(user, filters));
     const pendingAccounts = users.filter((user) => !user.is_active).length;
-    const requestersWithoutCoordinator = users.filter(
-        (user) => user.role === REQUESTER && user.coordinator === null,
-    ).length;
 
     function openCreateForm() {
         setEditingUserId(null);
@@ -100,8 +82,7 @@ export default function UsersIndex({
                             Usuarios
                         </h2>
                         <p className="text-sm text-muted-foreground">
-                            Da de alta a cada empleado, asígnale su rol y quién
-                            autoriza sus requisiciones.
+                            Da de alta a cada empleado y asígnale su rol.
                         </p>
                     </div>
                     <Button type="button" onClick={openCreateForm}>
@@ -116,19 +97,6 @@ export default function UsersIndex({
                     selectedRole={filters.role}
                     onSelectRole={(role) => setFilters({ ...filters, role })}
                 />
-
-                {requestersWithoutCoordinator > 0 && (
-                    <MissingCoordinatorNotice
-                        count={requestersWithoutCoordinator}
-                        onShow={() =>
-                            setFilters({
-                                ...emptyUserFilters,
-                                role: REQUESTER,
-                                coordinator: WITHOUT_COORDINATOR,
-                            })
-                        }
-                    />
-                )}
 
                 <section
                     aria-labelledby="users-list-title"
@@ -156,7 +124,6 @@ export default function UsersIndex({
 
                         <UserFilters
                             roles={roles}
-                            coordinators={coordinators}
                             filters={filters}
                             onChange={setFilters}
                         />
@@ -177,35 +144,9 @@ export default function UsersIndex({
                 onOpenChange={setIsFormOpen}
                 user={editingUser}
                 roles={roles}
-                coordinators={coordinators}
                 invitationExpiresInHours={invitationExpiresInHours}
             />
         </>
-    );
-}
-
-function MissingCoordinatorNotice({
-    count,
-    onShow,
-}: {
-    count: number;
-    onShow: () => void;
-}) {
-    return (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-100">
-            <TriangleAlert className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-            <p className="min-w-0 flex-1">
-                <span className="font-medium">
-                    {count === 1
-                        ? 'Un solicitante no tiene coordinador.'
-                        : `${count} solicitantes no tienen coordinador.`}
-                </span>{' '}
-                Sus requisiciones no tendrán quién dé la primera autorización.
-            </p>
-            <Button type="button" variant="outline" size="sm" onClick={onShow}>
-                Ver cuáles
-            </Button>
-        </div>
     );
 }
 

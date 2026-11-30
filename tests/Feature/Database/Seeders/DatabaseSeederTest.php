@@ -41,7 +41,6 @@ class DatabaseSeederTest extends TestCase
         $this->assertTrue($requester->hasRole('requester'));
         $this->assertTrue($coordinator->hasRole('coordinator'));
         $this->assertTrue($manager->hasRole('manager'));
-        $this->assertSame($coordinator->id, $requester->coordinator_id);
         $this->assertTrue(Hash::check('password', $requester->password));
         $this->assertSame('Daniel Herrera Ortiz', $requester->name);
     }

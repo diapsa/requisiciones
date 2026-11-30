@@ -52,8 +52,6 @@ class LocalDemoSeeder extends Seeder
         $coordinator = $this->person('coordinador@requisiciones.test', 'Laura Castillo Rivas', 'coordinator', 'Santander', '014180004567890128');
         $requester = $this->person('solicitante@requisiciones.test', 'Daniel Herrera Ortiz', 'requester', 'Banorte', '072180009876543213');
 
-        $requester->update(['coordinator_id' => $coordinator->id]);
-
         Department::query()->firstOrCreate(['name' => 'Servicio técnico']);
 
         foreach (self::PROJECTS as $code => $name) {
