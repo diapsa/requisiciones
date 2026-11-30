@@ -165,7 +165,7 @@ function ExpenseForm({
         >
             {({ processing, errors, progress }) => (
                 <>
-                    <div className="grid max-h-[calc(100dvh-13rem)] gap-5 overflow-y-auto px-6 py-5">
+                    <div className="scrollbar-subtle grid max-h-[calc(100dvh-13rem)] gap-5 overflow-y-auto px-6 py-5">
                         <div className="grid gap-4 sm:grid-cols-2">
                             <div className="grid content-start gap-2 sm:col-span-2">
                                 <Label htmlFor="expense-type">

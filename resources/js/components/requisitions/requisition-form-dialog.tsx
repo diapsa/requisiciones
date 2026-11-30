@@ -118,7 +118,7 @@ function RequisitionForm({
         >
             {({ processing, errors }) => (
                 <>
-                    <div className="grid max-h-[calc(100dvh-13rem)] gap-5 overflow-y-auto px-6 py-5">
+                    <div className="scrollbar-subtle grid max-h-[calc(100dvh-13rem)] gap-5 overflow-y-auto px-6 py-5">
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border bg-muted/40 px-3 py-2">
                             <Hash className="size-4 shrink-0 text-muted-foreground" />
                             <span className="text-sm text-muted-foreground">

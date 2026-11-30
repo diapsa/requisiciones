@@ -126,7 +126,7 @@ function ItemForm({
         >
             {({ processing, errors }) => (
                 <>
-                    <div className="grid max-h-[calc(100dvh-13rem)] gap-5 overflow-y-auto px-6 py-5">
+                    <div className="scrollbar-subtle grid max-h-[calc(100dvh-13rem)] gap-5 overflow-y-auto px-6 py-5">
                         <div className="grid gap-2">
                             <Label htmlFor="item-expense-type">
                                 Tipo de gasto

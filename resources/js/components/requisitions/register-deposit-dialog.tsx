@@ -112,7 +112,7 @@ function DepositForm({
         >
             {({ processing, errors, progress }) => (
                 <>
-                    <div className="grid max-h-[calc(100dvh-13rem)] gap-5 overflow-y-auto px-6 py-5">
+                    <div className="scrollbar-subtle grid max-h-[calc(100dvh-13rem)] gap-5 overflow-y-auto px-6 py-5">
                         {errors.requisition && (
                             <p className="flex gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
                                 <TriangleAlert className="mt-0.5 size-4 shrink-0" />
