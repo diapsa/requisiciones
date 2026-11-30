@@ -107,6 +107,21 @@ class Requisition extends Model
     }
 
     /**
+     * Requisitions that can be settled now: authorized, every expense report resolved and at least one approved.
+     * It mirrors settlementBlocker() in SQL, so both must change together.
+     *
+     * @param  Builder<Requisition>  $query
+     */
+    public function scopeReadyForSettlement(Builder $query): void
+    {
+        $query->whereIn('status', [RequisitionStatus::Approved, RequisitionStatus::AdvanceReceived])
+            ->whereDoesntHave('expenseReports', fn (Builder $reports) => $reports
+                ->whereIn('status', [ExpenseReportStatus::Draft, ExpenseReportStatus::Submitted]))
+            ->whereHas('expenseReports', fn (Builder $reports) => $reports
+                ->where('status', ExpenseReportStatus::Approved));
+    }
+
+    /**
      * Keep the total equal to the sum of the item amounts, added with exact decimals.
      * Once authorized, the total stays fixed (docs/reglas-de-negocio.md#total-de-la-requisición).
      */

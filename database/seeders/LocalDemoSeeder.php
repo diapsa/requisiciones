@@ -48,6 +48,7 @@ class LocalDemoSeeder extends Seeder
      */
     public function run(): void
     {
+        $this->person('admin@requisiciones.test', 'Sofía Garza Villarreal', 'admin', 'HSBC', '021180003456789017');
         $manager = $this->person('gerente@requisiciones.test', 'Ricardo Méndez Garza', 'manager', 'BBVA', '012180001234567899');
         $coordinator = $this->person('coordinador@requisiciones.test', 'Laura Castillo Rivas', 'coordinator', 'Santander', '014180004567890128');
         $requester = $this->person('solicitante@requisiciones.test', 'Daniel Herrera Ortiz', 'requester', 'Banorte', '072180009876543213');

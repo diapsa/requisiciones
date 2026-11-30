@@ -1,0 +1,29 @@
+export type PendingDeposit = {
+    id: number;
+    number: string;
+    requester: string | null;
+    project: { code: string; name: string } | null;
+    starts_on: string;
+    ends_on: string;
+    approved_amount: string;
+    deposited_amount: string;
+    missing_amount: string;
+    bank_account: { bank_name: string; account_number: string } | null;
+};
+
+export type PendingSettlement = {
+    id: number;
+    number: string;
+    requester: string | null;
+    project: { code: string; name: string } | null;
+    advances: string;
+    approved_expenses: string;
+    balance: string;
+    pending_balance: string;
+};
+
+export type BalanceSummary = {
+    to_deposit: string;
+    to_reimburse: string;
+    to_recover: string;
+};
