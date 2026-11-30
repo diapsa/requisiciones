@@ -41,6 +41,7 @@ import {
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { dashboard } from '@/routes';
 import { index as authorizationsIndex } from '@/routes/authorizations';
+import { index as balancesIndex } from '@/routes/balances';
 import { index as bankAccountsIndex } from '@/routes/bank-accounts';
 import { index as businessUnitsIndex } from '@/routes/business-units';
 import { index as departmentsIndex } from '@/routes/departments';
@@ -79,10 +80,13 @@ const expenseReportsNavItem: NavItem = {
     icon: ReceiptText,
 };
 
-const upcomingNavItems = [
-    { title: 'Depósitos y saldos', icon: Wallet },
-    { title: 'Reportes', icon: ChartColumn },
-];
+const balancesNavItem: NavItem = {
+    title: 'Depósitos y saldos',
+    href: balancesIndex(),
+    icon: Wallet,
+};
+
+const upcomingNavItems = [{ title: 'Reportes', icon: ChartColumn }];
 
 const catalogNavItems: NavItem[] = [
     {
@@ -179,6 +183,9 @@ export function AppSidebar() {
                         {auth.permissions.includes(
                             'create expense reports',
                         ) && <NavMainItem item={expenseReportsNavItem} />}
+                        {auth.permissions.includes('close settlements') && (
+                            <NavMainItem item={balancesNavItem} />
+                        )}
                         {upcomingNavItems.map(({ title, icon: Icon }) => (
                             <SidebarMenuItem key={title}>
                                 <SidebarMenuButton
