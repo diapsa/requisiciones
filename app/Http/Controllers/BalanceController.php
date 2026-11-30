@@ -13,7 +13,6 @@ use Brick\Math\BigDecimal;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -91,11 +90,11 @@ class BalanceController extends Controller
     /**
      * Totals for the summary cards: advances to deposit, money DIAPSA owes and money employees return.
      *
-     * @param  Collection<int, array{missing_amount: string}>  $pendingDeposits
-     * @param  Collection<int, array{pending_balance: string}>  $pendingSettlements
+     * @param  iterable<array{missing_amount: string}>  $pendingDeposits
+     * @param  iterable<array{pending_balance: string}>  $pendingSettlements
      * @return array{to_deposit: string, to_reimburse: string, to_recover: string}
      */
-    private function summary(Collection $pendingDeposits, Collection $pendingSettlements): array
+    private function summary(iterable $pendingDeposits, iterable $pendingSettlements): array
     {
         $toDeposit = BigDecimal::zero();
         $toReimburse = BigDecimal::zero();
