@@ -196,12 +196,12 @@ La columna **Origen** indica de qué parte de los formatos de Excel viene cada d
 
 Tabla de Laravel; se le agrega `coordinator_id`.
 
-| Campo          | Tipo                              | Descripción                                | Origen               |
-| -------------- | --------------------------------- | ------------------------------------------ | -------------------- |
-| id             | bigint unsigned, PK               |                                            |                      |
-| name           | varchar(255)                      | Nombre completo                            | Solicitante          |
-| email          | varchar(255), único               | Correo para iniciar sesión                 |                      |
-| coordinator_id | bigint unsigned, FK → users, nulo | Coordinador que autoriza sus requisiciones | Autoriza coordinador |
+| Campo          | Tipo                              | Descripción                                                                                        | Origen               |
+| -------------- | --------------------------------- | -------------------------------------------------------------------------------------------------- | -------------------- |
+| id             | bigint unsigned, PK               |                                                                                                    |                      |
+| name           | varchar(255)                      | Nombre completo                                                                                    | Solicitante          |
+| email          | varchar(255), único               | Correo para iniciar sesión                                                                         |                      |
+| coordinator_id | bigint unsigned, FK → users, nulo | **Sin uso**: cualquier coordinador autoriza, basta con el rol. Pendiente de eliminar con el senior | Autoriza coordinador |
 
 ### bank_accounts
 
