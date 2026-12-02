@@ -20,6 +20,7 @@ erDiagram
     users ||--o{ bank_accounts : "has"
     users |o--o{ users : "coordinates"
     users ||--o{ requisitions : "requests"
+    users |o--o{ requisitions : "closes"
     users ||--o{ approvals : "approves"
     users ||--o{ document_exports : "requests"
     bank_accounts ||--o{ requisitions : "receives advance"
@@ -115,6 +116,8 @@ erDiagram
         decimal approved_amount
         timestamp submitted_at
         timestamp terms_accepted_at
+        timestamp closed_at
+        bigint closed_by FK
     }
     requisition_items {
         bigint id PK
@@ -318,6 +321,8 @@ Tarifas con vigencia, para que un cambio no altere requisiciones anteriores.
 | approved_amount     | decimal(12,2), nulo                      | Total autorizado; nulo hasta que se aprueba                    | Total depósito aprobado                |
 | submitted_at        | timestamp, nulo                          | Cuándo el solicitante la envió                                 | Firma del solicitante                  |
 | terms_accepted_at   | timestamp, nulo                          | Cuándo aceptó los compromisos                                  | Compromisos                            |
+| closed_at           | timestamp, nulo                          | Cuándo se cerró el saldo                                       |                                        |
+| closed_by           | bigint unsigned, FK → users, nulo        | Quién cerró el saldo (gerente o administrador)                 |                                        |
 
 ### requisition_items
 
