@@ -21,6 +21,7 @@ erDiagram
     users |o--o{ users : "coordinates"
     users ||--o{ requisitions : "requests"
     users ||--o{ approvals : "approves"
+    users ||--o{ document_exports : "requests"
     bank_accounts ||--o{ requisitions : "receives advance"
     departments ||--o{ requisitions : "classifies"
     business_units ||--o{ requisitions : "issues"
@@ -182,9 +183,24 @@ erDiagram
         text comments
         timestamp decided_at
     }
+    document_exports {
+        bigint id PK
+        bigint user_id FK
+        varchar type
+        varchar exportable_type
+        bigint exportable_id
+        json filters
+        varchar status
+        varchar file_name
+        varchar path
+        text error
+        timestamp completed_at
+    }
 ```
 
 `approvals` es una relación polimórfica: `approvable_type` indica si el registro es de una requisición (`requisition`), de una comprobación (`expense_report`) o de un pago (`payment`, el depósito que registra el solicitante), y `approvable_id` cuál. Los alias están en el morph map de `AppServiceProvider`.
+
+`document_exports` también es polimórfica: `exportable_type` es `requisition` o `expense_report` y queda vacío en el reporte general, que se arma con `filters`. Por eso no aparece en el diagrama su relación con requisiciones ni comprobaciones.
 
 Los roles y permisos usan las tablas de `spatie/laravel-permission` (`roles`, `permissions`, `model_has_roles`, `model_has_permissions` y `role_has_permissions`), que no aparecen en el diagrama.
 
@@ -390,6 +406,24 @@ Cada factura o ticket es un renglón, con su tipo de gasto. Sustituye a las colu
 | comments        | text, nulo                  | Comentario                                                                                         |                                                                               |
 | decided_at      | timestamp                   | Cuándo se registró                                                                                 |                                                                               |
 
+### document_exports
+
+PDF que alguien pidió. Se genera en la cola y solo lo descarga quien lo pidió. El archivo se borra al descargarse y el registro a las 24 horas (`PDF_TTL_HOURS`). No viene de los formatos de Excel.
+
+| Campo           | Tipo                        | Descripción                                                   | Origen |
+| --------------- | --------------------------- | ------------------------------------------------------------- | ------ |
+| id              | bigint unsigned, PK         |                                                               |        |
+| user_id         | bigint unsigned, FK → users | Quién lo pidió y el único que lo descarga                     |        |
+| type            | varchar(30)                 | `requisition`, `expense_report` o `requisitions_report`       |        |
+| exportable_type | varchar(50), nulo           | `requisition` o `expense_report`; vacío en el reporte general |        |
+| exportable_id   | bigint unsigned, nulo       | Id de la requisición o comprobación                           |        |
+| filters         | json, nulo                  | Periodo y proyecto del reporte general                        |        |
+| status          | varchar(20)                 | `pending`, `processing`, `completed` o `failed`               |        |
+| file_name       | varchar(255), nulo          | Nombre con el que se descarga                                 |        |
+| path            | varchar(255), nulo          | Ruta en el disco privado; vacía cuando ya se descargó         |        |
+| error           | text, nulo                  | Por qué falló                                                 |        |
+| completed_at    | timestamp, nulo             | Cuándo quedó listo                                            |        |
+
 ## Campos calculados
 
 No se guardan; el sistema los calcula al mostrarlos.
@@ -407,18 +441,19 @@ No se guardan; el sistema los calcula al mostrarlos.
 
 ## Equivalencias español → inglés
 
-| Excel / español                      | Tabla               |
-| ------------------------------------ | ------------------- |
-| Requisición                          | `requisitions`      |
-| Partida / concepto de la requisición | `requisition_items` |
-| Concepto y categoría de gasto        | `expense_types`     |
-| Tarifa                               | `expense_rates`     |
-| Depósito, reembolso, sobrante        | `payments`          |
-| Comprobación de gastos               | `expense_reports`   |
-| Gasto (factura o ticket)             | `expenses`          |
-| Autorización / firma / pago recibido | `approvals`         |
-| Área                                 | `departments`       |
-| Unidad de negocio                    | `business_units`    |
-| Proyecto                             | `projects`          |
-| Vehículo                             | `vehicles`          |
-| Datos bancarios                      | `bank_accounts`     |
+| Excel / español                            | Tabla               |
+| ------------------------------------------ | ------------------- |
+| Requisición                                | `requisitions`      |
+| Partida / concepto de la requisición       | `requisition_items` |
+| Concepto y categoría de gasto              | `expense_types`     |
+| Tarifa                                     | `expense_rates`     |
+| Depósito, reembolso, sobrante              | `payments`          |
+| Comprobación de gastos                     | `expense_reports`   |
+| Gasto (factura o ticket)                   | `expenses`          |
+| Autorización / firma / pago recibido       | `approvals`         |
+| Área                                       | `departments`       |
+| Unidad de negocio                          | `business_units`    |
+| Proyecto                                   | `projects`          |
+| Vehículo                                   | `vehicles`          |
+| Datos bancarios                            | `bank_accounts`     |
+| PDF de requisición, comprobación o reporte | `document_exports`  |
