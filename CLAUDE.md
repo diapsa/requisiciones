@@ -200,7 +200,13 @@ Use Wayfinder to generate TypeScript functions for Laravel routes. Import from `
 
 # Convenciones del equipo
 
-Reglas propias de este proyecto. Boost reescribe el bloque `<laravel-boost-guidelines>` en cada `php artisan boost:update`; esta sección va fuera de él para que no se pierda.
+Reglas propias de este proyecto. Boost reescribe el bloque `<laravel-boost-guidelines>` en cada `php artisan boost:update`; esta sección va fuera de él para que no se pierda. Si algo de aquí contradice al bloque de Boost, manda esta sección.
+
+## Entorno local
+
+- El proyecto corre en **Laragon**, no en Laravel Herd. El sitio es `http://requisiciones.test` y la base de datos local es MySQL (`diapsa_requisitions`). No uses el CLI `herd` ni intentes levantar el sitio: Laragon ya lo sirve.
+- Para el frontend corre `npm run dev` (o `composer run dev`). Si ves el error «Unable to locate file in Vite manifest», corre `npm run build`.
+- Este proyecto **no tiene** `.ai/rules/`. Las reglas propias están en esta sección y en `docs/reglas-de-negocio.md`; ignora la instrucción del bloque de Boost de abrir `.ai/rules/index.md`.
 
 ## Ramas y pull requests
 
