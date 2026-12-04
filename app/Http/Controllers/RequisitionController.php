@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\InspectionResult;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentType;
 use App\Enums\RequisitionScope;
 use App\Enums\RequisitionStatus;
+use App\Enums\VehicleCheckPoint;
 use App\Http\Requests\StoreRequisitionRequest;
 use App\Http\Requests\UpdateRequisitionRequest;
 use App\Models\Approval;
@@ -21,6 +23,8 @@ use App\Models\Requisition;
 use App\Models\RequisitionItem;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Models\VehicleInspection;
+use App\Models\VehicleInspectionItem;
 use App\Services\Requisitions\CalculateRequisitionSettlement;
 use App\Services\Requisitions\CreateRequisition;
 use App\Services\Requisitions\UpdateRequisition;
@@ -214,6 +218,11 @@ class RequisitionController extends Controller
                         'has_proof' => $payment->proof_path !== null,
                     ]),
             ] : null,
+            'vehicleInspections' => $this->vehicleInspections($requisition),
+            'inspectionOptions' => [
+                'checkPoints' => VehicleCheckPoint::options(),
+                'results' => InspectionResult::options(),
+            ],
             'pendingStage' => $requisition->currentApprovalStage()?->label(),
             'can' => [
                 'update' => $canUpdate,
@@ -222,6 +231,7 @@ class RequisitionController extends Controller
                 'registerDeposit' => $canRegisterDeposit,
                 'closeSettlement' => $hasSettlement && $settlementBlocker === null && Gate::allows('closeSettlement', $requisition),
                 'createExpenseReport' => $requisition->acceptsExpenseReports() && Gate::allows('createExpenseReport', $requisition),
+                'inspectVehicles' => $requisition->acceptsVehicleInspections() && Gate::allows('create', [VehicleInspection::class, $requisition]),
             ],
             'paymentMethods' => $canRegisterDeposit ? PaymentMethod::options() : null,
             'itemForm' => $canUpdate ? $this->itemFormOptions($requisition) : null,
@@ -267,6 +277,54 @@ class RequisitionController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => "Se eliminó el borrador {$requisition->number}."]);
 
         return to_route('requisitions.index');
+    }
+
+    /**
+     * One entry per vehicle the trip uses, with its inspection when there is one (docs/reglas-de-negocio.md#revisión-del-vehículo).
+     * An inspection of a vehicle that was later removed from the items is still listed, so nothing recorded is hidden.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function vehicleInspections(Requisition $requisition): array
+    {
+        $inspections = $requisition->vehicleInspections()
+            ->with(['vehicle:id,model,plate_number', 'inspector:id,name', 'items'])
+            ->get()
+            ->keyBy('vehicle_id');
+
+        $checklistOrder = array_flip(array_column(VehicleCheckPoint::cases(), 'value'));
+
+        $vehicles = $requisition->inspectableVehicles()
+            ->concat($inspections->pluck('vehicle')->filter())
+            ->unique('id')
+            ->values();
+
+        return $vehicles->map(function (Vehicle $vehicle) use ($inspections, $checklistOrder): array {
+            /** @var VehicleInspection|null $inspection */
+            $inspection = $inspections->get($vehicle->id);
+
+            return [
+                'vehicle' => $vehicle->only(['id', 'model', 'plate_number']),
+                'inspection' => $inspection === null ? null : [
+                    'id' => $inspection->id,
+                    'inspector' => $inspection->inspector?->name,
+                    'inspected_at' => $inspection->inspected_at->toIso8601String(),
+                    'notes' => $inspection->notes,
+                    'attention_count' => $inspection->attentionCount(),
+                    'items' => $inspection->items
+                        ->sortBy(fn (VehicleInspectionItem $item): int => $checklistOrder[$item->check_point->value])
+                        ->values()
+                        ->map(fn (VehicleInspectionItem $item): array => [
+                            'id' => $item->id,
+                            'check_point' => $item->check_point->value,
+                            'result' => $item->result->value,
+                            'comment' => $item->comment,
+                            'has_photo' => $item->photo_path !== null,
+                        ])
+                        ->all(),
+                ],
+            ];
+        })->all();
     }
 
     /**

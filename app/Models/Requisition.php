@@ -14,6 +14,7 @@ use Carbon\CarbonInterface;
 use Database\Factories\RequisitionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -150,6 +151,34 @@ class Requisition extends Model
     public function acceptsExpenseReports(): bool
     {
         return $this->acceptsDeposits();
+    }
+
+    /**
+     * The vehicle is checked any time before the requisition is closed; it never blocks the flow
+     * (docs/reglas-de-negocio.md#revisión-del-vehículo).
+     */
+    public function acceptsVehicleInspections(): bool
+    {
+        return in_array($this->status, [
+            RequisitionStatus::Draft,
+            RequisitionStatus::Submitted,
+            RequisitionStatus::Approved,
+            RequisitionStatus::AdvanceReceived,
+        ], true);
+    }
+
+    /**
+     * The vehicles the trip uses, taken from its items, sorted by model.
+     *
+     * @return Collection<int, Vehicle>
+     */
+    public function inspectableVehicles(): Collection
+    {
+        return Vehicle::query()
+            ->whereIn('id', $this->items()->whereNotNull('vehicle_id')->select('vehicle_id'))
+            ->orderBy('model')
+            ->orderBy('id')
+            ->get();
     }
 
     public function settlementBlocker(): ?string
@@ -291,6 +320,12 @@ class Requisition extends Model
     public function expenseReports(): HasMany
     {
         return $this->hasMany(ExpenseReport::class);
+    }
+
+    /** @return HasMany<VehicleInspection, $this> */
+    public function vehicleInspections(): HasMany
+    {
+        return $this->hasMany(VehicleInspection::class);
     }
 
     /** @return MorphMany<Approval, $this> */

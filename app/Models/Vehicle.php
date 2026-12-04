@@ -35,4 +35,10 @@ class Vehicle extends Model
     {
         return $this->hasMany(RequisitionItem::class);
     }
+
+    /** @return HasMany<VehicleInspection, $this> */
+    public function inspections(): HasMany
+    {
+        return $this->hasMany(VehicleInspection::class);
+    }
 }
