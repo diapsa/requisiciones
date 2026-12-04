@@ -16,6 +16,9 @@
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
+        "mallardduck/blade-lucide-icons": "^2.0",
+        "spatie/browsershot": "^5.5",
+        "spatie/laravel-pdf": "^2.14",
         "spatie/laravel-permission": "^8.3"
     },
     "require-dev": {
@@ -81,8 +84,7 @@
             "@php artisan package:discover --ansi"
         ],
         "post-update-cmd": [
-            "@php artisan vendor:publish --tag=laravel-assets --ansi --force",
-            "@php artisan boost:update --ansi"
+            "@php artisan vendor:publish --tag=laravel-assets --ansi --force"
         ],
         "post-root-package-install": [
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\""

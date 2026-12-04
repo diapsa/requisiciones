@@ -11,6 +11,7 @@ import { RequisitionSettlementCard } from '@/components/requisitions/requisition
 import { RequisitionFormDialog } from '@/components/requisitions/requisition-form-dialog';
 import { RequisitionItemsCard } from '@/components/requisitions/requisition-items-card';
 import { RequisitionStatusBadge } from '@/components/requisitions/requisition-status-badge';
+import { RequisitionVehicleInspectionsCard } from '@/components/requisitions/requisition-vehicle-inspections-card';
 import { SubmitRequisitionDialog } from '@/components/requisitions/submit-requisition-dialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -27,6 +28,8 @@ import type {
     RequisitionItem,
     RequisitionSettlement,
     RequisitionItemFormOptions,
+    RequisitionVehicleInspection,
+    VehicleInspectionOptions,
 } from '@/types';
 
 const millisecondsPerDay = 24 * 60 * 60 * 1000;
@@ -57,6 +60,8 @@ export default function RequisitionsShow({
     expenseReports,
     settlement,
     approvals,
+    vehicleInspections,
+    inspectionOptions,
     pendingStage,
     can,
     paymentMethods,
@@ -69,6 +74,8 @@ export default function RequisitionsShow({
     expenseReports: ExpenseReportSummary[];
     settlement: RequisitionSettlement | null;
     approvals: RequisitionApproval[];
+    vehicleInspections: RequisitionVehicleInspection[];
+    inspectionOptions: VehicleInspectionOptions;
     pendingStage: string | null;
     can: {
         update: boolean;
@@ -77,6 +84,7 @@ export default function RequisitionsShow({
         registerDeposit: boolean;
         createExpenseReport: boolean;
         closeSettlement: boolean;
+        assignInspectors: boolean;
     };
     paymentMethods: PaymentMethodOption[] | null;
     editForm: {
@@ -157,6 +165,15 @@ export default function RequisitionsShow({
                         number={requisition.number}
                         total={requisition.total}
                         stage={pendingStage}
+                    />
+                )}
+
+                {vehicleInspections.length > 0 && (
+                    <RequisitionVehicleInspectionsCard
+                        requisitionId={requisition.id}
+                        entries={vehicleInspections}
+                        options={inspectionOptions}
+                        canAssign={can.assignInspectors}
                     />
                 )}
 

@@ -35,6 +35,7 @@ class RolePermissionSeeder extends Seeder
             'review expense reports',
             'close settlements',
             'view all requisitions',
+            'view reports',
         ];
 
         $all = array_values(array_unique([...$coordinator, ...$manager, 'manage users', 'manage catalogs']));
