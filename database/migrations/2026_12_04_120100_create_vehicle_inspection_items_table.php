@@ -22,7 +22,7 @@ return new class extends Migration
             $table->string('photo_path', 255)->nullable();
             $table->timestamps();
 
-            $table->unique(['vehicle_inspection_id', 'check_point']);
+            $table->unique(['vehicle_inspection_id', 'check_point'], 'vehicle_inspection_items_point_unique');
         });
     }
 
