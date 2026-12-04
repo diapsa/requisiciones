@@ -22,13 +22,14 @@ class SaveVehicleInspection
     public const string PhotoDisk = 'local';
 
     /**
-     * Save the 17 points of a vehicle inspection, new or checked again (docs/reglas-de-negocio.md#revisión-del-vehículo).
-     * A new photo replaces the previous one, and a removed photo is deleted. The inspection never blocks the
-     * requisition: points that need attention are only highlighted to whoever authorizes it.
+     * The person responsible saves the 17 points of the checklist, the first time or when checking the vehicle again
+     * (docs/reglas-de-negocio.md#revisión-del-vehículo). A new photo replaces the previous one, and a removed photo is
+     * deleted. The inspection never blocks the requisition: points that need attention are only highlighted to whoever
+     * authorizes it.
      *
      * @param  array<string, array{result: InspectionResult, comment: string|null, photo: UploadedFile|null, remove_photo: bool}>  $points
      */
-    public function handle(Requisition $requisition, VehicleInspection $inspection, User $inspector, ?int $vehicleId, ?string $notes, array $points): VehicleInspection
+    public function handle(Requisition $requisition, VehicleInspection $inspection, User $inspector, ?string $notes, array $points): VehicleInspection
     {
         $directory = "vehicle-inspections/{$requisition->id}";
         $newPhotoPaths = [];
@@ -42,24 +43,17 @@ class SaveVehicleInspection
         $previousPhotoPaths = [];
 
         try {
-            $inspection = DB::transaction(function () use ($requisition, $inspection, $inspector, $vehicleId, $notes, $points, $newPhotoPaths, &$previousPhotoPaths): VehicleInspection {
+            $inspection = DB::transaction(function () use ($requisition, $inspection, $inspector, $notes, $points, $newPhotoPaths, &$previousPhotoPaths): VehicleInspection {
                 $requisition = $requisition->lockForOpenMutation();
 
                 if (! $requisition->acceptsVehicleInspections()) {
                     throw ValidationException::withMessages(['requisition' => 'La revisión del vehículo ya no se puede cambiar en esta requisición.']);
                 }
 
-                if ($inspection->exists) {
-                    $inspection = $requisition->vehicleInspections()->whereKey($inspection->getKey())->firstOrFail();
-                    Gate::forUser($inspector)->authorize('update', $inspection);
-                } else {
-                    Gate::forUser($inspector)->authorize('create', [VehicleInspection::class, $requisition]);
-                    $inspection->requisition_id = $requisition->id;
-                    $inspection->vehicle_id = (int) $vehicleId;
-                }
+                $inspection = $requisition->vehicleInspections()->whereKey($inspection->getKey())->firstOrFail();
+                Gate::forUser($inspector)->authorize('update', $inspection);
 
                 $inspection->fill([
-                    'inspector_id' => $inspector->id,
                     'notes' => $notes,
                     'inspected_at' => now(),
                 ])->save();

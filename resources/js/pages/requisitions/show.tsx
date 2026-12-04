@@ -84,7 +84,7 @@ export default function RequisitionsShow({
         registerDeposit: boolean;
         createExpenseReport: boolean;
         closeSettlement: boolean;
-        inspectVehicles: boolean;
+        assignInspectors: boolean;
     };
     paymentMethods: PaymentMethodOption[] | null;
     editForm: {
@@ -173,7 +173,7 @@ export default function RequisitionsShow({
                         requisitionId={requisition.id}
                         entries={vehicleInspections}
                         options={inspectionOptions}
-                        canInspect={can.inspectVehicles}
+                        canAssign={can.assignInspectors}
                     />
                 )}
 

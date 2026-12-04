@@ -10,10 +10,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { show as photo } from '@/actions/App/Http/Controllers/VehicleInspectionPhotoController';
-import {
-    store,
-    update,
-} from '@/actions/App/Http/Controllers/VehicleInspectionController';
+import { update } from '@/actions/App/Http/Controllers/VehicleInspectionController';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
@@ -60,8 +57,8 @@ export function vehicleName(
 }
 
 /**
- * The 17-point checklist of a vehicle before the trip. The requester fills it in or checks the vehicle again;
- * whoever else can see the requisition opens it read-only. A point that needs attention only warns.
+ * The 17-point checklist of a vehicle before the trip. The person responsible fills it in or checks the vehicle
+ * again; whoever else can see the requisition opens it read-only. A point that needs attention only warns.
  */
 export function VehicleInspectionDialog({
     open,
@@ -74,7 +71,9 @@ export function VehicleInspectionDialog({
     open: boolean;
     onOpenChange: (open: boolean) => void;
     requisitionId: number;
-    entry: RequisitionVehicleInspection;
+    entry: RequisitionVehicleInspection & {
+        inspection: VehicleInspectionDetail;
+    };
     options: VehicleInspectionOptions;
     readOnly: boolean;
 }) {
@@ -94,7 +93,7 @@ export function VehicleInspectionDialog({
                     </div>
                 </DialogHeader>
 
-                {readOnly && entry.inspection ? (
+                {readOnly ? (
                     <InspectionSummary
                         requisitionId={requisitionId}
                         inspection={entry.inspection}
@@ -103,9 +102,9 @@ export function VehicleInspectionDialog({
                     />
                 ) : (
                     <InspectionForm
-                        key={entry.inspection?.inspected_at ?? 'new'}
+                        key={entry.inspection.inspected_at ?? 'pending'}
                         requisitionId={requisitionId}
-                        entry={entry}
+                        inspection={entry.inspection}
                         options={options}
                         onCancel={() => onOpenChange(false)}
                         onSaved={() => onOpenChange(false)}
@@ -118,29 +117,25 @@ export function VehicleInspectionDialog({
 
 function InspectionForm({
     requisitionId,
-    entry,
+    inspection,
     options,
     onCancel,
     onSaved,
 }: {
     requisitionId: number;
-    entry: RequisitionVehicleInspection;
+    inspection: VehicleInspectionDetail;
     options: VehicleInspectionOptions;
     onCancel: () => void;
     onSaved: () => void;
 }) {
-    const inspection = entry.inspection;
     const savedItems = new Map(
-        (inspection?.items ?? []).map((item) => [item.check_point, item]),
+        inspection.items.map((item) => [item.check_point, item]),
     );
     const [results, setResults] = useState<
         Partial<Record<string, InspectionResult>>
     >(() =>
         Object.fromEntries(
-            (inspection?.items ?? []).map((item) => [
-                item.check_point,
-                item.result,
-            ]),
+            inspection.items.map((item) => [item.check_point, item.result]),
         ),
     );
     const checkedCount = options.checkPoints.filter(
@@ -159,12 +154,10 @@ function InspectionForm({
 
     return (
         <Form
-            {...(inspection
-                ? update.form({
-                      requisition: requisitionId,
-                      vehicleInspection: inspection.id,
-                  })
-                : store.form(requisitionId))}
+            {...update.form({
+                requisition: requisitionId,
+                vehicleInspection: inspection.id,
+            })}
             options={{ preserveScroll: true }}
             onSuccess={onSaved}
         >
@@ -194,19 +187,11 @@ function InspectionForm({
                     </div>
 
                     <div className="scrollbar-subtle grid max-h-[calc(100dvh-17rem)] gap-5 overflow-y-auto px-6 py-5">
-                        {(errors.requisition || errors.vehicle_id) && (
+                        {errors.requisition && (
                             <p className="flex gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
                                 <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-                                {errors.requisition ?? errors.vehicle_id}
+                                {errors.requisition}
                             </p>
-                        )}
-
-                        {!inspection && (
-                            <input
-                                type="hidden"
-                                name="vehicle_id"
-                                value={entry.vehicle.id}
-                            />
                         )}
 
                         <ol className="grid gap-3">
@@ -214,7 +199,7 @@ function InspectionForm({
                                 <CheckPointField
                                     key={point.value}
                                     requisitionId={requisitionId}
-                                    inspectionId={inspection?.id ?? null}
+                                    inspectionId={inspection.id}
                                     number={index + 1}
                                     value={point.value}
                                     label={point.label}
@@ -244,7 +229,7 @@ function InspectionForm({
                                 id="inspection-notes"
                                 name="notes"
                                 maxLength={1000}
-                                defaultValue={inspection?.notes ?? ''}
+                                defaultValue={inspection.notes ?? ''}
                                 placeholder="Kilometraje, nivel de gasolina o algo más que deba saberse"
                                 disabled={processing}
                                 aria-invalid={Boolean(errors.notes)}
@@ -315,7 +300,7 @@ function CheckPointField({
     disabled,
 }: {
     requisitionId: number;
-    inspectionId: number | null;
+    inspectionId: number;
     number: number;
     value: string;
     label: string;
@@ -441,7 +426,7 @@ function CheckPointField({
                                 className="sr-only"
                             />
                         </label>
-                        {saved?.has_photo && inspectionId !== null && (
+                        {saved?.has_photo && (
                             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                                 <a
                                     href={photo.url({

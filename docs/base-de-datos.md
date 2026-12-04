@@ -42,6 +42,7 @@ erDiagram
     requisitions ||--o{ vehicle_inspections : "checks"
     vehicles ||--o{ vehicle_inspections : "inspected in"
     users ||--o{ vehicle_inspections : "inspects"
+    users ||--o{ vehicle_inspections : "assigns"
     vehicle_inspections ||--|{ vehicle_inspection_items : "contains"
 
     users {
@@ -208,6 +209,7 @@ erDiagram
         bigint requisition_id FK
         bigint vehicle_id FK
         bigint inspector_id FK
+        bigint assigned_by FK
         text notes
         timestamp inspected_at
     }
@@ -451,16 +453,17 @@ PDF que alguien pidió. Se genera en la cola y solo lo descarga quien lo pidió.
 
 ### vehicle_inspections
 
-Revisión del vehículo antes de un viaje en auto: una por cada vehículo que usa la requisición en sus partidas de traslado (ver [reglas](reglas-de-negocio.md#revisión-del-vehículo)). Índice único en `(requisition_id, vehicle_id)`.
+Revisión del vehículo antes de un viaje en auto: una por cada vehículo que usa la requisición en sus partidas de traslado (ver [reglas](reglas-de-negocio.md#revisión-del-vehículo)). Se crea cuando el solicitante asigna al responsable y queda pendiente mientras `inspected_at` está vacío. Índice único en `(requisition_id, vehicle_id)`.
 
-| Campo          | Tipo                               | Descripción                             | Origen |
-| -------------- | ---------------------------------- | --------------------------------------- | ------ |
-| id             | bigint unsigned, PK                |                                         |        |
-| requisition_id | bigint unsigned, FK → requisitions | Requisición del viaje                   |        |
-| vehicle_id     | bigint unsigned, FK → vehicles     | Vehículo revisado                       |        |
-| inspector_id   | bigint unsigned, FK → users        | Quién guardó la revisión por última vez |        |
-| notes          | text, nulo                         | Observaciones generales                 |        |
-| inspected_at   | timestamp                          | Cuándo se guardó por última vez         |        |
+| Campo          | Tipo                               | Descripción                                                       | Origen |
+| -------------- | ---------------------------------- | ----------------------------------------------------------------- | ------ |
+| id             | bigint unsigned, PK                |                                                                   |        |
+| requisition_id | bigint unsigned, FK → requisitions | Requisición del viaje                                             |        |
+| vehicle_id     | bigint unsigned, FK → vehicles     | Vehículo revisado                                                 |        |
+| inspector_id   | bigint unsigned, FK → users        | Responsable de la revisión: llena el checklist y sube las fotos   |        |
+| assigned_by    | bigint unsigned, FK → users        | Quién asignó al responsable (el solicitante)                      |        |
+| notes          | text, nulo                         | Observaciones generales                                           |        |
+| inspected_at   | timestamp, nulo                    | Cuándo la guardó el responsable por última vez; vacío = pendiente |        |
 
 ### vehicle_inspection_items
 

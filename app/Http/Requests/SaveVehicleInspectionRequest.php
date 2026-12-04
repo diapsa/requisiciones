@@ -4,16 +4,14 @@ namespace App\Http\Requests;
 
 use App\Enums\InspectionResult;
 use App\Enums\VehicleCheckPoint;
-use App\Models\Requisition;
 use App\Models\VehicleInspection;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Validator;
 
 /**
- * Fill in the vehicle inspection of a requisition, or check the vehicle again. Every point is sent each time.
+ * The person responsible fills in the vehicle checklist, or checks the vehicle again. Every point is sent each time.
  */
 class SaveVehicleInspectionRequest extends FormRequest
 {
@@ -23,15 +21,11 @@ class SaveVehicleInspectionRequest extends FormRequest
     public const int MaxPhotoKilobytes = 10240;
 
     /**
-     * See VehicleInspectionPolicy: the requester, while the requisition is open.
+     * See VehicleInspectionPolicy::update: the person responsible, while the requisition is open.
      */
     public function authorize(): bool
     {
-        $inspection = $this->inspection();
-
-        return $inspection === null
-            ? $this->user()?->can('create', [VehicleInspection::class, $this->requisition()]) ?? false
-            : $this->user()?->can('update', $inspection) ?? false;
+        return $this->user()?->can('update', $this->inspection()) ?? false;
     }
 
     /**
@@ -45,10 +39,6 @@ class SaveVehicleInspectionRequest extends FormRequest
             'notes' => ['nullable', 'string', 'max:1000'],
             'items' => ['required', 'array:'.implode(',', array_column(VehicleCheckPoint::cases(), 'value'))],
         ];
-
-        if ($this->inspection() === null) {
-            $rules['vehicle_id'] = ['required', 'integer'];
-        }
 
         foreach (VehicleCheckPoint::cases() as $point) {
             $key = "items.{$point->value}";
@@ -70,8 +60,6 @@ class SaveVehicleInspectionRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'vehicle_id.required' => 'Elige el vehículo que revisaste.',
-            'vehicle_id.integer' => 'Elige un vehículo de la requisición.',
             'notes.max' => 'Las observaciones no pueden tener más de 1,000 caracteres.',
             'items.required' => 'Marca cómo encontraste cada punto.',
             'items.array' => 'Marca cómo encontraste cada punto.',
@@ -84,39 +72,6 @@ class SaveVehicleInspectionRequest extends FormRequest
             'items.*.photo.mimes' => 'La foto debe ser JPG, PNG o WEBP.',
             'items.*.photo.max' => 'La foto no puede pesar más de 10 MB.',
         ];
-    }
-
-    /**
-     * A new inspection is for a vehicle the trip uses, and there is one per vehicle.
-     *
-     * @return array<int, callable(Validator): void>
-     */
-    public function after(): array
-    {
-        return [
-            function (Validator $validator): void {
-                if ($this->inspection() !== null || $validator->errors()->has('vehicle_id')) {
-                    return;
-                }
-
-                $requisition = $this->requisition();
-                $vehicleId = $this->integer('vehicle_id');
-
-                if (! $requisition->items()->where('vehicle_id', $vehicleId)->exists()) {
-                    $validator->errors()->add('vehicle_id', 'Ese vehículo no está en las partidas de la requisición.');
-                } elseif ($requisition->vehicleInspections()->where('vehicle_id', $vehicleId)->exists()) {
-                    $validator->errors()->add('vehicle_id', 'Ese vehículo ya tiene revisión; edítala en lugar de crear otra.');
-                }
-            },
-        ];
-    }
-
-    /**
-     * The vehicle of a new inspection; an existing one keeps its vehicle.
-     */
-    public function vehicleId(): ?int
-    {
-        return $this->inspection() === null ? $this->integer('vehicle_id') : null;
     }
 
     public function notes(): ?string
@@ -150,21 +105,11 @@ class SaveVehicleInspectionRequest extends FormRequest
     }
 
     /**
-     * The requisition bound to the {requisition} route parameter.
+     * The inspection bound to the {vehicleInspection} route parameter.
      */
-    private function requisition(): Requisition
+    private function inspection(): VehicleInspection
     {
-        /** @var Requisition */
-        return $this->route('requisition');
-    }
-
-    /**
-     * The inspection bound to the {vehicleInspection} route parameter, when it is being changed.
-     */
-    private function inspection(): ?VehicleInspection
-    {
-        $inspection = $this->route('vehicleInspection');
-
-        return $inspection instanceof VehicleInspection ? $inspection : null;
+        /** @var VehicleInspection */
+        return $this->route('vehicleInspection');
     }
 }

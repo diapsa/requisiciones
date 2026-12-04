@@ -1,20 +1,34 @@
+import { Form } from '@inertiajs/react';
 import {
     CarFront,
     CircleCheck,
     CircleDashed,
     ClipboardCheck,
+    Clock,
     TriangleAlert,
+    UserRoundCheck,
 } from 'lucide-react';
 import { useState } from 'react';
+import { update as reassign } from '@/actions/App/Http/Controllers/VehicleInspectionAssignmentController';
+import { store as assign } from '@/actions/App/Http/Controllers/VehicleInspectionController';
+import InputError from '@/components/input-error';
 import {
     VehicleInspectionDialog,
     vehicleName,
 } from '@/components/requisitions/vehicle-inspection-dialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import type {
     RequisitionVehicleInspection,
+    VehicleInspectionDetail,
     VehicleInspectionOptions,
 } from '@/types';
 
@@ -24,23 +38,26 @@ const inspectedAtFormatter = new Intl.DateTimeFormat('es-MX', {
 });
 
 /**
- * The check of each vehicle the trip uses (docs/reglas-de-negocio.md#revisión-del-vehículo). It never blocks the
- * requisition; the points that need attention are listed here so whoever authorizes sees them.
+ * The check of each vehicle the trip uses (docs/reglas-de-negocio.md#revisión-del-vehículo). The requester names who
+ * checks it; that person fills in the checklist. It never blocks the requisition; the points that need attention are
+ * listed here so whoever authorizes sees them.
  */
 export function RequisitionVehicleInspectionsCard({
     requisitionId,
     entries,
     options,
-    canInspect,
+    canAssign,
 }: {
     requisitionId: number;
     entries: RequisitionVehicleInspection[];
     options: VehicleInspectionOptions;
-    canInspect: boolean;
+    canAssign: boolean;
 }) {
-    const [openVehicleId, setOpenVehicleId] = useState<number | null>(null);
+    const [openInspectionId, setOpenInspectionId] = useState<number | null>(
+        null,
+    );
     const openEntry = entries.find(
-        (entry) => entry.vehicle.id === openVehicleId,
+        (entry) => entry.inspection?.id === openInspectionId,
     );
     const attentionCount = entries.reduce(
         (total, entry) => total + (entry.inspection?.attention_count ?? 0),
@@ -91,35 +108,63 @@ export function RequisitionVehicleInspectionsCard({
                                             <p className="font-medium wrap-anywhere">
                                                 {vehicleName(entry.vehicle)}
                                             </p>
-                                            <InspectionStatus entry={entry} />
+                                            <InspectionStatus
+                                                inspection={inspection}
+                                            />
                                         </div>
                                     </div>
 
-                                    {(canInspect || inspection) && (
-                                        <Button
-                                            type="button"
-                                            variant={
-                                                canInspect && !inspection
-                                                    ? 'default'
-                                                    : 'outline'
-                                            }
-                                            size="sm"
-                                            onClick={() =>
-                                                setOpenVehicleId(
-                                                    entry.vehicle.id,
-                                                )
-                                            }
-                                            aria-haspopup="dialog"
-                                        >
-                                            <ClipboardCheck />
-                                            {!canInspect
-                                                ? 'Ver revisión'
-                                                : inspection
-                                                  ? 'Revisar de nuevo'
-                                                  : 'Llenar revisión'}
-                                        </Button>
-                                    )}
+                                    {inspection &&
+                                        (inspection.can_fill ||
+                                            inspection.inspected_at) && (
+                                            <Button
+                                                type="button"
+                                                variant={
+                                                    inspection.can_fill &&
+                                                    !inspection.inspected_at
+                                                        ? 'default'
+                                                        : 'outline'
+                                                }
+                                                size="sm"
+                                                onClick={() =>
+                                                    setOpenInspectionId(
+                                                        inspection.id,
+                                                    )
+                                                }
+                                                aria-haspopup="dialog"
+                                            >
+                                                <ClipboardCheck />
+                                                {!inspection.can_fill
+                                                    ? 'Ver revisión'
+                                                    : inspection.inspected_at
+                                                      ? 'Revisar de nuevo'
+                                                      : 'Llenar revisión'}
+                                            </Button>
+                                        )}
                                 </div>
+
+                                {!inspection && canAssign && (
+                                    <AssignInspectorForm
+                                        form={assign.form(requisitionId)}
+                                        vehicleId={entry.vehicle.id}
+                                        inspectors={options.inspectors}
+                                        submitLabel="Asignar"
+                                    />
+                                )}
+
+                                {inspection?.can_reassign && (
+                                    <AssignInspectorForm
+                                        form={reassign.form({
+                                            requisition: requisitionId,
+                                            vehicleInspection: inspection.id,
+                                        })}
+                                        inspectors={options.inspectors}
+                                        currentInspectorId={
+                                            inspection.inspector_id
+                                        }
+                                        submitLabel="Cambiar responsable"
+                                    />
+                                )}
 
                                 {attentionItems.length > 0 && (
                                     <ul className="grid gap-1.5 border-t pt-3 text-sm">
@@ -151,32 +196,140 @@ export function RequisitionVehicleInspectionsCard({
                 </ul>
             </CardContent>
 
-            {openEntry && (
+            {openEntry?.inspection && (
                 <VehicleInspectionDialog
-                    open={openVehicleId !== null}
+                    open={openInspectionId !== null}
                     onOpenChange={(open) => {
                         if (!open) {
-                            setOpenVehicleId(null);
+                            setOpenInspectionId(null);
                         }
                     }}
                     requisitionId={requisitionId}
-                    entry={openEntry}
+                    entry={{ ...openEntry, inspection: openEntry.inspection }}
                     options={options}
-                    readOnly={!canInspect}
+                    readOnly={!openEntry.inspection.can_fill}
                 />
             )}
         </Card>
     );
 }
 
-function InspectionStatus({ entry }: { entry: RequisitionVehicleInspection }) {
-    const inspection = entry.inspection;
+/**
+ * Pick who checks the vehicle from the active users. A new assignment also sends the vehicle.
+ */
+function AssignInspectorForm({
+    form,
+    vehicleId,
+    inspectors,
+    currentInspectorId,
+    submitLabel,
+}: {
+    form: {
+        action: string;
+        method: 'get' | 'post' | 'put' | 'patch' | 'delete';
+    };
+    vehicleId?: number;
+    inspectors: VehicleInspectionOptions['inspectors'];
+    currentInspectorId?: number;
+    submitLabel: string;
+}) {
+    const [inspectorId, setInspectorId] = useState(
+        currentInspectorId ? String(currentInspectorId) : '',
+    );
+    const isUnchanged = inspectorId === String(currentInspectorId ?? '');
 
+    return (
+        <Form {...form} options={{ preserveScroll: true }}>
+            {({ processing, errors }) => (
+                <div className="grid gap-1.5 border-t pt-3">
+                    <label
+                        htmlFor={`inspector-${vehicleId ?? currentInspectorId}`}
+                        className="text-xs font-medium text-muted-foreground"
+                    >
+                        {currentInspectorId
+                            ? 'Responsable de la revisión'
+                            : 'Elige quién va a revisar el vehículo'}
+                    </label>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                        {vehicleId !== undefined && (
+                            <input
+                                type="hidden"
+                                name="vehicle_id"
+                                value={vehicleId}
+                            />
+                        )}
+                        <Select
+                            name="inspector_id"
+                            value={inspectorId}
+                            onValueChange={setInspectorId}
+                            required
+                            disabled={processing}
+                        >
+                            <SelectTrigger
+                                id={`inspector-${vehicleId ?? currentInspectorId}`}
+                                className="w-full sm:max-w-xs"
+                                aria-invalid={Boolean(errors.inspector_id)}
+                            >
+                                <SelectValue placeholder="Elige a un usuario" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {inspectors.map((inspector) => (
+                                    <SelectItem
+                                        key={inspector.id}
+                                        value={String(inspector.id)}
+                                    >
+                                        {inspector.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <Button
+                            type="submit"
+                            variant={currentInspectorId ? 'outline' : 'default'}
+                            size="sm"
+                            className="h-9"
+                            disabled={
+                                processing || inspectorId === '' || isUnchanged
+                            }
+                        >
+                            <UserRoundCheck />
+                            {submitLabel}
+                        </Button>
+                    </div>
+                    <InputError
+                        message={
+                            errors.inspector_id ??
+                            errors.vehicle_id ??
+                            errors.requisition
+                        }
+                    />
+                </div>
+            )}
+        </Form>
+    );
+}
+
+function InspectionStatus({
+    inspection,
+}: {
+    inspection: VehicleInspectionDetail | null;
+}) {
     if (!inspection) {
         return (
             <p className="flex items-center gap-1.5 text-muted-foreground">
-                <CircleDashed className="size-3.5" />
-                Sin revisar
+                <CircleDashed className="size-3.5 shrink-0" />
+                Sin responsable de revisión
+            </p>
+        );
+    }
+
+    const by = inspection.inspector ?? 'el responsable';
+
+    if (!inspection.inspected_at) {
+        return (
+            <p className="flex items-center gap-1.5 text-muted-foreground">
+                <Clock className="size-3.5 shrink-0" />
+                Pendiente · a cargo de {by}
             </p>
         );
     }
@@ -184,14 +337,12 @@ function InspectionStatus({ entry }: { entry: RequisitionVehicleInspection }) {
     const inspectedAt = inspectedAtFormatter.format(
         new Date(inspection.inspected_at),
     );
-    const by = inspection.inspector ? ` por ${inspection.inspector}` : '';
 
     if (inspection.attention_count === 0) {
         return (
             <p className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
                 <CircleCheck className="size-3.5 shrink-0" />
-                Sin observaciones · {inspectedAt}
-                {by}
+                Sin observaciones · {by}, {inspectedAt}
             </p>
         );
     }
@@ -199,8 +350,7 @@ function InspectionStatus({ entry }: { entry: RequisitionVehicleInspection }) {
     return (
         <p className="flex items-center gap-1.5 text-amber-700 dark:text-amber-300">
             <TriangleAlert className="size-3.5 shrink-0" />
-            Revisado el {inspectedAt}
-            {by}
+            Revisado por {by}, {inspectedAt}
         </p>
     );
 }

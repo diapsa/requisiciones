@@ -6,20 +6,27 @@ use App\Enums\ApprovalDecision;
 use App\Enums\ApprovalStage;
 use App\Enums\DocumentType;
 use App\Enums\ExpenseReportStatus;
+use App\Enums\InspectionResult;
 use App\Enums\RequisitionStatus;
+use App\Enums\VehicleCheckPoint;
 use App\Models\Approval;
 use App\Models\DocumentExport;
 use App\Models\ExpenseReport;
 use App\Models\ExpenseType;
 use App\Models\Requisition;
+use App\Models\Vehicle;
+use App\Models\VehicleInspection;
+use App\Models\VehicleInspectionItem;
 use App\Services\ExpenseReports\CompareRequisitionBudget;
 use App\Services\Requisitions\CalculateRequisitionSettlement;
+use App\Services\VehicleInspections\SaveVehicleInspection;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Support\Facades\Storage;
 use LogicException;
 use Spatie\Browsershot\Browsershot;
 use Spatie\LaravelPdf\Enums\Format;
@@ -100,6 +107,7 @@ class BuildDocumentPdf
             'settlement' => $this->calculateSettlement->handle($requisition),
             'tone' => $this->statusTone($requisition->status),
             'showHistory' => $this->historyAddsDetail($requisition->approvals),
+            'vehicleInspections' => $this->vehicleInspections($requisition),
             'signatures' => [
                 ['role' => 'Solicitante', 'action' => 'Envió', 'name' => $requisition->requester?->name, 'signed_at' => $requisition->submitted_at],
                 $this->approvalSignature('Coordinador', $requisition->approvals, ApprovalStage::Coordinator),
@@ -137,6 +145,83 @@ class BuildDocumentPdf
                 $this->approvalSignature('Gerente', $expenseReport->approvals, ApprovalStage::Manager),
             ],
         ]);
+    }
+
+    /**
+     * The vehicle check of each vehicle the trip uses, so the requisition and its checklist go in one document
+     * (docs/reglas-de-negocio.md#revisión-del-vehículo). A vehicle nobody has checked yet is listed as pending.
+     * The photos are embedded, because Chrome cannot read the private disk.
+     *
+     * @return list<array{vehicle: string, inspector: string|null, inspected_at: CarbonInterface|null, notes: string|null, attention_count: int, points: list<array{label: string, result: string, tone: string, comment: string|null, photo: string|null}>}>
+     */
+    private function vehicleInspections(Requisition $requisition): array
+    {
+        $inspections = $requisition->vehicleInspections()
+            ->with(['vehicle:id,model,plate_number', 'inspector:id,name', 'items'])
+            ->get()
+            ->keyBy('vehicle_id');
+
+        $vehicles = $requisition->inspectableVehicles()
+            ->concat($inspections->pluck('vehicle')->filter())
+            ->unique('id');
+
+        $entries = [];
+
+        foreach ($vehicles as $vehicle) {
+            /** @var Vehicle $vehicle */
+            $inspection = $inspections->get($vehicle->id);
+
+            $entries[] = [
+                'vehicle' => collect([$vehicle->model, $vehicle->plate_number])->filter()->implode(' · '),
+                'inspector' => $inspection?->inspector?->name,
+                'inspected_at' => $inspection?->inspected_at,
+                'notes' => $inspection?->notes,
+                'attention_count' => $inspection === null || $inspection->isPending() ? 0 : $inspection->attentionCount(),
+                'points' => $inspection === null || $inspection->isPending() ? [] : $this->inspectionPoints($inspection),
+            ];
+        }
+
+        return $entries;
+    }
+
+    /**
+     * The 17 points in checklist order, with the result's label and color and the photo as a data URI.
+     *
+     * @return list<array{label: string, result: string, tone: string, comment: string|null, photo: string|null}>
+     */
+    private function inspectionPoints(VehicleInspection $inspection): array
+    {
+        $items = $inspection->items->keyBy(fn (VehicleInspectionItem $item): string => $item->check_point->value);
+        $disk = Storage::disk(SaveVehicleInspection::PhotoDisk);
+        $points = [];
+
+        foreach (VehicleCheckPoint::cases() as $checkPoint) {
+            $item = $items->get($checkPoint->value);
+
+            if ($item === null) {
+                continue;
+            }
+
+            $photo = null;
+
+            if ($item->photo_path !== null && $disk->exists($item->photo_path)) {
+                $photo = 'data:'.($disk->mimeType($item->photo_path) ?: 'image/jpeg').';base64,'.base64_encode((string) $disk->get($item->photo_path));
+            }
+
+            $points[] = [
+                'label' => $checkPoint->label(),
+                'result' => $item->result->label(),
+                'tone' => match ($item->result) {
+                    InspectionResult::Ok => 'success',
+                    InspectionResult::NeedsAttention => 'warning',
+                    InspectionResult::NotApplicable => 'neutral',
+                },
+                'comment' => $item->comment,
+                'photo' => $photo,
+            ];
+        }
+
+        return $points;
     }
 
     /**

@@ -13,14 +13,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * The check of one vehicle before the trip of a requisition (docs/reglas-de-negocio.md#revisión-del-vehículo).
+ * It is created when the requester assigns who checks the vehicle, and stays pending until that person fills it in.
  *
  * @property int $requisition_id
  * @property int $vehicle_id
  * @property int $inspector_id
+ * @property int $assigned_by
  * @property string|null $notes
- * @property CarbonImmutable $inspected_at
+ * @property CarbonImmutable|null $inspected_at
  */
-#[Fillable(['requisition_id', 'vehicle_id', 'inspector_id', 'notes', 'inspected_at'])]
+#[Fillable(['requisition_id', 'vehicle_id', 'inspector_id', 'assigned_by', 'notes', 'inspected_at'])]
 class VehicleInspection extends Model
 {
     /** @use HasFactory<VehicleInspectionFactory> */
@@ -32,6 +34,14 @@ class VehicleInspection extends Model
         return [
             'inspected_at' => 'datetime',
         ];
+    }
+
+    /**
+     * The responsible person has not filled in the checklist yet.
+     */
+    public function isPending(): bool
+    {
+        return $this->inspected_at === null;
     }
 
     /**
@@ -60,6 +70,12 @@ class VehicleInspection extends Model
     public function inspector(): BelongsTo
     {
         return $this->belongsTo(User::class, 'inspector_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function assignedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_by');
     }
 
     /** @return HasMany<VehicleInspectionItem, $this> */

@@ -130,4 +130,62 @@
             <x-pdf.timeline :approvals="$requisition->approvals" />
         </x-pdf.card>
     @endif
+
+    @foreach ($vehicleInspections as $inspection)
+        <x-pdf.card :title="'Revisión del vehículo · '.$inspection['vehicle']" icon="clipboard-check" :tone="$inspection['attention_count'] > 0 ? 'warning' : 'teal'">
+            @if ($inspection['inspected_at'] === null)
+                <div class="callout">
+                    <x-lucide-clock class="icon" />
+                    @if ($inspection['inspector'])
+                        Revisión pendiente: a cargo de {{ $inspection['inspector'] }}.
+                    @else
+                        Revisión pendiente: todavía no se asigna un responsable.
+                    @endif
+                </div>
+            @else
+                <dl class="fields" style="margin-bottom: 8px;">
+                    <div><x-lucide-user-round-check class="icon" /><dt>Revisó</dt><dd>{{ $inspection['inspector'] }}</dd></div>
+                    <div><x-lucide-calendar-check class="icon" /><dt>Fecha</dt><dd>{{ $inspection['inspected_at']->format('d/m/Y H:i') }}</dd></div>
+                    <div><x-lucide-triangle-alert class="icon" /><dt>Requieren atención</dt><dd>{{ $inspection['attention_count'] === 0 ? 'Ninguno' : $inspection['attention_count'].' de '.count($inspection['points']) }}</dd></div>
+                </dl>
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width: 4%;">#</th>
+                            <th>Punto</th>
+                            <th style="width: 16%;">Resultado</th>
+                            <th>Comentario</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($inspection['points'] as $point)
+                            <tr>
+                                <td class="muted">{{ $loop->iteration }}</td>
+                                <td class="strong">{{ $point['label'] }}</td>
+                                <td><span class="chip tone-{{ $point['tone'] }}">{{ $point['result'] }}</span></td>
+                                <td>{{ $point['comment'] }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+                @if ($inspection['notes'])
+                    <div class="callout" style="margin-top: 8px;">
+                        <x-lucide-info class="icon" />
+                        {{ $inspection['notes'] }}
+                    </div>
+                @endif
+                @php($photos = array_values(array_filter($inspection['points'], fn (array $point): bool => $point['photo'] !== null)))
+                @if ($photos !== [])
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px;">
+                        @foreach ($photos as $point)
+                            <figure style="margin: 0; page-break-inside: avoid; border: 1px solid var(--line); border-radius: 6px; overflow: hidden;">
+                                <img src="{{ $point['photo'] }}" alt="{{ $point['label'] }}" style="display: block; width: 100%; height: 130px; object-fit: cover;">
+                                <figcaption class="muted" style="padding: 4px 6px; font-size: 8px;">{{ $point['label'] }}</figcaption>
+                            </figure>
+                        @endforeach
+                    </div>
+                @endif
+            @endif
+        </x-pdf.card>
+    @endforeach
 </x-pdf.layout>

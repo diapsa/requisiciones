@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 class VehicleInspectionFactory extends Factory
 {
     /**
-     * An inspection without points; use withAllPoints() for a complete one.
+     * An inspection assigned by the requester to another user and still pending; use withAllPoints() for a filled-in one.
      *
      * @return array<string, mixed>
      */
@@ -25,17 +25,17 @@ class VehicleInspectionFactory extends Factory
         return [
             'requisition_id' => Requisition::factory(),
             'vehicle_id' => Vehicle::factory(),
-            'inspector_id' => fn (array $attributes) => Requisition::query()->find($attributes['requisition_id'])->requester_id ?? User::factory(),
-            'inspected_at' => now(),
+            'inspector_id' => User::factory(),
+            'assigned_by' => fn (array $attributes) => Requisition::query()->find($attributes['requisition_id'])->requester_id ?? User::factory(),
         ];
     }
 
     /**
-     * Every point of the checklist with the given result.
+     * Filled in by the responsible person, with every point of the checklist set to the given result.
      */
     public function withAllPoints(InspectionResult $result = InspectionResult::Ok): static
     {
-        return $this->afterCreating(function (VehicleInspection $inspection) use ($result): void {
+        return $this->state(['inspected_at' => now()])->afterCreating(function (VehicleInspection $inspection) use ($result): void {
             foreach (VehicleCheckPoint::cases() as $point) {
                 $inspection->items()->create([
                     'check_point' => $point,

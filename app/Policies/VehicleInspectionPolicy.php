@@ -7,13 +7,13 @@ use App\Models\User;
 use App\Models\VehicleInspection;
 
 /**
- * Who checks the vehicle of a trip (docs/reglas-de-negocio.md#revisión-del-vehículo). Administrators get every
- * ability through Gate::before; SaveVehicleInspection still checks the requisition status for them.
+ * Who assigns and who fills in the vehicle inspection of a trip (docs/reglas-de-negocio.md#revisión-del-vehículo).
+ * Administrators get every ability through Gate::before; the services still check the requisition status for them.
  */
 class VehicleInspectionPolicy
 {
     /**
-     * Whoever can see the requisition: the requester, coordinators and managers.
+     * Whoever can see the requisition, which includes the person responsible for the inspection.
      */
     public function view(User $user, VehicleInspection $vehicleInspection): bool
     {
@@ -21,7 +21,7 @@ class VehicleInspectionPolicy
     }
 
     /**
-     * The requester, who is in principle the one driving, while the requisition is not closed, rejected or cancelled.
+     * The requester assigns who checks each vehicle, while the requisition is not closed, rejected or cancelled.
      */
     public function create(User $user, Requisition $requisition): bool
     {
@@ -30,10 +30,22 @@ class VehicleInspectionPolicy
     }
 
     /**
-     * Checking the vehicle again changes the same inspection, under the same rule as filling it in.
+     * The requester changes the person responsible while the checklist is still pending.
+     */
+    public function reassign(User $user, VehicleInspection $vehicleInspection): bool
+    {
+        return $vehicleInspection->isPending()
+            && $vehicleInspection->requisition !== null
+            && $this->create($user, $vehicleInspection->requisition);
+    }
+
+    /**
+     * Only the person responsible fills in the checklist and uploads the photos, and may check the vehicle again
+     * until the requisition is finished.
      */
     public function update(User $user, VehicleInspection $vehicleInspection): bool
     {
-        return $vehicleInspection->requisition !== null && $this->create($user, $vehicleInspection->requisition);
+        return $vehicleInspection->inspector_id === $user->id
+            && $vehicleInspection->requisition?->acceptsVehicleInspections() === true;
     }
 }

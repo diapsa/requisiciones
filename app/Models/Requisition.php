@@ -37,6 +37,18 @@ use Illuminate\Validation\ValidationException;
 #[Fillable(['number', 'sequence', 'suffix', 'parent_id', 'requester_id', 'bank_account_id', 'department_id', 'business_unit_id', 'project_id', 'service_description', 'service_location', 'requested_on', 'starts_on', 'ends_on', 'status', 'approved_amount', 'submitted_at', 'terms_accepted_at', 'closed_at', 'closed_by'])]
 class Requisition extends Model
 {
+    /**
+     * Until the requisition is finished, the vehicle can be assigned and checked (see acceptsVehicleInspections()).
+     *
+     * @var list<RequisitionStatus>
+     */
+    public const array StatusesAcceptingVehicleInspections = [
+        RequisitionStatus::Draft,
+        RequisitionStatus::Submitted,
+        RequisitionStatus::Approved,
+        RequisitionStatus::AdvanceReceived,
+    ];
+
     /** @use HasFactory<RequisitionFactory> */
     use HasFactory, SoftDeletes;
 
@@ -159,12 +171,7 @@ class Requisition extends Model
      */
     public function acceptsVehicleInspections(): bool
     {
-        return in_array($this->status, [
-            RequisitionStatus::Draft,
-            RequisitionStatus::Submitted,
-            RequisitionStatus::Approved,
-            RequisitionStatus::AdvanceReceived,
-        ], true);
+        return in_array($this->status, self::StatusesAcceptingVehicleInspections, true);
     }
 
     /**

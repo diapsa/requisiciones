@@ -17,9 +17,10 @@ return new class extends Migration
             $table->foreignId('requisition_id')->constrained('requisitions');
             $table->foreignId('vehicle_id')->constrained('vehicles');
             $table->foreignId('inspector_id')->constrained('users');
+            $table->foreignId('assigned_by')->constrained('users');
 
             $table->text('notes')->nullable();
-            $table->timestamp('inspected_at');
+            $table->timestamp('inspected_at')->nullable();
             $table->timestamps();
 
             $table->unique(['requisition_id', 'vehicle_id']);

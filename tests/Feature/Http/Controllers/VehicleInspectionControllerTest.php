@@ -25,6 +25,8 @@ class VehicleInspectionControllerTest extends TestCase
 
     private User $requester;
 
+    private User $inspector;
+
     private User $coordinator;
 
     private Vehicle $vehicle;
@@ -35,19 +37,107 @@ class VehicleInspectionControllerTest extends TestCase
 
         $this->seed(RolePermissionSeeder::class);
         $this->requester = User::factory()->create()->assignRole(Role::Requester);
+        $this->inspector = User::factory()->create(['name' => 'Raúl Ortega'])->assignRole(Role::Requester);
         $this->coordinator = User::factory()->create(['name' => 'Laura Méndez'])->assignRole(Role::Coordinator);
         $this->vehicle = Vehicle::factory()->create(['model' => 'Nissan NP300', 'plate_number' => 'ABC-123']);
     }
 
-    public function test_the_requester_records_the_inspection_with_a_photo_of_what_needs_attention(): void
+    public function test_the_requester_assigns_who_checks_the_vehicle_and_it_stays_pending(): void
+    {
+        $requisition = $this->tripByCar();
+
+        $this->actingAs($this->requester)
+            ->post(route('requisitions.vehicle-inspections.store', $requisition), [
+                'vehicle_id' => $this->vehicle->id,
+                'inspector_id' => $this->inspector->id,
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('requisitions.show', $requisition))
+            ->assertInertiaFlash('toast.message', 'Raúl Ortega quedó a cargo de la revisión del vehículo.');
+
+        $inspection = $requisition->vehicleInspections()->sole();
+        $this->assertTrue($inspection->vehicle->is($this->vehicle));
+        $this->assertTrue($inspection->inspector->is($this->inspector));
+        $this->assertTrue($inspection->assignedBy->is($this->requester));
+        $this->assertTrue($inspection->isPending());
+        $this->assertSame(0, $inspection->items()->count());
+    }
+
+    public function test_the_responsible_person_must_be_an_active_user(): void
+    {
+        $requisition = $this->tripByCar();
+        $invited = User::factory()->unverified()->create()->assignRole(Role::Requester);
+
+        $this->actingAs($this->requester)
+            ->post(route('requisitions.vehicle-inspections.store', $requisition), [
+                'vehicle_id' => $this->vehicle->id,
+                'inspector_id' => $invited->id,
+            ])
+            ->assertSessionHasErrors(['inspector_id' => 'Elige a un usuario activo de la lista.']);
+
+        $this->assertDatabaseCount('vehicle_inspections', 0);
+    }
+
+    public function test_only_a_vehicle_of_the_trip_gets_a_responsible_person_and_only_once(): void
+    {
+        $requisition = $this->tripByCar();
+        $otherVehicle = Vehicle::factory()->create();
+
+        $this->actingAs($this->requester)
+            ->post(route('requisitions.vehicle-inspections.store', $requisition), ['vehicle_id' => $otherVehicle->id, 'inspector_id' => $this->inspector->id])
+            ->assertSessionHasErrors(['vehicle_id' => 'Ese vehículo no está en las partidas de la requisición.']);
+
+        $this->inspection($requisition);
+
+        $this->actingAs($this->requester)
+            ->post(route('requisitions.vehicle-inspections.store', $requisition), ['vehicle_id' => $this->vehicle->id, 'inspector_id' => $this->inspector->id])
+            ->assertSessionHasErrors(['vehicle_id' => 'Ese vehículo ya tiene responsable de revisión.']);
+
+        $this->assertDatabaseCount('vehicle_inspections', 1);
+    }
+
+    public function test_only_the_requester_assigns_the_responsible_person(): void
+    {
+        $requisition = $this->tripByCar(['status' => RequisitionStatus::Submitted]);
+
+        $this->actingAs($this->coordinator)
+            ->post(route('requisitions.vehicle-inspections.store', $requisition), ['vehicle_id' => $this->vehicle->id, 'inspector_id' => $this->coordinator->id])
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('vehicle_inspections', 0);
+    }
+
+    public function test_the_requester_changes_the_responsible_person_while_the_check_is_pending(): void
+    {
+        $requisition = $this->tripByCar();
+        $inspection = $this->inspection($requisition);
+        $replacement = User::factory()->create(['name' => 'Sofía Ramos'])->assignRole(Role::Requester);
+
+        $this->actingAs($this->requester)
+            ->put(route('requisitions.vehicle-inspections.assignment.update', [$requisition, $inspection]), ['inspector_id' => $replacement->id])
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('toast.message', 'Ahora Sofía Ramos está a cargo de la revisión del vehículo.');
+
+        $this->assertTrue($inspection->refresh()->inspector->is($replacement));
+
+        $inspection->update(['inspected_at' => now()]);
+
+        $this->actingAs($this->requester)
+            ->put(route('requisitions.vehicle-inspections.assignment.update', [$requisition, $inspection]), ['inspector_id' => $this->inspector->id])
+            ->assertForbidden();
+
+        $this->assertTrue($inspection->refresh()->inspector->is($replacement));
+    }
+
+    public function test_the_responsible_person_fills_in_the_checklist_with_a_photo_of_what_needs_attention(): void
     {
         Storage::fake('local');
         $this->freezeSecond();
         $requisition = $this->tripByCar();
+        $inspection = $this->inspection($requisition);
 
-        $this->actingAs($this->requester)
-            ->post(route('requisitions.vehicle-inspections.store', $requisition), $this->validPayload([
-                'vehicle_id' => $this->vehicle->id,
+        $this->actingAs($this->inspector)
+            ->put(route('requisitions.vehicle-inspections.update', [$requisition, $inspection]), $this->validPayload([
                 'notes' => ' Kilometraje 45,200 ',
                 'items' => [
                     'tires' => [
@@ -62,11 +152,11 @@ class VehicleInspectionControllerTest extends TestCase
             ->assertRedirect(route('requisitions.show', $requisition))
             ->assertInertiaFlash('toast.message', 'Se guardó la revisión. Un punto requiere atención.');
 
-        $inspection = $requisition->vehicleInspections()->sole();
-        $this->assertTrue($inspection->vehicle->is($this->vehicle));
-        $this->assertTrue($inspection->inspector->is($this->requester));
+        $inspection->refresh();
+        $this->assertFalse($inspection->isPending());
+        $this->assertTrue($inspection->inspected_at?->equalTo(now()));
+        $this->assertTrue($inspection->inspector->is($this->inspector));
         $this->assertSame('Kilometraje 45,200', $inspection->notes);
-        $this->assertTrue($inspection->inspected_at->equalTo(now()));
         $this->assertSame(count(VehicleCheckPoint::cases()), $inspection->items()->count());
 
         $tires = $inspection->items()->where('check_point', VehicleCheckPoint::Tires)->sole();
@@ -83,7 +173,7 @@ class VehicleInspectionControllerTest extends TestCase
     {
         Storage::fake('local');
         $requisition = $this->tripByCar(['status' => RequisitionStatus::Approved]);
-        $inspection = VehicleInspection::factory()->for($requisition)->for($this->vehicle)->withAllPoints()->create();
+        $inspection = $this->inspection($requisition, filled: true);
         $oldTiresPhoto = UploadedFile::fake()->image('antes.jpg')->store("vehicle-inspections/{$requisition->id}", 'local');
         $oldBrakesPhoto = UploadedFile::fake()->image('frenos.jpg')->store("vehicle-inspections/{$requisition->id}", 'local');
         $keptLightsPhoto = UploadedFile::fake()->image('luces.jpg')->store("vehicle-inspections/{$requisition->id}", 'local');
@@ -91,7 +181,7 @@ class VehicleInspectionControllerTest extends TestCase
         $inspection->items()->where('check_point', VehicleCheckPoint::Brakes)->update(['photo_path' => $oldBrakesPhoto]);
         $inspection->items()->where('check_point', VehicleCheckPoint::Lights)->update(['photo_path' => $keptLightsPhoto]);
 
-        $this->actingAs($this->requester)
+        $this->actingAs($this->inspector)
             ->put(route('requisitions.vehicle-inspections.update', [$requisition, $inspection]), $this->validPayload([
                 'items' => [
                     'tires' => ['result' => 'ok', 'photo' => UploadedFile::fake()->image('despues.jpg')],
@@ -101,7 +191,6 @@ class VehicleInspectionControllerTest extends TestCase
             ->assertSessionHasNoErrors()
             ->assertInertiaFlash('toast.message', 'Se guardó la revisión del vehículo.');
 
-        $this->assertSame(1, $requisition->vehicleInspections()->count());
         $this->assertSame(count(VehicleCheckPoint::cases()), $inspection->items()->count());
 
         $tiresPhoto = $inspection->items()->where('check_point', VehicleCheckPoint::Tires)->sole()->photo_path;
@@ -117,89 +206,69 @@ class VehicleInspectionControllerTest extends TestCase
     public function test_every_point_needs_a_result_and_what_needs_attention_needs_a_comment(): void
     {
         $requisition = $this->tripByCar();
-        $payload = $this->validPayload([
-            'vehicle_id' => $this->vehicle->id,
-            'items' => ['coolant' => ['result' => 'needs_attention', 'comment' => '  ']],
-        ]);
+        $inspection = $this->inspection($requisition);
+        $payload = $this->validPayload(['items' => ['coolant' => ['result' => 'needs_attention', 'comment' => '  ']]]);
         unset($payload['items']['brakes']);
 
-        $this->actingAs($this->requester)
-            ->post(route('requisitions.vehicle-inspections.store', $requisition), $payload)
+        $this->actingAs($this->inspector)
+            ->put(route('requisitions.vehicle-inspections.update', [$requisition, $inspection]), $payload)
             ->assertSessionHasErrors([
                 'items.brakes.result' => 'Marca cómo encontraste este punto.',
                 'items.coolant.comment' => 'Explica qué requiere atención.',
             ]);
 
-        $this->assertDatabaseCount('vehicle_inspections', 0);
+        $this->assertTrue($inspection->refresh()->isPending());
     }
 
     /**
      * @param  array<string, mixed>  $overrides
      */
-    #[DataProvider('invalidInspections')]
-    public function test_rejects_invalid_inspection_data(array $overrides, string $field, string $message): void
+    #[DataProvider('invalidChecklists')]
+    public function test_rejects_invalid_checklist_data(array $overrides, string $field, string $message): void
     {
         Storage::fake('local');
         $requisition = $this->tripByCar();
+        $inspection = $this->inspection($requisition);
 
-        $this->actingAs($this->requester)
-            ->post(route('requisitions.vehicle-inspections.store', $requisition), $this->validPayload([
-                'vehicle_id' => $this->vehicle->id,
-                ...$overrides,
-            ]))
+        $this->actingAs($this->inspector)
+            ->put(route('requisitions.vehicle-inspections.update', [$requisition, $inspection]), $this->validPayload($overrides))
             ->assertSessionHasErrors([$field => $message]);
 
-        $this->assertDatabaseCount('vehicle_inspections', 0);
+        $this->assertTrue($inspection->refresh()->isPending());
         $this->assertSame([], Storage::disk('local')->allFiles());
     }
 
     /**
      * @return array<string, array{array<string, mixed>, string, string}>
      */
-    public static function invalidInspections(): array
+    public static function invalidChecklists(): array
     {
         return [
             'unknown result' => [['items' => ['tires' => ['result' => 'regular']]], 'items.tires.result', 'Elige Bien, Requiere atención o No aplica.'],
             'photo that is not an image' => [['items' => ['tires' => ['result' => 'ok', 'photo' => UploadedFile::fake()->create('llanta.pdf', 50, 'application/pdf')]]], 'items.tires.photo', 'La foto debe ser JPG, PNG o WEBP.'],
             'photo over 10 MB' => [['items' => ['tires' => ['result' => 'ok', 'photo' => UploadedFile::fake()->image('llanta.jpg')->size(10241)]]], 'items.tires.photo', 'La foto no puede pesar más de 10 MB.'],
-            'missing vehicle' => [['vehicle_id' => null], 'vehicle_id', 'Elige el vehículo que revisaste.'],
         ];
     }
 
-    public function test_only_a_vehicle_of_the_trip_is_inspected_and_only_once(): void
+    public function test_only_the_responsible_person_fills_in_the_checklist(): void
     {
         $requisition = $this->tripByCar();
-        $otherVehicle = Vehicle::factory()->create();
+        $inspection = $this->inspection($requisition);
 
-        $this->actingAs($this->requester)
-            ->post(route('requisitions.vehicle-inspections.store', $requisition), $this->validPayload(['vehicle_id' => $otherVehicle->id]))
-            ->assertSessionHasErrors(['vehicle_id' => 'Ese vehículo no está en las partidas de la requisición.']);
+        foreach ([$this->requester, $this->coordinator] as $user) {
+            $this->actingAs($user)
+                ->put(route('requisitions.vehicle-inspections.update', [$requisition, $inspection]), $this->validPayload())
+                ->assertForbidden();
+        }
 
-        VehicleInspection::factory()->for($requisition)->for($this->vehicle)->withAllPoints()->create();
-
-        $this->actingAs($this->requester)
-            ->post(route('requisitions.vehicle-inspections.store', $requisition), $this->validPayload(['vehicle_id' => $this->vehicle->id]))
-            ->assertSessionHasErrors(['vehicle_id' => 'Ese vehículo ya tiene revisión; edítala en lugar de crear otra.']);
-
-        $this->assertDatabaseCount('vehicle_inspections', 1);
-    }
-
-    public function test_a_coordinator_cannot_fill_in_the_requesters_inspection(): void
-    {
-        $requisition = $this->tripByCar(['status' => RequisitionStatus::Submitted]);
-
-        $this->actingAs($this->coordinator)
-            ->post(route('requisitions.vehicle-inspections.store', $requisition), $this->validPayload(['vehicle_id' => $this->vehicle->id]))
-            ->assertForbidden();
-
-        $this->assertDatabaseCount('vehicle_inspections', 0);
+        $this->assertTrue($inspection->refresh()->isPending());
     }
 
     #[DataProvider('statusesWithoutInspection')]
     public function test_not_even_an_administrator_changes_the_inspection_of_a_finished_requisition(RequisitionStatus $status): void
     {
         $requisition = $this->tripByCar(['status' => $status]);
-        $inspection = VehicleInspection::factory()->for($requisition)->for($this->vehicle)->withAllPoints()->create();
+        $inspection = $this->inspection($requisition, filled: true);
         $administrator = User::factory()->create()->assignRole(Role::Admin);
 
         $this->actingAs($administrator)
@@ -208,7 +277,12 @@ class VehicleInspectionControllerTest extends TestCase
             ]))
             ->assertSessionHasErrors(['requisition' => 'La revisión del vehículo ya no se puede cambiar en esta requisición.']);
 
+        $this->actingAs($administrator)
+            ->put(route('requisitions.vehicle-inspections.assignment.update', [$requisition, $inspection]), ['inspector_id' => $administrator->id])
+            ->assertSessionHasErrors(['requisition' => 'La revisión del vehículo ya no se puede cambiar en esta requisición.']);
+
         $this->assertSame(0, $inspection->items()->where('result', InspectionResult::NeedsAttention)->count());
+        $this->assertTrue($inspection->refresh()->inspector->is($this->inspector));
     }
 
     /**
@@ -225,13 +299,9 @@ class VehicleInspectionControllerTest extends TestCase
     public function test_the_inspection_of_another_requisition_is_not_found(): void
     {
         $requisition = $this->tripByCar();
-        $otherInspection = VehicleInspection::factory()
-            ->for($this->tripByCar())
-            ->for($this->vehicle)
-            ->withAllPoints()
-            ->create();
+        $otherInspection = $this->inspection($this->tripByCar());
 
-        $this->actingAs($this->requester)
+        $this->actingAs($this->inspector)
             ->put(route('requisitions.vehicle-inspections.update', [$requisition, $otherInspection]), $this->validPayload())
             ->assertNotFound();
     }
@@ -248,10 +318,53 @@ class VehicleInspectionControllerTest extends TestCase
         $this->assertSame(RequisitionStatus::Submitted, $requisition->refresh()->status);
     }
 
+    public function test_the_requester_sees_the_active_users_to_assign_while_nobody_checks_the_vehicle(): void
+    {
+        $requisition = $this->tripByCar();
+        User::factory()->unverified()->create(['name' => 'Invitado Pendiente']);
+
+        $this->actingAs($this->requester)
+            ->get(route('requisitions.show', $requisition))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('can.assignInspectors', true)
+                ->has('vehicleInspections', 1)
+                ->where('vehicleInspections.0.vehicle.id', $this->vehicle->id)
+                ->where('vehicleInspections.0.inspection', null)
+                ->where('inspectionOptions.inspectors', fn ($inspectors): bool => collect($inspectors)->pluck('name')->contains('Raúl Ortega')
+                    && ! collect($inspectors)->pluck('name')->contains('Invitado Pendiente'))
+            );
+    }
+
+    public function test_the_responsible_person_opens_the_requisition_and_finds_it_in_their_list(): void
+    {
+        $requisition = $this->tripByCar();
+        $this->inspection($requisition);
+
+        $this->actingAs($this->inspector)
+            ->get(route('requisitions.show', $requisition))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('can.assignInspectors', false)
+                ->where('inspectionOptions.inspectors', [])
+                ->where('vehicleInspections.0.inspection.inspector', 'Raúl Ortega')
+                ->where('vehicleInspections.0.inspection.inspected_at', null)
+                ->where('vehicleInspections.0.inspection.can_fill', true)
+                ->where('vehicleInspections.0.inspection.can_reassign', false)
+            );
+
+        $this->actingAs($this->inspector)
+            ->get(route('requisitions.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('assignedInspections', 1)
+                ->where('assignedInspections.0.requisition_id', $requisition->id)
+                ->where('assignedInspections.0.vehicle.model', 'Nissan NP300')
+            );
+    }
+
     public function test_whoever_authorizes_sees_what_needs_attention_and_cannot_change_it(): void
     {
         $requisition = $this->tripByCar(['status' => RequisitionStatus::Submitted]);
-        $inspection = VehicleInspection::factory()->for($requisition)->for($this->vehicle)->withAllPoints()->create();
+        $inspection = $this->inspection($requisition, filled: true);
         $inspection->items()->where('check_point', VehicleCheckPoint::Brakes)->update([
             'result' => InspectionResult::NeedsAttention,
             'comment' => 'Rechinan al frenar',
@@ -260,31 +373,14 @@ class VehicleInspectionControllerTest extends TestCase
         $this->actingAs($this->coordinator)
             ->get(route('requisitions.show', $requisition))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('can.inspectVehicles', false)
-                ->has('vehicleInspections', 1)
+                ->where('can.assignInspectors', false)
                 ->where('vehicleInspections.0.vehicle.model', 'Nissan NP300')
                 ->where('vehicleInspections.0.inspection.attention_count', 1)
+                ->where('vehicleInspections.0.inspection.can_fill', false)
                 ->where('vehicleInspections.0.inspection.items.0.check_point', 'brakes')
                 ->where('vehicleInspections.0.inspection.items.0.result', 'needs_attention')
                 ->where('vehicleInspections.0.inspection.items.0.comment', 'Rechinan al frenar')
                 ->has('inspectionOptions.checkPoints', count(VehicleCheckPoint::cases()))
-            );
-
-        $this->actingAs($this->requester)
-            ->get(route('requisitions.show', $requisition))
-            ->assertInertia(fn (Assert $page) => $page->where('can.inspectVehicles', true));
-    }
-
-    public function test_a_vehicle_of_the_trip_is_listed_as_pending_until_it_is_inspected(): void
-    {
-        $requisition = $this->tripByCar();
-
-        $this->actingAs($this->requester)
-            ->get(route('requisitions.show', $requisition))
-            ->assertInertia(fn (Assert $page) => $page
-                ->has('vehicleInspections', 1)
-                ->where('vehicleInspections.0.vehicle.id', $this->vehicle->id)
-                ->where('vehicleInspections.0.inspection', null)
             );
     }
 
@@ -292,12 +388,12 @@ class VehicleInspectionControllerTest extends TestCase
     {
         Storage::fake('local');
         $requisition = $this->tripByCar();
-        $inspection = VehicleInspection::factory()->for($requisition)->for($this->vehicle)->withAllPoints()->create();
+        $inspection = $this->inspection($requisition, filled: true);
         $item = $inspection->items()->where('check_point', VehicleCheckPoint::Tires)->sole();
         $item->update(['photo_path' => UploadedFile::fake()->image('llanta.jpg')->store("vehicle-inspections/{$requisition->id}", 'local')]);
         $route = route('requisitions.vehicle-inspections.items.photo', [$requisition, $inspection, $item]);
 
-        foreach ([$this->requester, $this->coordinator] as $viewer) {
+        foreach ([$this->requester, $this->inspector, $this->coordinator] as $viewer) {
             $this->actingAs($viewer)
                 ->get($route)
                 ->assertOk()
@@ -320,6 +416,20 @@ class VehicleInspectionControllerTest extends TestCase
         RequisitionItem::factory()->for($requisition)->create(['vehicle_id' => $this->vehicle->id]);
 
         return $requisition;
+    }
+
+    /**
+     * The test vehicle assigned by the requester to the test inspector, still pending or already filled in.
+     */
+    private function inspection(Requisition $requisition, bool $filled = false): VehicleInspection
+    {
+        $factory = VehicleInspection::factory()
+            ->for($requisition)
+            ->for($this->vehicle)
+            ->for($this->inspector, 'inspector')
+            ->for($this->requester, 'assignedBy');
+
+        return ($filled ? $factory->withAllPoints() : $factory)->create();
     }
 
     /**
