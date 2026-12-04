@@ -189,6 +189,16 @@ El Excel dice "del 23 al 30"; falta confirmar qué pasa con el día 31.
 
 - Las estimaciones de gasolina suponen una velocidad máxima de 110 km/h; ni DIAPSA ni el seguro responden por velocidades mayores.
 
+## Revisión del vehículo
+
+Cuando una requisición sale en auto (tiene partidas de traslado con vehículo), se registra una revisión de 17 puntos por cada vehículo que usa. Tablas: `vehicle_inspections` y `vehicle_inspection_items` (ver [base de datos](base-de-datos.md#vehicle_inspections)).
+
+- **Quién**: el solicitante de la requisición, que en principio es quien maneja. Los demás que pueden ver la requisición (coordinadores, gerentes y administrador) la consultan. La regla está en `VehicleInspectionPolicy`, por si después la llena alguien más.
+- **Cuándo**: en cualquier momento desde el borrador hasta antes de cerrar: requisiciones `draft`, `submitted`, `approved` o `advance_received`. No se registra ni se cambia en `rejected`, `cancelled` ni `closed`, ni siquiera el administrador.
+- **Qué vehículos**: solo los que aparecen en alguna partida de la requisición. Hay una revisión por vehículo; si se vuelve a revisar, se edita la misma.
+- **Cada punto** se marca como **Bien** (`ok`), **Requiere atención** (`needs_attention`) o **No aplica** (`not_applicable`). Los 17 son obligatorios. El comentario es obligatorio cuando requiere atención y opcional en los demás. Cada punto admite una foto opcional (JPG, PNG o WEBP de hasta 10 MB) que se guarda en el disco privado y solo la abre quien puede ver la requisición. Al cambiar la foto se borra la anterior.
+- **No bloquea nada**: la requisición se envía, se autoriza y se comprueba con o sin revisión, y aunque haya puntos que requieren atención. Esos puntos se resaltan en la requisición para que el coordinador y el gerente los vean al autorizar.
+
 ## Por confirmar con administración
 
 1. ¿El sufijo `_B` es siempre una requisición complementaria de la original?

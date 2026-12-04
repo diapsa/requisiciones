@@ -39,6 +39,10 @@ erDiagram
     expense_types ||--o{ expenses : "classifies"
     expense_types ||--o{ expense_rates : "has"
     vehicles |o--o{ requisition_items : "used in"
+    requisitions ||--o{ vehicle_inspections : "checks"
+    vehicles ||--o{ vehicle_inspections : "inspected in"
+    users ||--o{ vehicle_inspections : "inspects"
+    vehicle_inspections ||--|{ vehicle_inspection_items : "contains"
 
     users {
         bigint id PK
@@ -198,6 +202,22 @@ erDiagram
         varchar path
         text error
         timestamp completed_at
+    }
+    vehicle_inspections {
+        bigint id PK
+        bigint requisition_id FK
+        bigint vehicle_id FK
+        bigint inspector_id FK
+        text notes
+        timestamp inspected_at
+    }
+    vehicle_inspection_items {
+        bigint id PK
+        bigint vehicle_inspection_id FK
+        varchar check_point
+        varchar result
+        text comment
+        varchar photo_path
     }
 ```
 
@@ -429,6 +449,54 @@ PDF que alguien pidió. Se genera en la cola y solo lo descarga quien lo pidió.
 | error           | text, nulo                  | Por qué falló                                                 |        |
 | completed_at    | timestamp, nulo             | Cuándo quedó listo                                            |        |
 
+### vehicle_inspections
+
+Revisión del vehículo antes de un viaje en auto: una por cada vehículo que usa la requisición en sus partidas de traslado (ver [reglas](reglas-de-negocio.md#revisión-del-vehículo)). Índice único en `(requisition_id, vehicle_id)`.
+
+| Campo          | Tipo                               | Descripción                             | Origen |
+| -------------- | ---------------------------------- | --------------------------------------- | ------ |
+| id             | bigint unsigned, PK                |                                         |        |
+| requisition_id | bigint unsigned, FK → requisitions | Requisición del viaje                   |        |
+| vehicle_id     | bigint unsigned, FK → vehicles     | Vehículo revisado                       |        |
+| inspector_id   | bigint unsigned, FK → users        | Quién guardó la revisión por última vez |        |
+| notes          | text, nulo                         | Observaciones generales                 |        |
+| inspected_at   | timestamp                          | Cuándo se guardó por última vez         |        |
+
+### vehicle_inspection_items
+
+Un renglón por cada uno de los 17 puntos de la revisión. Índice único en `(vehicle_inspection_id, check_point)`.
+
+| Campo                 | Tipo                                      | Descripción                                                            | Origen |
+| --------------------- | ----------------------------------------- | ---------------------------------------------------------------------- | ------ |
+| id                    | bigint unsigned, PK                       |                                                                        |        |
+| vehicle_inspection_id | bigint unsigned, FK → vehicle_inspections | Revisión                                                               |        |
+| check_point           | varchar(40)                               | Punto revisado; valores del enum `VehicleCheckPoint` (ver tabla abajo) |        |
+| result                | varchar(20)                               | `ok` (bien), `needs_attention` (requiere atención) o `not_applicable`  |        |
+| comment               | text, nulo                                | Comentario; obligatorio cuando el resultado es `needs_attention`       |        |
+| photo_path            | varchar(255), nulo                        | Foto opcional (JPG, PNG o WEBP de hasta 10 MB), en el disco privado    |        |
+
+Los puntos son un enum y no un catálogo: la lista es fija y viene de la política de DIAPSA, el orden en pantalla es el del enum y agregar uno no requiere migración.
+
+| `check_point`         | En pantalla                                          |
+| --------------------- | ---------------------------------------------------- |
+| `brakes`              | Frenos y nivel de líquido de frenos                  |
+| `lights`              | Luces delanteras, traseras, direccionales y de freno |
+| `engine_oil`          | Nivel y estado del aceite del motor                  |
+| `coolant`             | Nivel de líquido refrigerante                        |
+| `wipers`              | Limpiaparabrisas y líquido limpiaparabrisas          |
+| `battery`             | Batería y estado de los bornes                       |
+| `spark_plugs_filters` | Bujías, cables y filtros                             |
+| `hoses_clamps`        | Mangueras y abrazaderas                              |
+| `suspension`          | Suspensión y amortiguadores                          |
+| `air_conditioning`    | Aire acondicionado y climatización                   |
+| `emergency_kit_route` | Kit de emergencia y planificación de ruta            |
+| `tires`               | Presión y desgaste de los neumáticos                 |
+| `spare_tire`          | Llanta de refacción                                  |
+| `jack_lug_wrench`     | Gato hidráulico y llave de cruz                      |
+| `engine_belts`        | Estado de las bandas del motor                       |
+| `transmission_fluid`  | Nivel de líquido de transmisión                      |
+| `fluid_leaks`         | Posibles fugas de líquidos                           |
+
 ## Campos calculados
 
 No se guardan; el sistema los calcula al mostrarlos.
@@ -446,19 +514,21 @@ No se guardan; el sistema los calcula al mostrarlos.
 
 ## Equivalencias español → inglés
 
-| Excel / español                            | Tabla               |
-| ------------------------------------------ | ------------------- |
-| Requisición                                | `requisitions`      |
-| Partida / concepto de la requisición       | `requisition_items` |
-| Concepto y categoría de gasto              | `expense_types`     |
-| Tarifa                                     | `expense_rates`     |
-| Depósito, reembolso, sobrante              | `payments`          |
-| Comprobación de gastos                     | `expense_reports`   |
-| Gasto (factura o ticket)                   | `expenses`          |
-| Autorización / firma / pago recibido       | `approvals`         |
-| Área                                       | `departments`       |
-| Unidad de negocio                          | `business_units`    |
-| Proyecto                                   | `projects`          |
-| Vehículo                                   | `vehicles`          |
-| Datos bancarios                            | `bank_accounts`     |
-| PDF de requisición, comprobación o reporte | `document_exports`  |
+| Excel / español                            | Tabla                      |
+| ------------------------------------------ | -------------------------- |
+| Requisición                                | `requisitions`             |
+| Partida / concepto de la requisición       | `requisition_items`        |
+| Concepto y categoría de gasto              | `expense_types`            |
+| Tarifa                                     | `expense_rates`            |
+| Depósito, reembolso, sobrante              | `payments`                 |
+| Comprobación de gastos                     | `expense_reports`          |
+| Gasto (factura o ticket)                   | `expenses`                 |
+| Autorización / firma / pago recibido       | `approvals`                |
+| Área                                       | `departments`              |
+| Unidad de negocio                          | `business_units`           |
+| Proyecto                                   | `projects`                 |
+| Vehículo                                   | `vehicles`                 |
+| Datos bancarios                            | `bank_accounts`            |
+| PDF de requisición, comprobación o reporte | `document_exports`         |
+| Revisión del vehículo                      | `vehicle_inspections`      |
+| Punto de la revisión del vehículo          | `vehicle_inspection_items` |
