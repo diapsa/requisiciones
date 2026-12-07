@@ -331,7 +331,7 @@ function InspectionForm({
                         </div>
                     </InspectionHero>
 
-                    <div className="scrollbar-subtle min-h-0 flex-1 overflow-y-auto bg-muted/30">
+                    <div className="relative scrollbar-subtle min-h-0 flex-1 overflow-y-auto bg-muted/30">
                         <div className="grid gap-6 px-4 py-5 sm:px-6">
                             {errors.requisition && (
                                 <p className="flex gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -627,7 +627,7 @@ function FuelLevelPicker({
                     <label
                         key={level.value}
                         className={cn(
-                            'flex cursor-pointer flex-col items-center justify-end gap-1.5 rounded-lg px-0.5 pt-1 pb-0.5 focus-within:ring-[3px] focus-within:ring-ring/50',
+                            'relative flex cursor-pointer flex-col items-center justify-end gap-1.5 rounded-lg px-0.5 pt-1 pb-0.5 focus-within:ring-[3px] focus-within:ring-ring/50',
                             disabled && 'pointer-events-none opacity-50',
                         )}
                     >
@@ -782,7 +782,7 @@ function CheckPointField({
                                 key={option.value}
                                 title={option.label}
                                 className={cn(
-                                    'flex h-12 cursor-pointer items-center justify-center gap-1.5 rounded-xl border bg-background px-1 text-sm font-medium text-muted-foreground transition-colors select-none focus-within:ring-[3px] focus-within:ring-ring/50 hover:bg-muted/60 active:scale-[0.98]',
+                                    'relative flex h-12 cursor-pointer items-center justify-center gap-1.5 rounded-xl border bg-background px-1 text-sm font-medium text-muted-foreground transition-colors select-none focus-within:ring-[3px] focus-within:ring-ring/50 hover:bg-muted/60 active:scale-[0.98]',
                                     isChosen &&
                                         cn(
                                             'border-2 font-semibold',
@@ -928,7 +928,7 @@ function PhotoField({
                 )}
                 <label
                     className={cn(
-                        'flex h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed px-3 text-sm font-medium transition-colors focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 hover:bg-muted/50',
+                        'relative flex h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed px-3 text-sm font-medium transition-colors focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 hover:bg-muted/50',
                         error && 'border-destructive',
                         disabled && 'pointer-events-none opacity-50',
                     )}
@@ -1037,7 +1037,7 @@ function InspectionSummary({
                 </div>
             </InspectionHero>
 
-            <div className="scrollbar-subtle min-h-0 flex-1 overflow-y-auto bg-muted/30">
+            <div className="relative scrollbar-subtle min-h-0 flex-1 overflow-y-auto bg-muted/30">
                 <div className="grid gap-6 px-4 py-5 sm:px-6">
                     <TripReadings inspection={inspection} options={options} />
 
