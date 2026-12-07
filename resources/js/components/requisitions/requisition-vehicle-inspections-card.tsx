@@ -9,7 +9,7 @@ import {
     TriangleAlert,
     UserRoundCheck,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { update as reassign } from '@/actions/App/Http/Controllers/VehicleInspectionAssignmentController';
 import { store as assign } from '@/actions/App/Http/Controllers/VehicleInspectionController';
 import InputError from '@/components/input-error';
@@ -83,10 +83,10 @@ export function RequisitionVehicleInspectionsCard({
             )}
         >
             <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
-                <h3 className="flex items-center gap-2 font-semibold">
+                <h2 className="flex items-center gap-2 font-semibold">
                     <ClipboardCheck className="size-5 text-muted-foreground" />
                     Revisión del vehículo
-                </h3>
+                </h2>
                 {attentionCount > 0 && (
                     <span className="inline-flex items-center gap-1.5 text-sm font-medium text-amber-700 dark:text-amber-300">
                         <TriangleAlert className="size-4" />
@@ -289,6 +289,7 @@ function AssignInspectorForm({
     const [inspectorId, setInspectorId] = useState(
         currentInspectorId ? String(currentInspectorId) : '',
     );
+    const selectId = useId();
     const isUnchanged = inspectorId === String(currentInspectorId ?? '');
 
     return (
@@ -296,7 +297,7 @@ function AssignInspectorForm({
             {({ processing, errors }) => (
                 <div className="grid gap-1.5 border-t pt-3">
                     <label
-                        htmlFor={`inspector-${vehicleId ?? currentInspectorId}`}
+                        htmlFor={selectId}
                         className="text-xs font-medium text-muted-foreground"
                     >
                         {currentInspectorId
@@ -319,7 +320,7 @@ function AssignInspectorForm({
                             disabled={processing}
                         >
                             <SelectTrigger
-                                id={`inspector-${vehicleId ?? currentInspectorId}`}
+                                id={selectId}
                                 className="w-full sm:max-w-xs"
                                 aria-invalid={Boolean(errors.inspector_id)}
                             >
