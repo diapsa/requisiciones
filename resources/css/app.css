@@ -77,76 +77,76 @@
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
+    --background: oklch(0.981 0.004 255);
+    --foreground: oklch(0.21 0.035 260);
     --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
+    --card-foreground: oklch(0.21 0.035 260);
     --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --destructive-foreground: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.87 0 0);
+    --popover-foreground: oklch(0.21 0.035 260);
+    --primary: var(--brand-navy);
+    --primary-foreground: oklch(0.985 0.002 255);
+    --secondary: oklch(0.955 0.008 255);
+    --secondary-foreground: oklch(0.26 0.06 260);
+    --muted: oklch(0.96 0.007 255);
+    --muted-foreground: oklch(0.5 0.03 258);
+    --accent: oklch(0.95 0.01 255);
+    --accent-foreground: oklch(0.26 0.06 260);
+    --destructive: oklch(0.55 0.22 27.3);
+    --destructive-foreground: oklch(0.48 0.19 27.3);
+    --border: oklch(0.912 0.01 255);
+    --input: oklch(0.86 0.015 255);
+    --ring: oklch(0.5 0.15 258);
     --chart-1: oklch(0.646 0.222 41.116);
     --chart-2: oklch(0.6 0.118 184.704);
     --chart-3: oklch(0.398 0.07 227.392);
     --chart-4: oklch(0.828 0.189 84.429);
     --chart-5: oklch(0.769 0.188 70.08);
     --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.87 0 0);
+    --sidebar: var(--brand-navy);
+    --sidebar-foreground: oklch(0.89 0.02 255);
+    --sidebar-primary: var(--brand-orange);
+    --sidebar-primary-foreground: var(--brand-navy);
+    --sidebar-accent: oklch(0.335 0.067 260);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(0.38 0.06 260);
+    --sidebar-ring: var(--brand-orange);
     --brand-navy: #0f2447;
     --brand-orange: #f5a11c;
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.145 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.145 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.985 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
+    --background: oklch(0.178 0.022 262);
+    --foreground: oklch(0.965 0.005 255);
+    --card: oklch(0.218 0.027 262);
+    --card-foreground: oklch(0.965 0.005 255);
+    --popover: oklch(0.238 0.029 262);
+    --popover-foreground: oklch(0.965 0.005 255);
+    --primary: var(--brand-orange);
+    --primary-foreground: oklch(0.21 0.05 260);
+    --secondary: oklch(0.295 0.032 262);
+    --secondary-foreground: oklch(0.965 0.005 255);
+    --muted: oklch(0.275 0.03 262);
+    --muted-foreground: oklch(0.735 0.022 258);
+    --accent: oklch(0.305 0.034 262);
     --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.396 0.141 25.723);
-    --destructive-foreground: oklch(0.637 0.237 25.331);
-    --border: oklch(0.269 0 0);
-    --input: oklch(0.269 0 0);
-    --ring: oklch(0.439 0 0);
+    --destructive: oklch(0.55 0.2 27);
+    --destructive-foreground: oklch(0.77 0.13 22);
+    --border: oklch(0.315 0.03 262);
+    --input: oklch(0.385 0.034 262);
+    --ring: oklch(0.78 0.14 72);
     --chart-1: oklch(0.488 0.243 264.376);
     --chart-2: oklch(0.696 0.17 162.48);
     --chart-3: oklch(0.769 0.188 70.08);
     --chart-4: oklch(0.627 0.265 303.9);
     --chart-5: oklch(0.645 0.246 16.439);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.985 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
+    --sidebar: oklch(0.145 0.024 262);
+    --sidebar-foreground: oklch(0.85 0.018 255);
+    --sidebar-primary: var(--brand-orange);
+    --sidebar-primary-foreground: oklch(0.21 0.05 260);
+    --sidebar-accent: oklch(0.255 0.034 262);
     --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(0.269 0 0);
-    --sidebar-ring: oklch(0.439 0 0);
+    --sidebar-border: oklch(0.29 0.03 262);
+    --sidebar-ring: var(--brand-orange);
 }
 
 @layer base {
@@ -156,6 +156,14 @@
 
     body {
         @apply bg-background text-foreground;
+    }
+
+    :root {
+        color-scheme: light;
+    }
+
+    :root.dark {
+        color-scheme: dark;
     }
 }
 
@@ -204,5 +212,44 @@
                 transparent
             )
             transparent;
+    }
+}
+
+/*
+ * Tablas con una última columna de acciones: en pantallas angostas la tabla se
+ * desplaza de lado y los botones se quedan a la vista.
+ */
+@utility table-sticky-actions {
+    @media (width < 64rem) {
+        & tr > :last-child:not([colspan]) {
+            --sticky-surface: var(--card);
+
+            position: sticky;
+            right: 0;
+            background-color: var(--sticky-surface);
+
+            &::before {
+                position: absolute;
+                inset-block: 0;
+                right: 100%;
+                width: 1.5rem;
+                background-image: linear-gradient(
+                    to left,
+                    var(--sticky-surface),
+                    transparent
+                );
+                content: '';
+                pointer-events: none;
+            }
+        }
+
+        & thead tr > :last-child:not([colspan]),
+        & tr[data-editing='true'] > :last-child:not([colspan]) {
+            --sticky-surface: color-mix(
+                in oklab,
+                var(--muted) 50%,
+                var(--card)
+            );
+        }
     }
 }
