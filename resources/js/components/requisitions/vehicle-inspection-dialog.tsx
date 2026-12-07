@@ -682,7 +682,7 @@ function FuelLevelPicker({
                         {selected?.label ?? 'Toca el nivel'}
                     </span>
                 </div>
-                <div className="grid grid-cols-5 gap-1.5">
+                <div className="grid grid-cols-[1.4fr_repeat(4,1fr)] gap-1.5">
                     {levels.map((level) => (
                         <label
                             key={level.value}
