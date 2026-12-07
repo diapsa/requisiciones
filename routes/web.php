@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthorizationController;
 use App\Http\Controllers\BalanceController;
 use App\Http\Controllers\BankAccountController;
 use App\Http\Controllers\BusinessUnitController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\DepositProofController;
 use App\Http\Controllers\ExpenseRateController;
@@ -43,7 +44,7 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'dashboard')->name('dashboard');
+    Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     Route::middleware('can:create requisitions')->group(function () {
         Route::resource('requisitions', RequisitionController::class)->except(['create', 'edit']);
