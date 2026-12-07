@@ -7,7 +7,7 @@ import {
     update,
 } from '@/actions/App/Http/Controllers/VehicleController';
 import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog';
-import Heading from '@/components/heading';
+import { PageHeader } from '@/components/page-header';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -31,8 +31,8 @@ export default function VehiclesIndex({ vehicles }: { vehicles: Vehicle[] }) {
         <>
             <Head title="Vehículos" />
 
-            <div className="flex h-full flex-1 flex-col gap-6 p-4">
-                <Heading
+            <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
+                <PageHeader
                     title="Vehículos"
                     description="Unidades para calcular la gasolina de los traslados con su tanque y rendimiento."
                 />
@@ -71,7 +71,7 @@ function VehicleList({
     onEdit: (vehicleId: number) => void;
 }) {
     return (
-        <div className="overflow-x-auto rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
+        <div className="overflow-x-auto rounded-xl border bg-card">
             {vehicles.length === 0 ? (
                 <p className="p-8 text-center text-sm text-muted-foreground">
                     Todavía no hay vehículos.
@@ -79,7 +79,7 @@ function VehicleList({
             ) : (
                 <table
                     aria-label="Listado de vehículos"
-                    className="w-full text-sm"
+                    className="table-sticky-actions w-full text-sm"
                 >
                     <thead className="bg-muted/50 text-left text-muted-foreground">
                         <tr>
@@ -112,7 +112,7 @@ function VehicleList({
                             </th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-sidebar-border/70 dark:divide-sidebar-border">
+                    <tbody className="divide-y">
                         {vehicles.map((vehicle) => (
                             <tr
                                 key={vehicle.id}
@@ -123,7 +123,7 @@ function VehicleList({
                                     <div className="font-medium wrap-anywhere">
                                         {vehicle.model}
                                     </div>
-                                    <div className="font-mono text-xs text-muted-foreground">
+                                    <div className="font-mono text-xs whitespace-nowrap text-muted-foreground">
                                         {vehicle.plate_number ?? 'Sin placas'}
                                     </div>
                                 </td>

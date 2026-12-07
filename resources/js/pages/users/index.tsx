@@ -1,6 +1,7 @@
 import { Head, usePage } from '@inertiajs/react';
 import { UserPlus } from 'lucide-react';
 import { useState } from 'react';
+import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { AuthorizationChain } from '@/components/users/authorization-chain';
 import { emptyUserFilters, UserFilters } from '@/components/users/user-filters';
@@ -75,21 +76,16 @@ export default function UsersIndex({
         <>
             <Head title="Usuarios" />
 
-            <div className="flex h-full flex-1 flex-col gap-6 p-4">
-                <header className="flex flex-wrap items-center justify-between gap-4">
-                    <div className="border-l-4 border-brand-orange pl-3">
-                        <h2 className="text-xl font-semibold tracking-tight">
-                            Usuarios
-                        </h2>
-                        <p className="text-sm text-muted-foreground">
-                            Da de alta a cada empleado y asígnale su rol.
-                        </p>
-                    </div>
+            <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
+                <PageHeader
+                    title="Usuarios"
+                    description="Da de alta a cada empleado y asígnale su rol."
+                >
                     <Button type="button" onClick={openCreateForm}>
                         <UserPlus />
                         Nuevo usuario
                     </Button>
-                </header>
+                </PageHeader>
 
                 <AuthorizationChain
                     roles={roles}
@@ -100,13 +96,13 @@ export default function UsersIndex({
 
                 <section
                     aria-labelledby="users-list-title"
-                    className="min-w-0 rounded-xl border border-sidebar-border/70 dark:border-sidebar-border"
+                    className="min-w-0 rounded-xl border bg-card"
                 >
-                    <div className="grid gap-4 border-b border-sidebar-border/70 p-4 dark:border-sidebar-border">
+                    <div className="grid gap-4 border-b p-4">
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
-                            <h3 id="users-list-title" className="font-semibold">
+                            <h2 id="users-list-title" className="font-semibold">
                                 Lista de usuarios
-                            </h3>
+                            </h2>
                             <p
                                 aria-live="polite"
                                 className="text-sm text-muted-foreground"

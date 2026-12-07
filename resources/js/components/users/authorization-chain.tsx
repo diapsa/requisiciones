@@ -21,19 +21,19 @@ export function AuthorizationChain({
     return (
         <section
             aria-labelledby="authorization-chain-title"
-            className="rounded-xl border border-sidebar-border/70 p-4 dark:border-sidebar-border"
+            className="rounded-xl border bg-card p-4"
         >
             <div className="mb-4 flex items-start gap-3">
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-orange/15 text-brand-navy dark:text-brand-orange">
                     <Workflow className="size-4" />
                 </span>
                 <div>
-                    <h3
+                    <h2
                         id="authorization-chain-title"
                         className="font-semibold"
                     >
                         Cadena de autorización
-                    </h3>
+                    </h2>
                     <p className="text-sm text-muted-foreground">
                         El rol decide qué hace cada persona con una requisición.
                         Elige uno para filtrar la lista.
@@ -59,7 +59,7 @@ export function AuthorizationChain({
                                     onSelectRole(isSelected ? ALL : role.value)
                                 }
                                 className={cn(
-                                    'flex h-full w-full flex-col gap-3 rounded-lg border bg-card p-4 text-left transition-colors outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                                    'flex h-full w-full flex-col gap-3 rounded-lg border bg-card p-4 text-left transition-colors outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/70',
                                     appearance.isOutsideChain &&
                                         'border-dashed',
                                     isSelected &&
