@@ -3,9 +3,10 @@ import { Send, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { destroy } from '@/actions/App/Http/Controllers/ExpenseReports/ExpenseReportController';
 import { store as submit } from '@/actions/App/Http/Controllers/ExpenseReports/ExpenseReportSubmissionController';
+import { store as decide } from '@/actions/App/Http/Controllers/ExpenseReports/ExpenseReportDecisionController';
+import { DecisionBar } from '@/components/authorizations/decision-bar';
 import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog';
 import { BudgetCard } from '@/components/expense-reports/budget-card';
-import { ExpenseReportDecisionCard } from '@/components/expense-reports/expense-report-decision-card';
 import { ExpenseReportStatusBadge } from '@/components/expense-reports/expense-report-status-badge';
 import { ExpensesCard } from '@/components/expense-reports/expenses-card';
 import { RequisitionApprovalsCard } from '@/components/requisitions/requisition-approvals-card';
@@ -18,7 +19,8 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
-import { formatCurrency, formatDate } from '@/lib/catalogs';
+import { Spinner } from '@/components/ui/spinner';
+import { formatCurrency, formatDateRange } from '@/lib/catalogs';
 import { show as showExpenseReport } from '@/routes/expense-reports';
 import { index, show as showRequisition } from '@/routes/requisitions';
 import type {
@@ -72,13 +74,13 @@ export default function ExpenseReportsShow({
         <>
             <Head title={`${title} · ${requisition.number}`} />
 
-            <div className="flex h-full flex-1 flex-col gap-6 p-4">
+            <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <header className="flex flex-wrap items-start justify-between gap-4">
-                    <div className="border-l-4 border-brand-orange pl-3">
+                    <div className="grid min-w-0 gap-1.5">
                         <div className="flex flex-wrap items-center gap-3">
-                            <h2 className="text-xl font-semibold tracking-tight">
+                            <h1 className="text-2xl font-semibold tracking-tight">
                                 {title}
-                            </h2>
+                            </h1>
                             <ExpenseReportStatusBadge
                                 status={expenseReport.status}
                                 label={expenseReport.status_label}
@@ -88,8 +90,11 @@ export default function ExpenseReportsShow({
                             <span className="font-mono">
                                 {requisition.number}
                             </span>{' '}
-                            · viaje del {formatDate(requisition.starts_on)} al{' '}
-                            {formatDate(requisition.ends_on)}
+                            · viaje{' '}
+                            {formatDateRange(
+                                requisition.starts_on,
+                                requisition.ends_on,
+                            )}
                             {requisition.requester &&
                                 ` · ${requisition.requester}`}
                         </p>
@@ -133,10 +138,14 @@ export default function ExpenseReportsShow({
                 )}
 
                 {can.decide && pendingApproval && (
-                    <ExpenseReportDecisionCard
+                    <DecisionBar
                         key={pendingApproval.value}
-                        expenseReportId={expenseReport.id}
-                        pendingApproval={pendingApproval}
+                        form={decide.form(expenseReport.id)}
+                        subject={`la ${title.toLowerCase()}`}
+                        total={expenseReport.total}
+                        stage={pendingApproval.label}
+                        options={['rejected', 'approved']}
+                        data={{ stage: pendingApproval.value }}
                     />
                 )}
             </div>
@@ -195,7 +204,7 @@ function SubmitExpenseReportDialog({
                         <>
                             <div className="grid gap-3 px-6 py-5 text-sm">
                                 {errors.expenseReport && (
-                                    <p className="flex gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-destructive">
+                                    <p className="flex gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-destructive-foreground">
                                         <TriangleAlert className="mt-0.5 size-4 shrink-0" />
                                         {errors.expenseReport}
                                     </p>
@@ -216,6 +225,7 @@ function SubmitExpenseReportDialog({
                                     Cancelar
                                 </Button>
                                 <Button type="submit" disabled={processing}>
+                                    {processing && <Spinner />}
                                     Enviar a revisión
                                 </Button>
                             </div>
