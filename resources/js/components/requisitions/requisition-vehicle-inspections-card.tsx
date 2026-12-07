@@ -5,6 +5,7 @@ import {
     CircleDashed,
     ClipboardCheck,
     Clock,
+    Flag,
     TriangleAlert,
     UserRoundCheck,
 } from 'lucide-react';
@@ -12,7 +13,9 @@ import { useState } from 'react';
 import { update as reassign } from '@/actions/App/Http/Controllers/VehicleInspectionAssignmentController';
 import { store as assign } from '@/actions/App/Http/Controllers/VehicleInspectionController';
 import InputError from '@/components/input-error';
+import { VehicleArrivalDialog } from '@/components/requisitions/vehicle-arrival-dialog';
 import {
+    TripReadings,
     VehicleInspectionDialog,
     vehicleName,
 } from '@/components/requisitions/vehicle-inspection-dialog';
@@ -56,8 +59,14 @@ export function RequisitionVehicleInspectionsCard({
     const [openInspectionId, setOpenInspectionId] = useState<number | null>(
         null,
     );
+    const [arrivalInspectionId, setArrivalInspectionId] = useState<
+        number | null
+    >(null);
     const openEntry = entries.find(
         (entry) => entry.inspection?.id === openInspectionId,
+    );
+    const arrivalEntry = entries.find(
+        (entry) => entry.inspection?.id === arrivalInspectionId,
     );
     const attentionCount = entries.reduce(
         (total, entry) => total + (entry.inspection?.attention_count ?? 0),
@@ -114,34 +123,63 @@ export function RequisitionVehicleInspectionsCard({
                                         </div>
                                     </div>
 
-                                    {inspection &&
-                                        (inspection.can_fill ||
-                                            inspection.inspected_at) && (
+                                    <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                                        {inspection?.can_record_arrival && (
                                             <Button
                                                 type="button"
-                                                variant={
-                                                    inspection.can_fill &&
-                                                    !inspection.inspected_at
-                                                        ? 'default'
-                                                        : 'outline'
-                                                }
+                                                variant="outline"
                                                 size="sm"
+                                                className="h-10 sm:h-8"
                                                 onClick={() =>
-                                                    setOpenInspectionId(
+                                                    setArrivalInspectionId(
                                                         inspection.id,
                                                     )
                                                 }
                                                 aria-haspopup="dialog"
                                             >
-                                                <ClipboardCheck />
-                                                {!inspection.can_fill
-                                                    ? 'Ver revisión'
-                                                    : inspection.inspected_at
-                                                      ? 'Revisar de nuevo'
-                                                      : 'Llenar revisión'}
+                                                <Flag />
+                                                {inspection.arrival_km === null
+                                                    ? 'Registrar llegada'
+                                                    : 'Corregir llegada'}
                                             </Button>
                                         )}
+                                        {inspection &&
+                                            (inspection.can_fill ||
+                                                inspection.inspected_at) && (
+                                                <Button
+                                                    className="h-10 sm:h-8"
+                                                    type="button"
+                                                    variant={
+                                                        inspection.can_fill &&
+                                                        !inspection.inspected_at
+                                                            ? 'default'
+                                                            : 'outline'
+                                                    }
+                                                    size="sm"
+                                                    onClick={() =>
+                                                        setOpenInspectionId(
+                                                            inspection.id,
+                                                        )
+                                                    }
+                                                    aria-haspopup="dialog"
+                                                >
+                                                    <ClipboardCheck />
+                                                    {!inspection.can_fill
+                                                        ? 'Ver revisión'
+                                                        : inspection.inspected_at
+                                                          ? 'Revisar de nuevo'
+                                                          : 'Llenar revisión'}
+                                                </Button>
+                                            )}
+                                    </div>
                                 </div>
+
+                                {inspection?.inspected_at && (
+                                    <TripReadings
+                                        inspection={inspection}
+                                        options={options}
+                                    />
+                                )}
 
                                 {!inspection && canAssign && (
                                     <AssignInspectorForm
@@ -208,6 +246,21 @@ export function RequisitionVehicleInspectionsCard({
                     entry={{ ...openEntry, inspection: openEntry.inspection }}
                     options={options}
                     readOnly={!openEntry.inspection.can_fill}
+                />
+            )}
+
+            {arrivalEntry?.inspection && (
+                <VehicleArrivalDialog
+                    key={arrivalEntry.inspection.id}
+                    open={arrivalInspectionId !== null}
+                    onOpenChange={(open) => {
+                        if (!open) {
+                            setArrivalInspectionId(null);
+                        }
+                    }}
+                    requisitionId={requisitionId}
+                    vehicle={arrivalEntry.vehicle}
+                    inspection={arrivalEntry.inspection}
                 />
             )}
         </Card>

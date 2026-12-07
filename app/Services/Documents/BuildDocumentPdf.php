@@ -152,7 +152,7 @@ class BuildDocumentPdf
      * (docs/reglas-de-negocio.md#revisión-del-vehículo). A vehicle nobody has checked yet is listed as pending.
      * The photos are embedded, because Chrome cannot read the private disk.
      *
-     * @return list<array{vehicle: string, inspector: string|null, inspected_at: CarbonInterface|null, notes: string|null, attention_count: int, points: list<array{label: string, result: string, tone: string, comment: string|null, photo: string|null}>}>
+     * @return list<array{vehicle: string, inspector: string|null, inspected_at: CarbonInterface|null, departure_km: int|null, fuel_level: string|null, arrival_km: int|null, distance_km: int|null, notes: string|null, attention_count: int, points: list<array{label: string, result: string, tone: string, comment: string|null, photo: string|null}>}>
      */
     private function vehicleInspections(Requisition $requisition): array
     {
@@ -175,6 +175,10 @@ class BuildDocumentPdf
                 'vehicle' => collect([$vehicle->model, $vehicle->plate_number])->filter()->implode(' · '),
                 'inspector' => $inspection?->inspector?->name,
                 'inspected_at' => $inspection?->inspected_at,
+                'departure_km' => $inspection?->departure_km,
+                'fuel_level' => $inspection?->departure_fuel_level?->label(),
+                'arrival_km' => $inspection?->arrival_km,
+                'distance_km' => $inspection?->distanceKm(),
                 'notes' => $inspection?->notes,
                 'attention_count' => $inspection === null || $inspection->isPending() ? 0 : $inspection->attentionCount(),
                 'points' => $inspection === null || $inspection->isPending() ? [] : $this->inspectionPoints($inspection),

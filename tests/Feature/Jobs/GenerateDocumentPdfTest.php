@@ -58,7 +58,7 @@ class GenerateDocumentPdfTest extends TestCase
             ->for($vehicle)
             ->for(User::factory()->create(['name' => 'Raúl Ortega']), 'inspector')
             ->withAllPoints()
-            ->create();
+            ->create(['arrival_km' => 45550]);
         $inspection->items()->where('check_point', VehicleCheckPoint::Tires)->update([
             'result' => InspectionResult::NeedsAttention,
             'comment' => 'Llanta trasera baja',
@@ -71,6 +71,10 @@ class GenerateDocumentPdfTest extends TestCase
         Pdf::assertSee([
             'Revisión del vehículo · Nissan NP300 · ABC-123',
             'Raúl Ortega',
+            '45,200 km',
+            'Lleno',
+            '45,550 km',
+            '350 km',
             'Presión y desgaste de los neumáticos',
             'Requiere atención',
             'Llanta trasera baja',

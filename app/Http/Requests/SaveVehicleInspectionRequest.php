@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\FuelLevel;
 use App\Enums\InspectionResult;
 use App\Enums\VehicleCheckPoint;
 use App\Models\VehicleInspection;
@@ -21,6 +22,11 @@ class SaveVehicleInspectionRequest extends FormRequest
     public const int MaxPhotoKilobytes = 10240;
 
     /**
+     * Highest odometer reading accepted; enough for any car and small enough for an unsigned int column.
+     */
+    public const int MaxOdometerKm = 9999999;
+
+    /**
      * See VehicleInspectionPolicy::update: the person responsible, while the requisition is open.
      */
     public function authorize(): bool
@@ -36,6 +42,8 @@ class SaveVehicleInspectionRequest extends FormRequest
     public function rules(): array
     {
         $rules = [
+            'departure_km' => ['required', 'integer', 'min:0', 'max:'.self::MaxOdometerKm],
+            'departure_fuel_level' => ['required', Rule::enum(FuelLevel::class)],
             'notes' => ['nullable', 'string', 'max:1000'],
             'items' => ['required', 'array:'.implode(',', array_column(VehicleCheckPoint::cases(), 'value'))],
         ];
@@ -60,6 +68,10 @@ class SaveVehicleInspectionRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'departure_km.required' => 'Escribe el kilometraje con el que sale el vehículo.',
+            'departure_km.*' => 'Escribe el kilometraje en números enteros, sin puntos ni comas.',
+            'departure_fuel_level.required' => 'Marca el nivel de combustible con el que sale.',
+            'departure_fuel_level.*' => 'Elige un nivel de combustible de la lista.',
             'notes.max' => 'Las observaciones no pueden tener más de 1,000 caracteres.',
             'items.required' => 'Marca cómo encontraste cada punto.',
             'items.array' => 'Marca cómo encontraste cada punto.',
@@ -71,6 +83,19 @@ class SaveVehicleInspectionRequest extends FormRequest
             'items.*.photo.uploaded' => 'No se pudo subir la foto. Intenta de nuevo.',
             'items.*.photo.mimes' => 'La foto debe ser JPG, PNG o WEBP.',
             'items.*.photo.max' => 'La foto no puede pesar más de 10 MB.',
+        ];
+    }
+
+    /**
+     * What the odometer and the fuel gauge read when the vehicle leaves.
+     *
+     * @return array{departure_km: int, departure_fuel_level: FuelLevel}
+     */
+    public function departure(): array
+    {
+        return [
+            'departure_km' => $this->integer('departure_km'),
+            'departure_fuel_level' => $this->enum('departure_fuel_level', FuelLevel::class) ?? FuelLevel::Full,
         ];
     }
 

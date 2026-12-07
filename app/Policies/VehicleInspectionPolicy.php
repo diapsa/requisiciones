@@ -40,6 +40,17 @@ class VehicleInspectionPolicy
     }
 
     /**
+     * The odometer on arrival is recorded once the checklist is done, by the person responsible or by the requester,
+     * because either of them may be the one driving.
+     */
+    public function recordArrival(User $user, VehicleInspection $vehicleInspection): bool
+    {
+        return ! $vehicleInspection->isPending()
+            && in_array($user->id, [$vehicleInspection->inspector_id, $vehicleInspection->requisition?->requester_id], true)
+            && $vehicleInspection->requisition?->acceptsVehicleInspections() === true;
+    }
+
+    /**
      * Only the person responsible fills in the checklist and uploads the photos, and may check the vehicle again
      * until the requisition is finished.
      */

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\FuelLevel;
 use App\Enums\InspectionResult;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentType;
@@ -238,6 +239,7 @@ class RequisitionController extends Controller
             'inspectionOptions' => [
                 'checkPoints' => VehicleCheckPoint::options(),
                 'results' => InspectionResult::options(),
+                'fuelLevels' => FuelLevel::options(),
                 'inspectors' => $canAssignInspectors
                     ? User::query()->whereNotNull('email_verified_at')->orderBy('name')->get(['id', 'name'])
                     : [],
@@ -332,6 +334,11 @@ class RequisitionController extends Controller
                     'inspected_at' => $inspection->inspected_at?->toIso8601String(),
                     'can_fill' => Gate::allows('update', $inspection),
                     'can_reassign' => $inspection->isPending() && Gate::allows('reassign', $inspection),
+                    'can_record_arrival' => ! $inspection->isPending() && Gate::allows('recordArrival', $inspection),
+                    'departure_km' => $inspection->departure_km,
+                    'departure_fuel_level' => $inspection->departure_fuel_level?->value,
+                    'arrival_km' => $inspection->arrival_km,
+                    'distance_km' => $inspection->distanceKm(),
                     'notes' => $inspection->notes,
                     'attention_count' => $inspection->attentionCount(),
                     'items' => $inspection->items

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\FuelLevel;
 use App\Enums\InspectionResult;
 use Carbon\CarbonImmutable;
 use Database\Factories\VehicleInspectionFactory;
@@ -19,10 +20,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $vehicle_id
  * @property int $inspector_id
  * @property int $assigned_by
+ * @property int|null $departure_km
+ * @property FuelLevel|null $departure_fuel_level
+ * @property int|null $arrival_km
  * @property string|null $notes
  * @property CarbonImmutable|null $inspected_at
+ * @property CarbonImmutable|null $arrived_at
  */
-#[Fillable(['requisition_id', 'vehicle_id', 'inspector_id', 'assigned_by', 'notes', 'inspected_at'])]
+#[Fillable(['requisition_id', 'vehicle_id', 'inspector_id', 'assigned_by', 'departure_km', 'departure_fuel_level', 'arrival_km', 'notes', 'inspected_at', 'arrived_at'])]
 class VehicleInspection extends Model
 {
     /** @use HasFactory<VehicleInspectionFactory> */
@@ -32,7 +37,11 @@ class VehicleInspection extends Model
     protected function casts(): array
     {
         return [
+            'departure_km' => 'integer',
+            'departure_fuel_level' => FuelLevel::class,
+            'arrival_km' => 'integer',
             'inspected_at' => 'datetime',
+            'arrived_at' => 'datetime',
         ];
     }
 
@@ -42,6 +51,16 @@ class VehicleInspection extends Model
     public function isPending(): bool
     {
         return $this->inspected_at === null;
+    }
+
+    /**
+     * Kilometers driven on the trip, once the arrival is recorded. Calculated, never stored.
+     */
+    public function distanceKm(): ?int
+    {
+        return $this->departure_km !== null && $this->arrival_km !== null
+            ? $this->arrival_km - $this->departure_km
+            : null;
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\FuelLevel;
 use App\Enums\InspectionResult;
 use App\Enums\VehicleCheckPoint;
 use App\Models\Requisition;
@@ -35,7 +36,11 @@ class VehicleInspectionFactory extends Factory
      */
     public function withAllPoints(InspectionResult $result = InspectionResult::Ok): static
     {
-        return $this->state(['inspected_at' => now()])->afterCreating(function (VehicleInspection $inspection) use ($result): void {
+        return $this->state([
+            'inspected_at' => now(),
+            'departure_km' => 45200,
+            'departure_fuel_level' => FuelLevel::Full,
+        ])->afterCreating(function (VehicleInspection $inspection) use ($result): void {
             foreach (VehicleCheckPoint::cases() as $point) {
                 $inspection->items()->create([
                     'check_point' => $point,

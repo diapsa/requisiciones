@@ -147,6 +147,10 @@
                     <div><x-lucide-user-round-check class="icon" /><dt>Revisó</dt><dd>{{ $inspection['inspector'] }}</dd></div>
                     <div><x-lucide-calendar-check class="icon" /><dt>Fecha</dt><dd>{{ $inspection['inspected_at']->format('d/m/Y H:i') }}</dd></div>
                     <div><x-lucide-triangle-alert class="icon" /><dt>Requieren atención</dt><dd>{{ $inspection['attention_count'] === 0 ? 'Ninguno' : $inspection['attention_count'].' de '.count($inspection['points']) }}</dd></div>
+                    <div><x-lucide-gauge class="icon" /><dt>Km de salida</dt><dd>{{ $inspection['departure_km'] === null ? '—' : number_format($inspection['departure_km']).' km' }}</dd></div>
+                    <div><x-lucide-fuel class="icon" /><dt>Combustible al salir</dt><dd>{{ $inspection['fuel_level'] ?? '—' }}</dd></div>
+                    <div><x-lucide-flag class="icon" /><dt>Km de llegada</dt><dd>{{ $inspection['arrival_km'] === null ? 'Sin registrar' : number_format($inspection['arrival_km']).' km' }}</dd></div>
+                    <div><x-lucide-route class="icon" /><dt>Recorrido</dt><dd>{{ $inspection['distance_km'] === null ? '—' : number_format($inspection['distance_km']).' km' }}</dd></div>
                 </dl>
                 <table>
                     <thead>

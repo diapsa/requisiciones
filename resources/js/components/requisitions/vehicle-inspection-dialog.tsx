@@ -1,14 +1,36 @@
 import { Form } from '@inertiajs/react';
+import type { LucideIcon } from 'lucide-react';
 import {
+    BatteryMedium,
+    Cable,
     Camera,
     CarFront,
     CheckCheck,
-    ClipboardCheck,
-    ImageIcon,
+    CircleCheck,
+    CircleDot,
+    CircleMinus,
+    Cog,
+    Disc3,
+    Droplet,
+    Droplets,
+    Fuel,
+    Gauge,
+    LifeBuoy,
+    Lightbulb,
     MessageSquarePlus,
+    MoveVertical,
+    RefreshCw,
+    Route,
+    Snowflake,
+    Thermometer,
     TriangleAlert,
+    Wind,
+    Wrench,
+    X,
+    Zap,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { show as photo } from '@/actions/App/Http/Controllers/VehicleInspectionPhotoController';
 import { update } from '@/actions/App/Http/Controllers/VehicleInspectionController';
 import InputError from '@/components/input-error';
@@ -17,12 +39,11 @@ import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import type {
+    FuelLevel,
     InspectionResult,
     RequisitionVehicleInspection,
     VehicleInspectionDetail,
@@ -33,7 +54,16 @@ import type {
 const acceptedPhotoTypes = 'image/jpeg,image/png,image/webp';
 
 const textareaClassName =
-    'flex min-h-16 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 md:text-sm dark:aria-invalid:ring-destructive/40';
+    'flex min-h-20 w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 md:text-sm dark:aria-invalid:ring-destructive/40';
+
+const kmFormatter = new Intl.NumberFormat('es-MX');
+
+/**
+ * "45,200 km", or a dash while the reading is missing.
+ */
+export function formatKm(km: number | null): string {
+    return km === null ? '—' : `${kmFormatter.format(km)} km`;
+}
 
 /**
  * How each result looks when it is chosen, so a point that needs attention stands out.
@@ -44,6 +74,51 @@ export const resultTones: Record<InspectionResult, string> = {
         'border-amber-600 bg-amber-500/15 text-amber-800 dark:border-amber-400 dark:text-amber-300',
     not_applicable: 'border-foreground/40 bg-muted text-foreground',
 };
+
+const resultButtons: Record<
+    InspectionResult,
+    { label: string; icon: LucideIcon }
+> = {
+    ok: { label: 'Bien', icon: CircleCheck },
+    needs_attention: { label: 'Atención', icon: TriangleAlert },
+    not_applicable: { label: 'No aplica', icon: CircleMinus },
+};
+
+/**
+ * The icon in front of each point, so the list can be skimmed on a phone.
+ */
+const pointIcons: Record<string, LucideIcon> = {
+    brakes: Disc3,
+    lights: Lightbulb,
+    tires: CircleDot,
+    spare_tire: LifeBuoy,
+    suspension: MoveVertical,
+    engine_oil: Droplet,
+    coolant: Thermometer,
+    transmission_fluid: Cog,
+    fluid_leaks: Droplets,
+    engine_belts: RefreshCw,
+    hoses_clamps: Cable,
+    spark_plugs_filters: Zap,
+    battery: BatteryMedium,
+    wipers: Wind,
+    air_conditioning: Snowflake,
+    jack_lug_wrench: Wrench,
+    emergency_kit_route: Route,
+};
+
+/**
+ * The fuel bars fill red on reserve, amber on a quarter and green from half a tank up.
+ */
+function fuelFill(levelIndex: number): string {
+    if (levelIndex <= 0) {
+        return 'bg-red-500';
+    }
+
+    return levelIndex === 1 ? 'bg-amber-500' : 'bg-emerald-500';
+}
+
+const fuelBarHeights = ['h-3', 'h-5', 'h-7', 'h-9', 'h-11'];
 
 /**
  * "Nissan Versa · ABC-123" or just the model when it has no plates.
@@ -56,9 +131,33 @@ export function vehicleName(
         : vehicle.model;
 }
 
+type CheckPoint = VehicleInspectionOptions['checkPoints'][number];
+
 /**
- * The 17-point checklist of a vehicle before the trip. The person responsible fills it in or checks the vehicle
- * again; whoever else can see the requisition opens it read-only. A point that needs attention only warns.
+ * The points in the order the server sends them, split by group: Seguridad, Motor y fluidos...
+ */
+function groupCheckPoints(
+    checkPoints: CheckPoint[],
+): { name: string; points: CheckPoint[] }[] {
+    const groups: { name: string; points: CheckPoint[] }[] = [];
+
+    for (const point of checkPoints) {
+        const last = groups.at(-1);
+
+        if (last?.name === point.group) {
+            last.points.push(point);
+        } else {
+            groups.push({ name: point.group, points: [point] });
+        }
+    }
+
+    return groups;
+}
+
+/**
+ * The 17-point checklist of a vehicle before the trip, with the odometer and the fuel it leaves with. It is filled in
+ * mostly on a phone: full screen there, a centered window on a computer. Whoever else can see the requisition opens
+ * it read-only. A point that needs attention only warns.
  */
 export function VehicleInspectionDialog({
     open,
@@ -79,24 +178,11 @@ export function VehicleInspectionDialog({
 }) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-2xl">
-                <DialogHeader className="flex-row items-center gap-4 border-b px-6 py-5 text-left">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-orange/15 text-brand-navy dark:text-brand-orange">
-                        <ClipboardCheck className="size-5" />
-                    </span>
-                    <div className="grid gap-1">
-                        <DialogTitle>Revisión del vehículo</DialogTitle>
-                        <DialogDescription className="flex items-center gap-1.5">
-                            <CarFront className="size-4 shrink-0" />
-                            {vehicleName(entry.vehicle)}
-                        </DialogDescription>
-                    </div>
-                </DialogHeader>
-
+            <DialogContent className="flex h-dvh max-h-dvh w-full max-w-full flex-col gap-0 overflow-hidden rounded-none border-0 p-0 sm:h-auto sm:max-h-[min(92dvh,60rem)] sm:max-w-2xl sm:rounded-xl sm:border [&>button:last-child]:top-5 [&>button:last-child]:right-5 [&>button:last-child]:text-white [&>button:last-child]:opacity-90 [&>button:last-child_svg]:size-5">
                 {readOnly ? (
                     <InspectionSummary
                         requisitionId={requisitionId}
-                        inspection={entry.inspection}
+                        entry={entry}
                         options={options}
                         onClose={() => onOpenChange(false)}
                     />
@@ -104,7 +190,7 @@ export function VehicleInspectionDialog({
                     <InspectionForm
                         key={entry.inspection.inspected_at ?? 'pending'}
                         requisitionId={requisitionId}
-                        inspection={entry.inspection}
+                        entry={entry}
                         options={options}
                         onCancel={() => onOpenChange(false)}
                         onSaved={() => onOpenChange(false)}
@@ -115,19 +201,59 @@ export function VehicleInspectionDialog({
     );
 }
 
+/**
+ * The navy band on top with the vehicle and its plates, and whatever the view adds under it (the progress).
+ */
+function InspectionHero({
+    vehicle,
+    subtitle,
+    children,
+}: {
+    vehicle: RequisitionVehicleInspection['vehicle'];
+    subtitle: string;
+    children?: ReactNode;
+}) {
+    return (
+        <div className="shrink-0 bg-brand-navy px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-4 text-white sm:px-6">
+            <div className="flex items-center gap-3 pr-10">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/10 text-brand-orange">
+                    <CarFront className="size-6" />
+                </span>
+                <div className="grid min-w-0 gap-0.5">
+                    <DialogDescription className="text-xs font-medium tracking-wide text-white/70 uppercase">
+                        {subtitle}
+                    </DialogDescription>
+                    <DialogTitle className="flex flex-wrap items-center gap-x-2 gap-y-1 text-lg leading-tight font-semibold text-white">
+                        <span className="wrap-anywhere">{vehicle.model}</span>
+                        {vehicle.plate_number && (
+                            <span className="rounded-md border border-white/30 bg-white px-1.5 py-0.5 font-mono text-xs font-bold tracking-wider text-brand-navy">
+                                {vehicle.plate_number}
+                            </span>
+                        )}
+                    </DialogTitle>
+                </div>
+            </div>
+            {children}
+        </div>
+    );
+}
+
 function InspectionForm({
     requisitionId,
-    inspection,
+    entry,
     options,
     onCancel,
     onSaved,
 }: {
     requisitionId: number;
-    inspection: VehicleInspectionDetail;
+    entry: RequisitionVehicleInspection & {
+        inspection: VehicleInspectionDetail;
+    };
     options: VehicleInspectionOptions;
     onCancel: () => void;
     onSaved: () => void;
 }) {
+    const inspection = entry.inspection;
     const savedItems = new Map(
         inspection.items.map((item) => [item.check_point, item]),
     );
@@ -138,10 +264,14 @@ function InspectionForm({
             inspection.items.map((item) => [item.check_point, item.result]),
         ),
     );
+    const totalCount = options.checkPoints.length;
     const checkedCount = options.checkPoints.filter(
         (point) => results[point.value] !== undefined,
     ).length;
-    const pendingCount = options.checkPoints.length - checkedCount;
+    const pendingCount = totalCount - checkedCount;
+    const attentionCount = options.checkPoints.filter(
+        (point) => results[point.value] === 'needs_attention',
+    ).length;
 
     function markPendingAsOk() {
         setResults((current) => ({
@@ -160,84 +290,190 @@ function InspectionForm({
             })}
             options={{ preserveScroll: true }}
             onSuccess={onSaved}
+            className="flex min-h-0 flex-1 flex-col"
         >
             {({ processing, errors, progress }) => (
                 <>
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/40 px-6 py-3">
-                        <p className="text-sm">
-                            <span className="font-semibold tabular-nums">
-                                {checkedCount} de {options.checkPoints.length}
-                            </span>{' '}
-                            <span className="text-muted-foreground">
-                                puntos revisados
-                            </span>
-                        </p>
-                        {pendingCount > 0 && (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={markPendingAsOk}
-                                disabled={processing}
+                    <InspectionHero
+                        vehicle={entry.vehicle}
+                        subtitle="Revisión antes del viaje"
+                    >
+                        <div className="mt-4 grid gap-1.5">
+                            <div className="flex items-baseline justify-between text-xs text-white/80">
+                                <span>
+                                    <span className="text-sm font-semibold text-white tabular-nums">
+                                        {checkedCount}/{totalCount}
+                                    </span>{' '}
+                                    puntos revisados
+                                </span>
+                                {attentionCount > 0 && (
+                                    <span className="inline-flex items-center gap-1 font-medium text-brand-orange">
+                                        <TriangleAlert className="size-3.5" />
+                                        {attentionCount} con atención
+                                    </span>
+                                )}
+                            </div>
+                            <div
+                                role="progressbar"
+                                aria-label="Puntos revisados"
+                                aria-valuemin={0}
+                                aria-valuemax={totalCount}
+                                aria-valuenow={checkedCount}
+                                className="h-2 overflow-hidden rounded-full bg-white/15"
                             >
-                                <CheckCheck />
-                                Marcar pendientes como Bien
-                            </Button>
-                        )}
+                                <div
+                                    className="h-full rounded-full bg-brand-orange transition-[width] duration-300"
+                                    style={{
+                                        width: `${(checkedCount / totalCount) * 100}%`,
+                                    }}
+                                />
+                            </div>
+                        </div>
+                    </InspectionHero>
+
+                    <div className="scrollbar-subtle min-h-0 flex-1 overflow-y-auto bg-muted/30">
+                        <div className="grid gap-6 px-4 py-5 sm:px-6">
+                            {errors.requisition && (
+                                <p className="flex gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                                    <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+                                    {errors.requisition}
+                                </p>
+                            )}
+
+                            <section
+                                aria-labelledby="departure-heading"
+                                className="grid gap-4 rounded-2xl border bg-background p-4 shadow-xs"
+                            >
+                                <h3
+                                    id="departure-heading"
+                                    className="text-sm font-semibold"
+                                >
+                                    Al salir
+                                </h3>
+                                <OdometerInput
+                                    id="departure-km"
+                                    name="departure_km"
+                                    label="Kilometraje"
+                                    defaultValue={inspection.departure_km}
+                                    disabled={processing}
+                                    error={errors.departure_km}
+                                />
+                                <FuelLevelPicker
+                                    levels={options.fuelLevels}
+                                    defaultValue={
+                                        inspection.departure_fuel_level
+                                    }
+                                    disabled={processing}
+                                    error={errors.departure_fuel_level}
+                                />
+                            </section>
+
+                            {pendingCount > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={markPendingAsOk}
+                                    disabled={processing}
+                                    className="flex items-center gap-3 rounded-2xl border border-dashed border-emerald-600/50 bg-emerald-600/5 px-4 py-3 text-left transition-colors hover:bg-emerald-600/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-50"
+                                >
+                                    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+                                        <CheckCheck className="size-5" />
+                                    </span>
+                                    <span className="grid gap-0.5 text-sm">
+                                        <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+                                            Marcar los {pendingCount} pendientes
+                                            como Bien
+                                        </span>
+                                        <span className="text-xs text-muted-foreground">
+                                            Luego cambia solo lo que no esté
+                                            bien.
+                                        </span>
+                                    </span>
+                                </button>
+                            )}
+
+                            {groupCheckPoints(options.checkPoints).map(
+                                (group) => (
+                                    <section
+                                        key={group.name}
+                                        className="grid gap-2.5"
+                                    >
+                                        <div className="flex items-center justify-between px-1">
+                                            <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                                {group.name}
+                                            </h3>
+                                            <span className="text-xs text-muted-foreground tabular-nums">
+                                                {
+                                                    group.points.filter(
+                                                        (point) =>
+                                                            results[
+                                                                point.value
+                                                            ] !== undefined,
+                                                    ).length
+                                                }
+                                                /{group.points.length}
+                                            </span>
+                                        </div>
+                                        <ol className="grid gap-2.5">
+                                            {group.points.map((point) => (
+                                                <CheckPointField
+                                                    key={point.value}
+                                                    requisitionId={
+                                                        requisitionId
+                                                    }
+                                                    inspectionId={inspection.id}
+                                                    value={point.value}
+                                                    label={point.label}
+                                                    results={options.results}
+                                                    result={
+                                                        results[point.value]
+                                                    }
+                                                    onResultChange={(result) =>
+                                                        setResults(
+                                                            (current) => ({
+                                                                ...current,
+                                                                [point.value]:
+                                                                    result,
+                                                            }),
+                                                        )
+                                                    }
+                                                    saved={savedItems.get(
+                                                        point.value,
+                                                    )}
+                                                    errors={errors}
+                                                    disabled={processing}
+                                                />
+                                            ))}
+                                        </ol>
+                                    </section>
+                                ),
+                            )}
+
+                            <section className="grid gap-2">
+                                <label
+                                    htmlFor="inspection-notes"
+                                    className="px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                                >
+                                    Observaciones generales{' '}
+                                    <span className="font-normal normal-case">
+                                        (opcional)
+                                    </span>
+                                </label>
+                                <textarea
+                                    id="inspection-notes"
+                                    name="notes"
+                                    maxLength={1000}
+                                    defaultValue={inspection.notes ?? ''}
+                                    placeholder="Algo más que deba saberse del vehículo"
+                                    disabled={processing}
+                                    aria-invalid={Boolean(errors.notes)}
+                                    className={textareaClassName}
+                                />
+                                <InputError message={errors.notes} />
+                            </section>
+                        </div>
                     </div>
 
-                    <div className="scrollbar-subtle grid max-h-[calc(100dvh-17rem)] gap-5 overflow-y-auto px-6 py-5">
-                        {errors.requisition && (
-                            <p className="flex gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                                <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-                                {errors.requisition}
-                            </p>
-                        )}
-
-                        <ol className="grid gap-3">
-                            {options.checkPoints.map((point, index) => (
-                                <CheckPointField
-                                    key={point.value}
-                                    requisitionId={requisitionId}
-                                    inspectionId={inspection.id}
-                                    number={index + 1}
-                                    value={point.value}
-                                    label={point.label}
-                                    results={options.results}
-                                    result={results[point.value]}
-                                    onResultChange={(result) =>
-                                        setResults((current) => ({
-                                            ...current,
-                                            [point.value]: result,
-                                        }))
-                                    }
-                                    saved={savedItems.get(point.value)}
-                                    errors={errors}
-                                    disabled={processing}
-                                />
-                            ))}
-                        </ol>
-
-                        <div className="grid gap-2">
-                            <Label htmlFor="inspection-notes">
-                                Observaciones generales{' '}
-                                <span className="font-normal text-muted-foreground">
-                                    (opcional)
-                                </span>
-                            </Label>
-                            <textarea
-                                id="inspection-notes"
-                                name="notes"
-                                maxLength={1000}
-                                defaultValue={inspection.notes ?? ''}
-                                placeholder="Kilometraje, nivel de gasolina o algo más que deba saberse"
-                                disabled={processing}
-                                aria-invalid={Boolean(errors.notes)}
-                                className={textareaClassName}
-                            />
-                            <InputError message={errors.notes} />
-                        </div>
-
+                    <div className="shrink-0 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
                         {progress && (
                             <div
                                 role="progressbar"
@@ -245,7 +481,7 @@ function InspectionForm({
                                 aria-valuemin={0}
                                 aria-valuemax={100}
                                 aria-valuenow={progress.percentage ?? 0}
-                                className="h-1.5 overflow-hidden rounded-full bg-muted"
+                                className="mb-3 h-1.5 overflow-hidden rounded-full bg-muted"
                             >
                                 <div
                                     className="h-full bg-brand-orange transition-[width]"
@@ -255,24 +491,32 @@ function InspectionForm({
                                 />
                             </div>
                         )}
-                    </div>
-
-                    <div className="flex flex-col-reverse gap-3 border-t bg-muted/40 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-                        <p className="text-xs text-muted-foreground">
-                            Lo que requiere atención no impide el viaje: se le
-                            avisa a quien autoriza.
-                        </p>
-                        <div className="flex flex-col-reverse gap-3 sm:flex-row">
+                        <div className="flex items-center gap-3">
                             <Button
                                 type="button"
                                 variant="ghost"
                                 onClick={onCancel}
                                 disabled={processing}
+                                className="hidden sm:inline-flex"
                             >
                                 Cancelar
                             </Button>
-                            <Button type="submit" disabled={processing}>
-                                Guardar revisión
+                            <p className="hidden flex-1 text-xs text-muted-foreground sm:block">
+                                Lo que requiere atención no impide el viaje: se
+                                le avisa a quien autoriza.
+                            </p>
+                            <Button
+                                type="submit"
+                                size="lg"
+                                disabled={processing}
+                                className="h-12 flex-1 text-base sm:h-10 sm:flex-none sm:text-sm"
+                            >
+                                <CheckCheck />
+                                {processing
+                                    ? 'Guardando…'
+                                    : pendingCount > 0
+                                      ? `Guardar · faltan ${pendingCount}`
+                                      : 'Guardar revisión'}
                             </Button>
                         </div>
                     </div>
@@ -283,13 +527,192 @@ function InspectionForm({
 }
 
 /**
- * One point: the three results as a segmented choice and, when it needs attention or the requester asks for it,
- * a comment and a photo.
+ * A big odometer field with the numeric keypad on phones.
+ */
+export function OdometerInput({
+    id,
+    name,
+    label,
+    defaultValue,
+    disabled,
+    error,
+    onValueChange,
+    autoFocus,
+}: {
+    id: string;
+    name: string;
+    label: string;
+    defaultValue: number | null;
+    disabled: boolean;
+    error?: string;
+    onValueChange?: (km: number | null) => void;
+    autoFocus?: boolean;
+}) {
+    return (
+        <div className="grid gap-1.5">
+            <label
+                htmlFor={id}
+                className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+            >
+                <Gauge className="size-4" />
+                {label}
+            </label>
+            <div
+                className={cn(
+                    'flex items-center rounded-xl border bg-muted/40 px-4 transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50',
+                    error && 'border-destructive',
+                )}
+            >
+                <input
+                    id={id}
+                    name={name}
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    step={1}
+                    required
+                    autoFocus={autoFocus}
+                    defaultValue={defaultValue ?? ''}
+                    placeholder="0"
+                    disabled={disabled}
+                    aria-invalid={Boolean(error)}
+                    onChange={(event) =>
+                        onValueChange?.(
+                            event.target.value === ''
+                                ? null
+                                : Number(event.target.value),
+                        )
+                    }
+                    className="h-14 w-full min-w-0 [appearance:textfield] bg-transparent font-mono text-3xl font-semibold tracking-wider tabular-nums outline-none placeholder:text-muted-foreground/40 disabled:opacity-50 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                />
+                <span className="text-sm font-semibold text-muted-foreground">
+                    km
+                </span>
+            </div>
+            <InputError message={error} />
+        </div>
+    );
+}
+
+/**
+ * Five bars like a fuel gauge: tapping one fills up to it.
+ */
+function FuelLevelPicker({
+    levels,
+    defaultValue,
+    disabled,
+    error,
+}: {
+    levels: VehicleInspectionOptions['fuelLevels'];
+    defaultValue: FuelLevel | null;
+    disabled: boolean;
+    error?: string;
+}) {
+    const [value, setValue] = useState<FuelLevel | null>(defaultValue);
+    const selectedIndex = levels.findIndex((level) => level.value === value);
+
+    return (
+        <fieldset className="grid gap-1.5">
+            <legend className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                <Fuel className="size-4" />
+                Combustible
+            </legend>
+            <div
+                className={cn(
+                    'grid grid-cols-5 items-end gap-1.5 rounded-xl border bg-muted/40 p-2',
+                    error && 'border-destructive',
+                )}
+            >
+                {levels.map((level, index) => (
+                    <label
+                        key={level.value}
+                        className={cn(
+                            'flex cursor-pointer flex-col items-center justify-end gap-1.5 rounded-lg px-0.5 pt-1 pb-0.5 focus-within:ring-[3px] focus-within:ring-ring/50',
+                            disabled && 'pointer-events-none opacity-50',
+                        )}
+                    >
+                        <input
+                            type="radio"
+                            name="departure_fuel_level"
+                            value={level.value}
+                            checked={value === level.value}
+                            onChange={() => setValue(level.value)}
+                            required
+                            disabled={disabled}
+                            className="sr-only"
+                        />
+                        <span
+                            aria-hidden="true"
+                            className={cn(
+                                'w-full rounded-md transition-colors duration-200',
+                                fuelBarHeights[index],
+                                index <= selectedIndex
+                                    ? fuelFill(selectedIndex)
+                                    : 'bg-foreground/10',
+                            )}
+                        />
+                        <span
+                            className={cn(
+                                'text-xs tabular-nums',
+                                value === level.value
+                                    ? 'font-bold'
+                                    : 'text-muted-foreground',
+                            )}
+                        >
+                            {level.label}
+                        </span>
+                    </label>
+                ))}
+            </div>
+            <InputError message={error} />
+        </fieldset>
+    );
+}
+
+/**
+ * The fuel it left with as a small gauge, for the card and the read-only view.
+ */
+export function FuelGauge({
+    level,
+    levels,
+}: {
+    level: FuelLevel | null;
+    levels: VehicleInspectionOptions['fuelLevels'];
+}) {
+    const selectedIndex = levels.findIndex((option) => option.value === level);
+
+    if (selectedIndex === -1) {
+        return <span className="text-muted-foreground">—</span>;
+    }
+
+    return (
+        <span className="inline-flex items-end gap-1.5">
+            <span aria-hidden="true" className="flex h-4 items-end gap-0.5">
+                {levels.map((option, index) => (
+                    <span
+                        key={option.value}
+                        className={cn(
+                            'w-1.5 rounded-sm',
+                            ['h-1.5', 'h-2', 'h-2.5', 'h-3', 'h-4'][index],
+                            index <= selectedIndex
+                                ? fuelFill(selectedIndex)
+                                : 'bg-foreground/15',
+                        )}
+                    />
+                ))}
+            </span>
+            <span>{levels[selectedIndex].label}</span>
+        </span>
+    );
+}
+
+/**
+ * One point: three big buttons for the result and, when it needs attention or the person wants to, a comment and a
+ * photo taken with the phone.
  */
 function CheckPointField({
     requisitionId,
     inspectionId,
-    number,
     value,
     label,
     results,
@@ -301,7 +724,6 @@ function CheckPointField({
 }: {
     requisitionId: number;
     inspectionId: number;
-    number: number;
     value: string;
     label: string;
     results: VehicleInspectionOptions['results'];
@@ -312,7 +734,6 @@ function CheckPointField({
     disabled: boolean;
 }) {
     const [wantsDetails, setWantsDetails] = useState(false);
-    const [photoName, setPhotoName] = useState<string | null>(null);
     const needsAttention = result === 'needs_attention';
     const showDetails =
         needsAttention ||
@@ -324,62 +745,88 @@ function CheckPointField({
     const resultError = errors[`${errorKey}.result`];
     const commentError = errors[`${errorKey}.comment`];
     const photoError = errors[`${errorKey}.photo`];
+    const PointIcon = pointIcons[value] ?? CarFront;
 
     return (
         <li
             className={cn(
-                'grid gap-3 rounded-lg border p-3',
-                needsAttention && 'border-amber-500/60 bg-amber-500/5',
+                'grid gap-3 rounded-2xl border bg-background p-3.5 shadow-xs transition-colors',
+                result === 'ok' && 'border-emerald-600/40',
+                needsAttention && 'border-amber-500/70 bg-amber-500/5',
                 resultError && 'border-destructive',
             )}
         >
-            <fieldset className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+            <fieldset className="grid gap-3">
                 <legend className="sr-only">{label}</legend>
-                <p className="text-sm font-medium" aria-hidden="true">
-                    <span className="mr-1.5 text-muted-foreground tabular-nums">
-                        {number}.
+                <div className="flex items-center gap-3" aria-hidden="true">
+                    <span
+                        className={cn(
+                            'flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground transition-colors',
+                            result === 'ok' &&
+                                'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300',
+                            needsAttention &&
+                                'bg-amber-500/20 text-amber-700 dark:text-amber-300',
+                        )}
+                    >
+                        <PointIcon className="size-5" />
                     </span>
-                    {label}
-                </p>
-                <div className="grid grid-cols-3 gap-1.5 sm:flex">
-                    {results.map((option) => (
-                        <label
-                            key={option.value}
-                            className={cn(
-                                'flex cursor-pointer items-center justify-center rounded-md border px-2.5 py-1.5 text-center text-xs font-medium transition-colors focus-within:ring-[3px] focus-within:ring-ring/50 hover:bg-muted/60',
-                                result === option.value &&
-                                    resultTones[option.value],
-                                disabled && 'pointer-events-none opacity-50',
-                            )}
-                        >
-                            <input
-                                type="radio"
-                                name={`${field}[result]`}
-                                value={option.value}
-                                checked={result === option.value}
-                                onChange={() => onResultChange(option.value)}
-                                required
-                                disabled={disabled}
-                                className="sr-only"
-                            />
-                            {option.label}
-                        </label>
-                    ))}
+                    <p className="text-sm leading-snug font-medium">{label}</p>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                    {results.map((option) => {
+                        const ResultIcon = resultButtons[option.value].icon;
+                        const isChosen = result === option.value;
+
+                        return (
+                            <label
+                                key={option.value}
+                                title={option.label}
+                                className={cn(
+                                    'flex h-12 cursor-pointer items-center justify-center gap-1.5 rounded-xl border bg-background px-1 text-sm font-medium text-muted-foreground transition-colors select-none focus-within:ring-[3px] focus-within:ring-ring/50 hover:bg-muted/60 active:scale-[0.98]',
+                                    isChosen &&
+                                        cn(
+                                            'border-2 font-semibold',
+                                            resultTones[option.value],
+                                        ),
+                                    disabled &&
+                                        'pointer-events-none opacity-50',
+                                )}
+                            >
+                                <input
+                                    type="radio"
+                                    name={`${field}[result]`}
+                                    value={option.value}
+                                    checked={isChosen}
+                                    onChange={() =>
+                                        onResultChange(option.value)
+                                    }
+                                    required
+                                    disabled={disabled}
+                                    aria-label={option.label}
+                                    className="sr-only"
+                                />
+                                <ResultIcon className="size-4 shrink-0" />
+                                <span className="truncate">
+                                    {resultButtons[option.value].label}
+                                </span>
+                            </label>
+                        );
+                    })}
                 </div>
             </fieldset>
             <InputError message={resultError} />
 
             {showDetails ? (
-                <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem]">
-                    <div className="grid content-start gap-1.5">
-                        <Label
+                <div className="grid gap-2.5">
+                    <div className="grid gap-1.5">
+                        <label
                             htmlFor={`inspection-${value}-comment`}
-                            className="text-xs"
+                            className="text-xs font-medium"
                         >
                             {needsAttention
                                 ? '¿Qué requiere atención?'
                                 : 'Comentario (opcional)'}
-                        </Label>
+                        </label>
                         <textarea
                             id={`inspection-${value}-comment`}
                             name={`${field}[comment]`}
@@ -387,85 +834,42 @@ function CheckPointField({
                             defaultValue={saved?.comment ?? ''}
                             required={needsAttention}
                             disabled={disabled}
+                            placeholder={
+                                needsAttention
+                                    ? 'Ej. la llanta trasera izquierda está baja'
+                                    : undefined
+                            }
                             aria-invalid={Boolean(commentError)}
                             className={textareaClassName}
                         />
                         <InputError message={commentError} />
                     </div>
 
-                    <div className="grid content-start gap-1.5">
-                        <span className="text-xs font-medium">
-                            Foto (opcional)
-                        </span>
-                        <label
-                            className={cn(
-                                'flex cursor-pointer items-center gap-2 rounded-md border border-dashed px-3 py-2 text-xs transition-colors focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 hover:bg-muted/50',
-                                photoError && 'border-destructive',
-                                disabled && 'pointer-events-none opacity-50',
-                            )}
-                        >
-                            <Camera className="size-4 shrink-0 text-muted-foreground" />
-                            <span className="min-w-0 flex-1 font-medium wrap-anywhere">
-                                {photoName ??
-                                    (saved?.has_photo
-                                        ? 'Cambiar foto'
-                                        : 'Tomar o elegir foto')}
-                            </span>
-                            <input
-                                type="file"
-                                name={`${field}[photo]`}
-                                accept={acceptedPhotoTypes}
-                                disabled={disabled}
-                                onChange={(event) =>
-                                    setPhotoName(
-                                        event.target.files?.[0]?.name ?? null,
-                                    )
-                                }
-                                aria-label={`Foto de ${label}`}
-                                aria-invalid={Boolean(photoError)}
-                                className="sr-only"
-                            />
-                        </label>
-                        {saved?.has_photo && (
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                                <a
-                                    href={photo.url({
-                                        requisition: requisitionId,
-                                        vehicleInspection: inspectionId,
-                                        item: saved.id,
-                                    })}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="inline-flex items-center gap-1 font-medium text-brand-navy underline-offset-4 hover:underline dark:text-brand-orange"
-                                >
-                                    <ImageIcon className="size-3.5" />
-                                    Ver foto actual
-                                </a>
-                                {photoName === null && (
-                                    <label className="flex items-center gap-1.5 text-muted-foreground">
-                                        <input
-                                            type="checkbox"
-                                            name={`${field}[remove_photo]`}
-                                            value="1"
-                                            disabled={disabled}
-                                            className="size-3.5 accent-current"
-                                        />
-                                        Quitar
-                                    </label>
-                                )}
-                            </div>
-                        )}
-                        <InputError message={photoError} />
-                    </div>
+                    <PhotoField
+                        name={`${field}[photo]`}
+                        removeName={`${field}[remove_photo]`}
+                        label={label}
+                        savedPhotoUrl={
+                            saved?.has_photo
+                                ? photo.url({
+                                      requisition: requisitionId,
+                                      vehicleInspection: inspectionId,
+                                      item: saved.id,
+                                  })
+                                : null
+                        }
+                        error={photoError}
+                        disabled={disabled}
+                    />
                 </div>
             ) : (
                 <button
                     type="button"
                     onClick={() => setWantsDetails(true)}
                     disabled={disabled}
-                    className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                    className="inline-flex w-fit items-center gap-1.5 rounded-md py-1 text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
                 >
-                    <MessageSquarePlus className="size-3.5" />
+                    <MessageSquarePlus className="size-4" />
                     Agregar comentario o foto
                 </button>
             )}
@@ -474,99 +878,366 @@ function CheckPointField({
 }
 
 /**
- * The saved checklist for whoever can see the requisition but not change it: the points that need attention first.
+ * The camera button with a thumbnail of the photo: the one just taken or the one already saved.
+ */
+function PhotoField({
+    name,
+    removeName,
+    label,
+    savedPhotoUrl,
+    error,
+    disabled,
+}: {
+    name: string;
+    removeName: string;
+    label: string;
+    savedPhotoUrl: string | null;
+    error?: string;
+    disabled: boolean;
+}) {
+    const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+    const [removesPhoto, setRemovesPhoto] = useState(false);
+
+    useEffect(
+        () => () => {
+            if (previewUrl) {
+                URL.revokeObjectURL(previewUrl);
+            }
+        },
+        [previewUrl],
+    );
+
+    const thumbnailUrl = previewUrl ?? (removesPhoto ? null : savedPhotoUrl);
+
+    return (
+        <div className="grid gap-1.5">
+            <div className="flex items-center gap-3">
+                {thumbnailUrl && (
+                    <a
+                        href={thumbnailUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="size-16 shrink-0 overflow-hidden rounded-xl border bg-muted"
+                    >
+                        <img
+                            src={thumbnailUrl}
+                            alt={`Foto de ${label}`}
+                            className="size-full object-cover"
+                        />
+                    </a>
+                )}
+                <label
+                    className={cn(
+                        'flex h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed px-3 text-sm font-medium transition-colors focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 hover:bg-muted/50',
+                        error && 'border-destructive',
+                        disabled && 'pointer-events-none opacity-50',
+                    )}
+                >
+                    <Camera className="size-5 shrink-0 text-muted-foreground" />
+                    {thumbnailUrl ? 'Cambiar foto' : 'Tomar o elegir foto'}
+                    <input
+                        type="file"
+                        name={name}
+                        accept={acceptedPhotoTypes}
+                        disabled={disabled}
+                        onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            setPreviewUrl(
+                                file ? URL.createObjectURL(file) : null,
+                            );
+                            setRemovesPhoto(false);
+                        }}
+                        aria-label={`Foto de ${label}`}
+                        aria-invalid={Boolean(error)}
+                        className="sr-only"
+                    />
+                </label>
+                {savedPhotoUrl && !previewUrl && !removesPhoto && (
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-12 shrink-0 rounded-xl text-muted-foreground"
+                        onClick={() => setRemovesPhoto(true)}
+                        disabled={disabled}
+                        aria-label="Quitar la foto"
+                    >
+                        <X className="size-5" />
+                    </Button>
+                )}
+            </div>
+            {removesPhoto && (
+                <p className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                    La foto se quitará al guardar.
+                    <button
+                        type="button"
+                        onClick={() => setRemovesPhoto(false)}
+                        className="font-medium text-foreground underline-offset-4 hover:underline"
+                    >
+                        Deshacer
+                    </button>
+                </p>
+            )}
+            {removesPhoto && (
+                <input type="hidden" name={removeName} value="1" />
+            )}
+            <InputError message={error} />
+        </div>
+    );
+}
+
+/**
+ * The saved checklist for whoever can see the requisition but not change it: the trip readings, the points that need
+ * attention first and then the rest by group.
  */
 function InspectionSummary({
     requisitionId,
-    inspection,
+    entry,
     options,
     onClose,
 }: {
     requisitionId: number;
-    inspection: VehicleInspectionDetail;
+    entry: RequisitionVehicleInspection & {
+        inspection: VehicleInspectionDetail;
+    };
     options: VehicleInspectionOptions;
     onClose: () => void;
 }) {
-    const labels = new Map(
-        options.checkPoints.map((point) => [point.value, point.label]),
+    const inspection = entry.inspection;
+    const items = new Map(
+        inspection.items.map((item) => [item.check_point, item]),
     );
-    const resultLabels = new Map(
-        options.results.map((result) => [result.value, result.label]),
+    const attentionPoints = options.checkPoints.filter(
+        (point) => items.get(point.value)?.result === 'needs_attention',
     );
-    const items = [...inspection.items].sort(
-        (first, second) =>
-            Number(second.result === 'needs_attention') -
-            Number(first.result === 'needs_attention'),
+    const otherPoints = options.checkPoints.filter(
+        (point) => items.get(point.value)?.result !== 'needs_attention',
     );
+    const okCount = inspection.items.filter(
+        (item) => item.result === 'ok',
+    ).length;
 
     return (
         <>
-            <div className="scrollbar-subtle grid max-h-[calc(100dvh-13rem)] gap-4 overflow-y-auto px-6 py-5">
-                <ol className="grid gap-2">
-                    {items.map((item) => (
-                        <li
-                            key={item.id}
-                            className={cn(
-                                'grid gap-1.5 rounded-lg border p-3 text-sm',
-                                item.result === 'needs_attention' &&
-                                    'border-amber-500/60 bg-amber-500/5',
-                            )}
-                        >
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="font-medium">
-                                    {labels.get(item.check_point) ??
-                                        item.check_point}
-                                </span>
-                                <span
-                                    className={cn(
-                                        'rounded-md border px-2 py-0.5 text-xs font-medium',
-                                        resultTones[item.result],
-                                    )}
-                                >
-                                    {resultLabels.get(item.result)}
-                                </span>
-                            </div>
-                            {item.comment && (
-                                <p className="whitespace-pre-line text-muted-foreground">
-                                    {item.comment}
-                                </p>
-                            )}
-                            {item.has_photo && (
-                                <a
-                                    href={photo.url({
-                                        requisition: requisitionId,
-                                        vehicleInspection: inspection.id,
-                                        item: item.id,
-                                    })}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="inline-flex w-fit items-center gap-1 text-xs font-medium text-brand-navy underline-offset-4 hover:underline dark:text-brand-orange"
-                                >
-                                    <ImageIcon className="size-3.5" />
-                                    Ver foto
-                                </a>
-                            )}
-                        </li>
-                    ))}
-                </ol>
+            <InspectionHero
+                vehicle={entry.vehicle}
+                subtitle={`Revisó ${inspection.inspector ?? 'el responsable'}`}
+            >
+                <div className="mt-4 flex flex-wrap gap-2 text-xs font-medium">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-1 text-emerald-200">
+                        <CircleCheck className="size-3.5" />
+                        {okCount} bien
+                    </span>
+                    {attentionPoints.length > 0 && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-brand-orange/25 px-2.5 py-1 text-brand-orange">
+                            <TriangleAlert className="size-3.5" />
+                            {attentionPoints.length} con atención
+                        </span>
+                    )}
+                </div>
+            </InspectionHero>
 
-                {inspection.notes && (
-                    <div className="grid gap-1 text-sm">
-                        <p className="text-muted-foreground">
-                            Observaciones generales
-                        </p>
-                        <p className="whitespace-pre-line">
-                            {inspection.notes}
-                        </p>
-                    </div>
-                )}
+            <div className="scrollbar-subtle min-h-0 flex-1 overflow-y-auto bg-muted/30">
+                <div className="grid gap-6 px-4 py-5 sm:px-6">
+                    <TripReadings inspection={inspection} options={options} />
+
+                    {attentionPoints.length > 0 && (
+                        <SummaryGroup
+                            title="Requieren atención"
+                            points={attentionPoints}
+                            items={items}
+                            options={options}
+                            requisitionId={requisitionId}
+                            inspectionId={inspection.id}
+                        />
+                    )}
+
+                    {groupCheckPoints(otherPoints).map((group) => (
+                        <SummaryGroup
+                            key={group.name}
+                            title={group.name}
+                            points={group.points}
+                            items={items}
+                            options={options}
+                            requisitionId={requisitionId}
+                            inspectionId={inspection.id}
+                        />
+                    ))}
+
+                    {inspection.notes && (
+                        <section className="grid gap-2">
+                            <h3 className="px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                Observaciones generales
+                            </h3>
+                            <p className="rounded-2xl border bg-background p-4 text-sm whitespace-pre-line">
+                                {inspection.notes}
+                            </p>
+                        </section>
+                    )}
+                </div>
             </div>
 
-            <div className="flex justify-end border-t bg-muted/40 px-6 py-4">
-                <Button type="button" variant="ghost" onClick={onClose}>
+            <div className="flex shrink-0 justify-end border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
+                <Button
+                    type="button"
+                    variant="outline"
+                    onClick={onClose}
+                    className="h-12 flex-1 sm:h-9 sm:flex-none"
+                >
                     Cerrar
                 </Button>
             </div>
         </>
+    );
+}
+
+/**
+ * Departure and arrival odometer, fuel and the distance driven, as four tiles.
+ */
+export function TripReadings({
+    inspection,
+    options,
+}: {
+    inspection: VehicleInspectionDetail;
+    options: VehicleInspectionOptions;
+}) {
+    const tiles: { label: string; value: ReactNode; highlight?: boolean }[] = [
+        { label: 'Km de salida', value: formatKm(inspection.departure_km) },
+        {
+            label: 'Combustible',
+            value: (
+                <FuelGauge
+                    level={inspection.departure_fuel_level}
+                    levels={options.fuelLevels}
+                />
+            ),
+        },
+        { label: 'Km de llegada', value: formatKm(inspection.arrival_km) },
+        {
+            label: 'Recorrido',
+            value: formatKm(inspection.distance_km),
+            highlight: inspection.distance_km !== null,
+        },
+    ];
+
+    return (
+        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {tiles.map((tile) => (
+                <div
+                    key={tile.label}
+                    className={cn(
+                        'grid gap-1 rounded-xl border bg-background px-3 py-2.5',
+                        tile.highlight &&
+                            'border-brand-orange/50 bg-brand-orange/10',
+                    )}
+                >
+                    <dt className="text-xs text-muted-foreground">
+                        {tile.label}
+                    </dt>
+                    <dd className="text-sm font-semibold tabular-nums">
+                        {tile.value}
+                    </dd>
+                </div>
+            ))}
+        </dl>
+    );
+}
+
+function SummaryGroup({
+    title,
+    points,
+    items,
+    options,
+    requisitionId,
+    inspectionId,
+}: {
+    title: string;
+    points: CheckPoint[];
+    items: Map<string, VehicleInspectionItem>;
+    options: VehicleInspectionOptions;
+    requisitionId: number;
+    inspectionId: number;
+}) {
+    const resultLabels = new Map(
+        options.results.map((result) => [result.value, result.label]),
+    );
+
+    return (
+        <section className="grid gap-2">
+            <h3 className="px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                {title}
+            </h3>
+            <ol className="divide-y overflow-hidden rounded-2xl border bg-background">
+                {points.map((point) => {
+                    const item = items.get(point.value);
+                    const PointIcon = pointIcons[point.value] ?? CarFront;
+
+                    return (
+                        <li
+                            key={point.value}
+                            className={cn(
+                                'grid gap-2 p-3',
+                                item?.result === 'needs_attention' &&
+                                    'bg-amber-500/5',
+                            )}
+                        >
+                            <div className="flex items-center gap-3">
+                                <PointIcon className="size-5 shrink-0 text-muted-foreground" />
+                                <span className="min-w-0 flex-1 text-sm font-medium">
+                                    {point.label}
+                                </span>
+                                {item && (
+                                    <span
+                                        className={cn(
+                                            'shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium',
+                                            resultTones[item.result],
+                                        )}
+                                    >
+                                        {resultLabels.get(item.result)}
+                                    </span>
+                                )}
+                            </div>
+                            {item && (item.comment || item.has_photo) && (
+                                <div className="flex items-start gap-3 pl-8">
+                                    {item.comment && (
+                                        <p className="min-w-0 flex-1 text-sm whitespace-pre-line text-muted-foreground">
+                                            {item.comment}
+                                        </p>
+                                    )}
+                                    {item.has_photo && (
+                                        <PhotoThumbnail
+                                            url={photo.url({
+                                                requisition: requisitionId,
+                                                vehicleInspection: inspectionId,
+                                                item: item.id,
+                                            })}
+                                            label={point.label}
+                                        />
+                                    )}
+                                </div>
+                            )}
+                        </li>
+                    );
+                })}
+            </ol>
+        </section>
+    );
+}
+
+function PhotoThumbnail({ url, label }: { url: string; label: string }) {
+    return (
+        <a
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            className="ml-auto size-16 shrink-0 overflow-hidden rounded-xl border bg-muted"
+        >
+            <img
+                src={url}
+                alt={`Foto de ${label}`}
+                loading="lazy"
+                className="size-full object-cover"
+            />
+        </a>
     );
 }

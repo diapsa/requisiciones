@@ -34,10 +34,13 @@ class VehicleInspectionPolicyTest extends TestCase
     {
         $requisition = Requisition::factory()->for($this->requester, 'requester')->create(['status' => $status]);
         $inspection = VehicleInspection::factory()->for($requisition)->for($this->inspector, 'inspector')->create();
+        $checked = VehicleInspection::factory()->for($requisition)->for($this->inspector, 'inspector')->withAllPoints()->create();
 
         $this->assertSame($open, $this->requester->can('create', [VehicleInspection::class, $requisition]));
         $this->assertSame($open, $this->requester->can('reassign', $inspection));
         $this->assertSame($open, $this->inspector->can('update', $inspection));
+        $this->assertSame($open, $this->inspector->can('recordArrival', $checked));
+        $this->assertSame($open, $this->requester->can('recordArrival', $checked));
     }
 
     /**
@@ -77,6 +80,15 @@ class VehicleInspectionPolicyTest extends TestCase
         $this->assertTrue($this->inspector->can('update', $inspection));
     }
 
+    public function test_the_arrival_is_recorded_once_the_vehicle_was_checked(): void
+    {
+        $requisition = Requisition::factory()->for($this->requester, 'requester')->create();
+        $pending = VehicleInspection::factory()->for($requisition)->for($this->inspector, 'inspector')->create();
+
+        $this->assertFalse($this->inspector->can('recordArrival', $pending));
+        $this->assertFalse($this->requester->can('recordArrival', $pending));
+    }
+
     #[DataProvider('otherRoles')]
     public function test_others_only_view_the_inspection_when_they_see_every_requisition(Role $role, bool $canView): void
     {
@@ -87,6 +99,7 @@ class VehicleInspectionPolicyTest extends TestCase
         $this->assertFalse($user->can('create', [VehicleInspection::class, $requisition]));
         $this->assertFalse($user->can('reassign', $inspection));
         $this->assertFalse($user->can('update', $inspection));
+        $this->assertFalse($user->can('recordArrival', VehicleInspection::factory()->for($requisition)->for($this->inspector, 'inspector')->withAllPoints()->create()));
         $this->assertSame($canView, $user->can('view', $inspection));
     }
 

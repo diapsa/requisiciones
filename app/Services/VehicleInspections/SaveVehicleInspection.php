@@ -2,6 +2,7 @@
 
 namespace App\Services\VehicleInspections;
 
+use App\Enums\FuelLevel;
 use App\Enums\InspectionResult;
 use App\Enums\VehicleCheckPoint;
 use App\Models\Requisition;
@@ -27,9 +28,10 @@ class SaveVehicleInspection
      * deleted. The inspection never blocks the requisition: points that need attention are only highlighted to whoever
      * authorizes it.
      *
+     * @param  array{departure_km: int, departure_fuel_level: FuelLevel}  $departure
      * @param  array<string, array{result: InspectionResult, comment: string|null, photo: UploadedFile|null, remove_photo: bool}>  $points
      */
-    public function handle(Requisition $requisition, VehicleInspection $inspection, User $inspector, ?string $notes, array $points): VehicleInspection
+    public function handle(Requisition $requisition, VehicleInspection $inspection, User $inspector, array $departure, ?string $notes, array $points): VehicleInspection
     {
         $directory = "vehicle-inspections/{$requisition->id}";
         $newPhotoPaths = [];
@@ -43,7 +45,7 @@ class SaveVehicleInspection
         $previousPhotoPaths = [];
 
         try {
-            $inspection = DB::transaction(function () use ($requisition, $inspection, $inspector, $notes, $points, $newPhotoPaths, &$previousPhotoPaths): VehicleInspection {
+            $inspection = DB::transaction(function () use ($requisition, $inspection, $inspector, $departure, $notes, $points, $newPhotoPaths, &$previousPhotoPaths): VehicleInspection {
                 $requisition = $requisition->lockForOpenMutation();
 
                 if (! $requisition->acceptsVehicleInspections()) {
@@ -53,7 +55,12 @@ class SaveVehicleInspection
                 $inspection = $requisition->vehicleInspections()->whereKey($inspection->getKey())->firstOrFail();
                 Gate::forUser($inspector)->authorize('update', $inspection);
 
+                if ($inspection->arrival_km !== null && $departure['departure_km'] > $inspection->arrival_km) {
+                    throw ValidationException::withMessages(['departure_km' => 'El kilometraje de salida no puede ser mayor que el de llegada.']);
+                }
+
                 $inspection->fill([
+                    ...$departure,
                     'notes' => $notes,
                     'inspected_at' => now(),
                 ])->save();
