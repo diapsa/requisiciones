@@ -28,12 +28,12 @@ export function BalanceSummary({ summary }: { summary: BalanceSummaryTotals }) {
             {cards.map((card) => (
                 <div
                     key={card.label}
-                    className="grid gap-1 rounded-xl border border-sidebar-border/70 p-4 dark:border-sidebar-border"
+                    className="grid gap-1 rounded-xl border bg-card p-5 shadow-xs"
                 >
                     <dt className="text-sm font-medium text-muted-foreground">
                         {card.label}
                     </dt>
-                    <dd className="text-2xl font-semibold tabular-nums">
+                    <dd className="text-3xl font-semibold tracking-tight tabular-nums">
                         {formatCurrency(card.amount)}
                     </dd>
                     <dd className="text-xs text-muted-foreground">
