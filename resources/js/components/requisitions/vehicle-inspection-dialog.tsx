@@ -108,17 +108,16 @@ const pointIcons: Record<string, LucideIcon> = {
 };
 
 /**
- * The fuel bars fill red on reserve, amber on a quarter and green from half a tank up.
+ * How much of the tank each level fills, in percent, and its color: red on reserve, amber on a quarter and green from
+ * half a tank up.
  */
-function fuelFill(levelIndex: number): string {
-    if (levelIndex <= 0) {
-        return 'bg-red-500';
-    }
-
-    return levelIndex === 1 ? 'bg-amber-500' : 'bg-emerald-500';
-}
-
-const fuelBarHeights = ['h-3', 'h-5', 'h-7', 'h-9', 'h-11'];
+const fuelTank: Record<FuelLevel, { percent: number; tone: string }> = {
+    reserve: { percent: 8, tone: 'text-red-500' },
+    quarter: { percent: 25, tone: 'text-amber-500' },
+    half: { percent: 50, tone: 'text-emerald-500' },
+    three_quarters: { percent: 75, tone: 'text-emerald-500' },
+    full: { percent: 100, tone: 'text-emerald-500' },
+};
 
 /**
  * "Nissan Versa · ABC-123" or just the model when it has no plates.
@@ -595,7 +594,55 @@ export function OdometerInput({
 }
 
 /**
- * Five bars like a fuel gauge: tapping one fills up to it.
+ * The tank as a donut that fills clockwise, with a fuel pump in the middle. The level is always written next to it.
+ */
+function FuelDonut({
+    level,
+    className,
+}: {
+    level: FuelLevel | null;
+    className?: string;
+}) {
+    const tank = level ? fuelTank[level] : null;
+
+    return (
+        <span
+            aria-hidden="true"
+            className={cn(
+                'relative inline-flex shrink-0 items-center justify-center text-muted-foreground transition-colors duration-300',
+                tank?.tone,
+                className,
+            )}
+        >
+            <svg viewBox="0 0 40 40" className="size-full -rotate-90">
+                <circle
+                    cx="20"
+                    cy="20"
+                    r="17"
+                    fill="none"
+                    strokeWidth="5"
+                    className="stroke-foreground/10"
+                />
+                <circle
+                    cx="20"
+                    cy="20"
+                    r="17"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="5"
+                    pathLength={100}
+                    strokeDasharray="100 100"
+                    strokeDashoffset={100 - (tank?.percent ?? 0)}
+                    className="transition-[stroke-dashoffset] duration-500 motion-reduce:transition-none"
+                />
+            </svg>
+            <Fuel className="absolute size-[42%]" />
+        </span>
+    );
+}
+
+/**
+ * The tank fills as the level is tapped.
  */
 function FuelLevelPicker({
     levels,
@@ -609,7 +656,7 @@ function FuelLevelPicker({
     error?: string;
 }) {
     const [value, setValue] = useState<FuelLevel | null>(defaultValue);
-    const selectedIndex = levels.findIndex((level) => level.value === value);
+    const selected = levels.find((level) => level.value === value);
 
     return (
         <fieldset className="grid gap-1.5">
@@ -619,50 +666,47 @@ function FuelLevelPicker({
             </legend>
             <div
                 className={cn(
-                    'grid grid-cols-5 items-end gap-1.5 rounded-xl border bg-muted/40 p-2',
+                    'grid gap-3 rounded-xl border bg-muted/40 p-3',
                     error && 'border-destructive',
                 )}
             >
-                {levels.map((level, index) => (
-                    <label
-                        key={level.value}
+                <div className="flex items-center justify-center gap-4">
+                    <FuelDonut level={value} className="size-20" />
+                    <span
                         className={cn(
-                            'relative flex cursor-pointer flex-col items-center justify-end gap-1.5 rounded-lg px-0.5 pt-1 pb-0.5 focus-within:ring-[3px] focus-within:ring-ring/50',
-                            disabled && 'pointer-events-none opacity-50',
+                            'min-w-24 text-2xl font-semibold tabular-nums',
+                            !selected &&
+                                'text-sm font-normal text-muted-foreground',
                         )}
                     >
-                        <input
-                            type="radio"
-                            name="departure_fuel_level"
-                            value={level.value}
-                            checked={value === level.value}
-                            onChange={() => setValue(level.value)}
-                            required
-                            disabled={disabled}
-                            className="sr-only"
-                        />
-                        <span
-                            aria-hidden="true"
+                        {selected?.label ?? 'Toca el nivel'}
+                    </span>
+                </div>
+                <div className="grid grid-cols-5 gap-1.5">
+                    {levels.map((level) => (
+                        <label
+                            key={level.value}
                             className={cn(
-                                'w-full rounded-md transition-colors duration-200',
-                                fuelBarHeights[index],
-                                index <= selectedIndex
-                                    ? fuelFill(selectedIndex)
-                                    : 'bg-foreground/10',
-                            )}
-                        />
-                        <span
-                            className={cn(
-                                'text-xs tabular-nums',
-                                value === level.value
-                                    ? 'font-bold'
-                                    : 'text-muted-foreground',
+                                'relative flex h-11 cursor-pointer items-center justify-center rounded-lg border bg-background text-xs font-medium text-muted-foreground tabular-nums transition-colors select-none focus-within:ring-[3px] focus-within:ring-ring/50 hover:bg-muted/60',
+                                value === level.value &&
+                                    'border-2 border-foreground font-bold text-foreground',
+                                disabled && 'pointer-events-none opacity-50',
                             )}
                         >
+                            <input
+                                type="radio"
+                                name="departure_fuel_level"
+                                value={level.value}
+                                checked={value === level.value}
+                                onChange={() => setValue(level.value)}
+                                required
+                                disabled={disabled}
+                                className="sr-only"
+                            />
                             {level.label}
-                        </span>
-                    </label>
-                ))}
+                        </label>
+                    ))}
+                </div>
             </div>
             <InputError message={error} />
         </fieldset>
@@ -670,38 +714,25 @@ function FuelLevelPicker({
 }
 
 /**
- * The fuel it left with as a small gauge, for the card and the read-only view.
+ * The fuel it left with, for the card and the read-only view.
  */
-export function FuelGauge({
+function FuelReading({
     level,
     levels,
 }: {
     level: FuelLevel | null;
     levels: VehicleInspectionOptions['fuelLevels'];
 }) {
-    const selectedIndex = levels.findIndex((option) => option.value === level);
+    const selected = levels.find((option) => option.value === level);
 
-    if (selectedIndex === -1) {
-        return <span className="text-muted-foreground">—</span>;
+    if (!selected) {
+        return '—';
     }
 
     return (
-        <span className="inline-flex items-end gap-1.5">
-            <span aria-hidden="true" className="flex h-4 items-end gap-0.5">
-                {levels.map((option, index) => (
-                    <span
-                        key={option.value}
-                        className={cn(
-                            'w-1.5 rounded-sm',
-                            ['h-1.5', 'h-2', 'h-2.5', 'h-3', 'h-4'][index],
-                            index <= selectedIndex
-                                ? fuelFill(selectedIndex)
-                                : 'bg-foreground/15',
-                        )}
-                    />
-                ))}
-            </span>
-            <span>{levels[selectedIndex].label}</span>
+        <span className="flex items-center gap-2.5">
+            <FuelDonut level={selected.value} className="size-11" />
+            <span className="text-base">{selected.label}</span>
         </span>
     );
 }
@@ -1106,7 +1137,7 @@ export function TripReadings({
         {
             label: 'Combustible',
             value: (
-                <FuelGauge
+                <FuelReading
                     level={inspection.departure_fuel_level}
                     levels={options.fuelLevels}
                 />
@@ -1126,7 +1157,7 @@ export function TripReadings({
                 <div
                     key={tile.label}
                     className={cn(
-                        'grid gap-1 rounded-xl border bg-background px-3 py-2.5',
+                        'grid content-start gap-1 rounded-xl border bg-background px-3 py-2.5',
                         tile.highlight &&
                             'border-brand-orange/50 bg-brand-orange/10',
                     )}
