@@ -41,6 +41,7 @@ import {
     DialogDescription,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 import type {
     FuelLevel,
@@ -54,7 +55,7 @@ import type {
 const acceptedPhotoTypes = 'image/jpeg,image/png,image/webp';
 
 const textareaClassName =
-    'flex min-h-20 w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 md:text-sm dark:aria-invalid:ring-destructive/40';
+    'flex min-h-20 w-full min-w-0 rounded-lg border border-input bg-card px-3 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/70 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 md:text-sm dark:aria-invalid:ring-destructive/40';
 
 const kmFormatter = new Intl.NumberFormat('es-MX');
 
@@ -177,7 +178,10 @@ export function VehicleInspectionDialog({
 }) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="flex h-dvh max-h-dvh w-full max-w-full flex-col gap-0 overflow-hidden rounded-none border-0 p-0 sm:h-auto sm:max-h-[min(92dvh,60rem)] sm:max-w-2xl sm:rounded-xl sm:border [&>button:last-child]:top-5 [&>button:last-child]:right-5 [&>button:last-child]:text-white [&>button:last-child]:opacity-90 [&>button:last-child_svg]:size-5">
+            <DialogContent
+                keepOpenOnOutsideClick
+                className="flex h-dvh max-h-dvh w-full max-w-full flex-col gap-0 overflow-hidden rounded-none border-0 p-0 sm:h-auto sm:max-h-[min(92dvh,60rem)] sm:max-w-2xl sm:rounded-xl sm:border [&>button:last-child]:top-5 [&>button:last-child]:right-5 [&>button:last-child]:text-white [&>button:last-child]:opacity-90 [&>button:last-child_svg]:size-5"
+            >
                 {readOnly ? (
                     <InspectionSummary
                         requisitionId={requisitionId}
@@ -333,7 +337,7 @@ function InspectionForm({
                     <div className="relative scrollbar-subtle min-h-0 flex-1 overflow-y-auto bg-muted/30">
                         <div className="grid gap-6 px-4 py-5 sm:px-6">
                             {errors.requisition && (
-                                <p className="flex gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                                <p className="flex gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive-foreground">
                                     <TriangleAlert className="mt-0.5 size-4 shrink-0" />
                                     {errors.requisition}
                                 </p>
@@ -341,7 +345,7 @@ function InspectionForm({
 
                             <section
                                 aria-labelledby="departure-heading"
-                                className="grid gap-4 rounded-2xl border bg-background p-4 shadow-xs"
+                                className="grid gap-4 rounded-2xl border bg-card p-4 shadow-xs"
                             >
                                 <h3
                                     id="departure-heading"
@@ -372,7 +376,7 @@ function InspectionForm({
                                     type="button"
                                     onClick={markPendingAsOk}
                                     disabled={processing}
-                                    className="flex items-center gap-3 rounded-2xl border border-dashed border-emerald-600/50 bg-emerald-600/5 px-4 py-3 text-left transition-colors hover:bg-emerald-600/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-50"
+                                    className="flex items-center gap-3 rounded-2xl border border-dashed border-emerald-600/50 bg-emerald-600/5 px-4 py-3 text-left transition-colors hover:bg-emerald-600/10 focus-visible:ring-[3px] focus-visible:ring-ring/70 focus-visible:outline-none disabled:opacity-50"
                                 >
                                     <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
                                         <CheckCheck className="size-5" />
@@ -472,7 +476,7 @@ function InspectionForm({
                         </div>
                     </div>
 
-                    <div className="shrink-0 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
+                    <div className="shrink-0 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
                         {progress && (
                             <div
                                 role="progressbar"
@@ -510,7 +514,7 @@ function InspectionForm({
                                 disabled={processing}
                                 className="h-12 flex-1 text-base sm:h-10 sm:flex-none sm:text-sm"
                             >
-                                <CheckCheck />
+                                {processing ? <Spinner /> : <CheckCheck />}
                                 {processing
                                     ? 'Guardando…'
                                     : pendingCount > 0
@@ -558,7 +562,7 @@ export function OdometerInput({
             </label>
             <div
                 className={cn(
-                    'flex items-center rounded-xl border bg-muted/40 px-4 transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50',
+                    'flex items-center rounded-xl border bg-muted/40 px-4 transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/70',
                     error && 'border-destructive',
                 )}
             >
@@ -687,7 +691,7 @@ function FuelLevelPicker({
                         <label
                             key={level.value}
                             className={cn(
-                                'relative flex h-11 cursor-pointer items-center justify-center rounded-lg border bg-background text-xs font-medium text-muted-foreground tabular-nums transition-colors select-none focus-within:ring-[3px] focus-within:ring-ring/50 hover:bg-muted/60',
+                                'relative flex h-11 cursor-pointer items-center justify-center rounded-lg border bg-card text-xs font-medium text-muted-foreground tabular-nums transition-colors select-none focus-within:ring-[3px] focus-within:ring-ring/70 hover:bg-muted/60',
                                 value === level.value &&
                                     'border-2 border-foreground font-bold text-foreground',
                                 disabled && 'pointer-events-none opacity-50',
@@ -781,7 +785,7 @@ function CheckPointField({
     return (
         <li
             className={cn(
-                'grid gap-3 rounded-2xl border bg-background p-3.5 shadow-xs transition-colors',
+                'grid gap-3 rounded-2xl border bg-card p-3.5 shadow-xs transition-colors',
                 result === 'ok' && 'border-emerald-600/40',
                 needsAttention && 'border-amber-500/70 bg-amber-500/5',
                 resultError && 'border-destructive',
@@ -813,7 +817,7 @@ function CheckPointField({
                                 key={option.value}
                                 title={option.label}
                                 className={cn(
-                                    'relative flex h-12 cursor-pointer items-center justify-center gap-1.5 rounded-xl border bg-background px-1 text-sm font-medium text-muted-foreground transition-colors select-none focus-within:ring-[3px] focus-within:ring-ring/50 hover:bg-muted/60 active:scale-[0.98]',
+                                    'relative flex h-12 cursor-pointer items-center justify-center gap-1.5 rounded-xl border bg-card px-1 text-sm font-medium text-muted-foreground transition-colors select-none focus-within:ring-[3px] focus-within:ring-ring/70 hover:bg-muted/60 active:scale-[0.98]',
                                     isChosen &&
                                         cn(
                                             'border-2 font-semibold',
@@ -959,7 +963,7 @@ function PhotoField({
                 )}
                 <label
                     className={cn(
-                        'relative flex h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed px-3 text-sm font-medium transition-colors focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 hover:bg-muted/50',
+                        'relative flex h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed px-3 text-sm font-medium transition-colors focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/70 hover:bg-muted/50',
                         error && 'border-destructive',
                         disabled && 'pointer-events-none opacity-50',
                     )}
@@ -1100,7 +1104,7 @@ function InspectionSummary({
                             <h3 className="px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                                 Observaciones generales
                             </h3>
-                            <p className="rounded-2xl border bg-background p-4 text-sm whitespace-pre-line">
+                            <p className="rounded-2xl border bg-card p-4 text-sm whitespace-pre-line">
                                 {inspection.notes}
                             </p>
                         </section>
@@ -1108,7 +1112,7 @@ function InspectionSummary({
                 </div>
             </div>
 
-            <div className="flex shrink-0 justify-end border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
+            <div className="flex shrink-0 justify-end border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
                 <Button
                     type="button"
                     variant="outline"
@@ -1157,7 +1161,7 @@ export function TripReadings({
                 <div
                     key={tile.label}
                     className={cn(
-                        'grid content-start gap-1 rounded-xl border bg-background px-3 py-2.5',
+                        'grid content-start gap-1 rounded-xl border bg-card px-3 py-2.5',
                         tile.highlight &&
                             'border-brand-orange/50 bg-brand-orange/10',
                     )}
@@ -1198,7 +1202,7 @@ function SummaryGroup({
             <h3 className="px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                 {title}
             </h3>
-            <ol className="divide-y overflow-hidden rounded-2xl border bg-background">
+            <ol className="divide-y overflow-hidden rounded-2xl border bg-card">
                 {points.map((point) => {
                     const item = items.get(point.value);
                     const PointIcon = pointIcons[point.value] ?? CarFront;

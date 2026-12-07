@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
 import { REQUESTER, roleAppearance } from '@/lib/users';
 import { cn } from '@/lib/utils';
 import type { RoleOption, UserListItem } from '@/types';
@@ -36,7 +37,10 @@ export function UserFormDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-2xl">
+            <DialogContent
+                keepOpenOnOutsideClick
+                className="gap-0 overflow-hidden p-0 sm:max-w-2xl"
+            >
                 <DialogHeader className="flex-row items-center gap-4 border-b px-6 py-5 text-left">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-orange/15 text-brand-navy dark:text-brand-orange">
                         <HeaderIcon className="size-5" />
@@ -96,7 +100,7 @@ function UserForm({
         >
             {({ processing, errors }) => (
                 <>
-                    <div className="scrollbar-subtle grid max-h-[calc(100dvh-13rem)] gap-6 overflow-y-auto px-6 py-5">
+                    <div className="scrollbar-subtle grid max-h-[calc(100dvh-17rem)] gap-6 overflow-y-auto px-6 py-5 sm:max-h-[calc(100dvh-13rem)]">
                         <div className="grid gap-4 sm:grid-cols-2">
                             <div className="grid content-start gap-2">
                                 <Label htmlFor="user-name">Nombre</Label>
@@ -167,7 +171,7 @@ function UserForm({
                                     return (
                                         <label
                                             key={role.value}
-                                            className="group flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/50 has-checked:border-foreground/40 has-checked:bg-muted/60 has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50 has-disabled:cursor-not-allowed has-disabled:opacity-60"
+                                            className="group flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/50 has-checked:border-foreground/40 has-checked:bg-muted/60 has-focus-visible:ring-[3px] has-focus-visible:ring-ring/70 has-disabled:cursor-not-allowed has-disabled:opacity-60"
                                         >
                                             <input
                                                 type="radio"
@@ -225,6 +229,7 @@ function UserForm({
                                 Cancelar
                             </Button>
                             <Button type="submit" disabled={processing}>
+                                {processing && <Spinner />}
                                 {isEditing
                                     ? 'Guardar cambios'
                                     : 'Enviar invitación'}
