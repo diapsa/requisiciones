@@ -247,6 +247,7 @@ class RequisitionController extends Controller
             'inspectionOptions' => [
                 'checkPoints' => VehicleCheckPoint::options(),
                 'results' => InspectionResult::options(),
+                'carriedResults' => InspectionResult::carriedOptions(),
                 'fuelLevels' => FuelLevel::options(),
                 'inspectors' => $canAssignInspectors
                     ? User::query()->whereNotNull('email_verified_at')->orderBy('name')->get(['id', 'name'])
@@ -346,6 +347,9 @@ class RequisitionController extends Controller
                     'departure_km' => $inspection->departure_km,
                     'departure_fuel_level' => $inspection->departure_fuel_level?->value,
                     'arrival_km' => $inspection->arrival_km,
+                    'arrival_fuel_level' => $inspection->arrival_fuel_level?->value,
+                    'arrival_damage' => $inspection->arrival_damage,
+                    'has_arrival_photo' => $inspection->arrival_photo_path !== null,
                     'distance_km' => $inspection->distanceKm(),
                     'notes' => $inspection->notes,
                     'attention_count' => $inspection->attentionCount(),

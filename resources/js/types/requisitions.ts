@@ -256,7 +256,7 @@ export type FuelLevel =
     | 'full';
 
 /**
- * One of the 17 points of the vehicle checklist, as the server sends it.
+ * One of the points of the vehicle checklist, as the server sends it.
  */
 export type VehicleInspectionItem = {
     id: number;
@@ -276,11 +276,15 @@ export type VehicleInspectionDetail = {
     inspected_at: string | null;
     can_fill: boolean;
     can_reassign: boolean;
-    /** The requester or the person responsible records the odometer once the vehicle is back. */
+    /** The requester or the person responsible records how the vehicle came back. */
     can_record_arrival: boolean;
     departure_km: number | null;
     departure_fuel_level: FuelLevel | null;
     arrival_km: number | null;
+    arrival_fuel_level: FuelLevel | null;
+    /** The damage it came back with; null when there is none or the arrival is not recorded yet. */
+    arrival_damage: string | null;
+    has_arrival_photo: boolean;
     /** Arrival minus departure; null until both are recorded. */
     distance_km: number | null;
     notes: string | null;
@@ -297,8 +301,16 @@ export type RequisitionVehicleInspection = {
 };
 
 export type VehicleInspectionOptions = {
-    checkPoints: { value: string; label: string; group: string }[];
+    checkPoints: {
+        value: string;
+        label: string;
+        group: string;
+        /** Documents and equipment: the question is whether the vehicle carries them. */
+        is_carried: boolean;
+    }[];
     results: { value: InspectionResult; label: string }[];
+    /** The same results worded for documents and equipment: Sí, No, No aplica. */
+    carriedResults: { value: InspectionResult; label: string }[];
     fuelLevels: { value: FuelLevel; label: string }[];
     /** Active users the requester can make responsible; empty for whoever cannot assign. */
     inspectors: NamedOption[];

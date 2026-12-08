@@ -1,7 +1,9 @@
 import { Form } from '@inertiajs/react';
 import type { LucideIcon } from 'lucide-react';
 import {
+    BadgeCheck,
     BatteryMedium,
+    BriefcaseMedical,
     Cable,
     Camera,
     CarFront,
@@ -13,16 +15,21 @@ import {
     Disc3,
     Droplet,
     Droplets,
+    FireExtinguisher,
     Fuel,
     Gauge,
+    Hammer,
+    IdCard,
     LifeBuoy,
     Lightbulb,
     MessageSquarePlus,
     MoveVertical,
     RefreshCw,
     Route,
+    ShieldCheck,
     Snowflake,
     Thermometer,
+    TrafficCone,
     TriangleAlert,
     Wind,
     Wrench,
@@ -31,6 +38,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
+import { show as arrivalPhoto } from '@/actions/App/Http/Controllers/VehicleArrivalPhotoController';
 import { show as photo } from '@/actions/App/Http/Controllers/VehicleInspectionPhotoController';
 import { update } from '@/actions/App/Http/Controllers/VehicleInspectionController';
 import InputError from '@/components/input-error';
@@ -54,7 +62,7 @@ import type {
 
 const acceptedPhotoTypes = 'image/jpeg,image/png,image/webp';
 
-const textareaClassName =
+export const textareaClassName =
     'flex min-h-20 w-full min-w-0 rounded-lg border border-input bg-card px-3 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/70 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 md:text-sm dark:aria-invalid:ring-destructive/40';
 
 const kmFormatter = new Intl.NumberFormat('es-MX');
@@ -86,13 +94,31 @@ const resultButtons: Record<
 };
 
 /**
+ * The same buttons for documents and equipment, which are either in the vehicle or missing.
+ */
+const carriedResultButtons: typeof resultButtons = {
+    ok: { label: 'Sí', icon: CircleCheck },
+    needs_attention: { label: 'No', icon: TriangleAlert },
+    not_applicable: { label: 'No aplica', icon: CircleMinus },
+};
+
+/**
  * The icon in front of each point, so the list can be skimmed on a phone.
  */
 const pointIcons: Record<string, LucideIcon> = {
+    registration_card: IdCard,
+    insurance_policy: ShieldCheck,
+    emissions_certificate: BadgeCheck,
+    spare_tire: LifeBuoy,
+    jack: Hammer,
+    lug_wrench: Wrench,
+    warning_triangles: TrafficCone,
+    jumper_cables: Cable,
+    fire_extinguisher: FireExtinguisher,
+    first_aid_kit: BriefcaseMedical,
     brakes: Disc3,
     lights: Lightbulb,
     tires: CircleDot,
-    spare_tire: LifeBuoy,
     suspension: MoveVertical,
     engine_oil: Droplet,
     coolant: Thermometer,
@@ -104,8 +130,7 @@ const pointIcons: Record<string, LucideIcon> = {
     battery: BatteryMedium,
     wipers: Wind,
     air_conditioning: Snowflake,
-    jack_lug_wrench: Wrench,
-    emergency_kit_route: Route,
+    planned_route: Route,
 };
 
 /**
@@ -134,7 +159,7 @@ export function vehicleName(
 type CheckPoint = VehicleInspectionOptions['checkPoints'][number];
 
 /**
- * The points in the order the server sends them, split by group: Seguridad, Motor y fluidos...
+ * The points in the order the server sends them, split by group: Documentos, Equipo a bordo...
  */
 function groupCheckPoints(
     checkPoints: CheckPoint[],
@@ -155,7 +180,7 @@ function groupCheckPoints(
 }
 
 /**
- * The 17-point checklist of a vehicle before the trip, with the odometer and the fuel it leaves with. It is filled in
+ * The checklist of a vehicle before the trip, with the odometer and the fuel it leaves with. It is filled in
  * mostly on a phone: full screen there, a centered window on a computer. Whoever else can see the requisition opens
  * it read-only. A point that needs attention only warns.
  */
@@ -276,10 +301,20 @@ function InspectionForm({
         (point) => results[point.value] === 'needs_attention',
     ).length;
 
+    const conditionPoints = options.checkPoints.filter(
+        (point) => !point.is_carried,
+    );
+    const pendingConditionCount = conditionPoints.filter(
+        (point) => results[point.value] === undefined,
+    ).length;
+
+    /**
+     * Documents and equipment are left out: each one has to be looked for in the vehicle.
+     */
     function markPendingAsOk() {
         setResults((current) => ({
             ...Object.fromEntries(
-                options.checkPoints.map((point) => [point.value, 'ok']),
+                conditionPoints.map((point) => [point.value, 'ok']),
             ),
             ...current,
         }));
@@ -362,6 +397,8 @@ function InspectionForm({
                                     error={errors.departure_km}
                                 />
                                 <FuelLevelPicker
+                                    name="departure_fuel_level"
+                                    label="Combustible"
                                     levels={options.fuelLevels}
                                     defaultValue={
                                         inspection.departure_fuel_level
@@ -371,7 +408,7 @@ function InspectionForm({
                                 />
                             </section>
 
-                            {pendingCount > 0 && (
+                            {pendingConditionCount > 0 && (
                                 <button
                                     type="button"
                                     onClick={markPendingAsOk}
@@ -383,12 +420,14 @@ function InspectionForm({
                                     </span>
                                     <span className="grid gap-0.5 text-sm">
                                         <span className="font-semibold text-emerald-700 dark:text-emerald-300">
-                                            Marcar los {pendingCount} pendientes
-                                            como Bien
+                                            Marcar como Bien lo pendiente de
+                                            estado y ruta (
+                                            {pendingConditionCount})
                                         </span>
                                         <span className="text-xs text-muted-foreground">
-                                            Luego cambia solo lo que no esté
-                                            bien.
+                                            Luego cambia lo que no esté bien.
+                                            Documentos y equipo se marcan uno
+                                            por uno.
                                         </span>
                                     </span>
                                 </button>
@@ -400,10 +439,17 @@ function InspectionForm({
                                         key={group.name}
                                         className="grid gap-2.5"
                                     >
-                                        <div className="flex items-center justify-between px-1">
-                                            <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                                                {group.name}
-                                            </h3>
+                                        <div className="flex items-end justify-between px-1">
+                                            <div className="grid gap-0.5">
+                                                <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                                    {group.name}
+                                                </h3>
+                                                {group.points[0].is_carried && (
+                                                    <p className="text-sm">
+                                                        ¿El vehículo lo lleva?
+                                                    </p>
+                                                )}
+                                            </div>
                                             <span className="text-xs text-muted-foreground tabular-nums">
                                                 {
                                                     group.points.filter(
@@ -426,7 +472,12 @@ function InspectionForm({
                                                     inspectionId={inspection.id}
                                                     value={point.value}
                                                     label={point.label}
-                                                    results={options.results}
+                                                    isCarried={point.is_carried}
+                                                    results={
+                                                        point.is_carried
+                                                            ? options.carriedResults
+                                                            : options.results
+                                                    }
                                                     result={
                                                         results[point.value]
                                                     }
@@ -648,12 +699,16 @@ function FuelDonut({
 /**
  * The tank fills as the level is tapped.
  */
-function FuelLevelPicker({
+export function FuelLevelPicker({
+    name,
+    label,
     levels,
     defaultValue,
     disabled,
     error,
 }: {
+    name: string;
+    label: string;
     levels: VehicleInspectionOptions['fuelLevels'];
     defaultValue: FuelLevel | null;
     disabled: boolean;
@@ -666,7 +721,7 @@ function FuelLevelPicker({
         <fieldset className="grid gap-1.5">
             <legend className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <Fuel className="size-4" />
-                Combustible
+                {label}
             </legend>
             <div
                 className={cn(
@@ -699,7 +754,7 @@ function FuelLevelPicker({
                         >
                             <input
                                 type="radio"
-                                name="departure_fuel_level"
+                                name={name}
                                 value={level.value}
                                 checked={value === level.value}
                                 onChange={() => setValue(level.value)}
@@ -718,7 +773,7 @@ function FuelLevelPicker({
 }
 
 /**
- * The fuel it left with, for the card and the read-only view.
+ * The fuel it left or came back with, for the card and the read-only view.
  */
 function FuelReading({
     level,
@@ -734,8 +789,8 @@ function FuelReading({
     }
 
     return (
-        <span className="flex items-center gap-2.5">
-            <FuelDonut level={selected.value} className="size-11" />
+        <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <FuelDonut level={selected.value} className="size-10" />
             <span className="text-base">{selected.label}</span>
         </span>
     );
@@ -750,6 +805,7 @@ function CheckPointField({
     inspectionId,
     value,
     label,
+    isCarried,
     results,
     result,
     onResultChange,
@@ -761,6 +817,7 @@ function CheckPointField({
     inspectionId: number;
     value: string;
     label: string;
+    isCarried: boolean;
     results: VehicleInspectionOptions['results'];
     result: InspectionResult | undefined;
     onResultChange: (result: InspectionResult) => void;
@@ -770,6 +827,8 @@ function CheckPointField({
 }) {
     const [wantsDetails, setWantsDetails] = useState(false);
     const needsAttention = result === 'needs_attention';
+    const needsComment = needsAttention && !isCarried;
+    const buttons = isCarried ? carriedResultButtons : resultButtons;
     const showDetails =
         needsAttention ||
         wantsDetails ||
@@ -809,7 +868,7 @@ function CheckPointField({
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                     {results.map((option) => {
-                        const ResultIcon = resultButtons[option.value].icon;
+                        const ResultIcon = buttons[option.value].icon;
                         const isChosen = result === option.value;
 
                         return (
@@ -842,7 +901,7 @@ function CheckPointField({
                                 />
                                 <ResultIcon className="size-4 shrink-0" />
                                 <span className="truncate">
-                                    {resultButtons[option.value].label}
+                                    {buttons[option.value].label}
                                 </span>
                             </label>
                         );
@@ -858,7 +917,7 @@ function CheckPointField({
                             htmlFor={`inspection-${value}-comment`}
                             className="text-xs font-medium"
                         >
-                            {needsAttention
+                            {needsComment
                                 ? '¿Qué requiere atención?'
                                 : 'Comentario (opcional)'}
                         </label>
@@ -867,10 +926,10 @@ function CheckPointField({
                             name={`${field}[comment]`}
                             maxLength={500}
                             defaultValue={saved?.comment ?? ''}
-                            required={needsAttention}
+                            required={needsComment}
                             disabled={disabled}
                             placeholder={
-                                needsAttention
+                                needsComment
                                     ? 'Ej. la llanta trasera izquierda está baja'
                                     : undefined
                             }
@@ -915,7 +974,7 @@ function CheckPointField({
 /**
  * The camera button with a thumbnail of the photo: the one just taken or the one already saved.
  */
-function PhotoField({
+export function PhotoField({
     name,
     removeName,
     label,
@@ -1074,7 +1133,11 @@ function InspectionSummary({
 
             <div className="relative scrollbar-subtle min-h-0 flex-1 overflow-y-auto bg-muted/30">
                 <div className="grid gap-6 px-4 py-5 sm:px-6">
-                    <TripReadings inspection={inspection} options={options} />
+                    <TripReadings
+                        requisitionId={requisitionId}
+                        inspection={inspection}
+                        options={options}
+                    />
 
                     {attentionPoints.length > 0 && (
                         <SummaryGroup
@@ -1127,19 +1190,21 @@ function InspectionSummary({
 }
 
 /**
- * Departure and arrival odometer, fuel and the distance driven, as four tiles.
+ * Odometer and fuel at departure and arrival, the distance driven and, once it is back, whether it has any damage.
  */
 export function TripReadings({
+    requisitionId,
     inspection,
     options,
 }: {
+    requisitionId: number;
     inspection: VehicleInspectionDetail;
     options: VehicleInspectionOptions;
 }) {
-    const tiles: { label: string; value: ReactNode; highlight?: boolean }[] = [
+    const tiles: { label: string; value: ReactNode }[] = [
         { label: 'Km de salida', value: formatKm(inspection.departure_km) },
         {
-            label: 'Combustible',
+            label: 'Combustible al salir',
             value: (
                 <FuelReading
                     level={inspection.departure_fuel_level}
@@ -1149,32 +1214,90 @@ export function TripReadings({
         },
         { label: 'Km de llegada', value: formatKm(inspection.arrival_km) },
         {
-            label: 'Recorrido',
-            value: formatKm(inspection.distance_km),
-            highlight: inspection.distance_km !== null,
+            label: 'Combustible al llegar',
+            value: (
+                <FuelReading
+                    level={inspection.arrival_fuel_level}
+                    levels={options.fuelLevels}
+                />
+            ),
         },
     ];
 
     return (
-        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {tiles.map((tile) => (
-                <div
-                    key={tile.label}
-                    className={cn(
-                        'grid content-start gap-1 rounded-xl border bg-card px-3 py-2.5',
-                        tile.highlight &&
-                            'border-brand-orange/50 bg-brand-orange/10',
-                    )}
-                >
-                    <dt className="text-xs text-muted-foreground">
-                        {tile.label}
-                    </dt>
-                    <dd className="text-sm font-semibold tabular-nums">
-                        {tile.value}
-                    </dd>
-                </div>
-            ))}
-        </dl>
+        <div className="@container grid gap-2">
+            <dl className="grid grid-cols-2 gap-2 @xl:grid-cols-4">
+                {tiles.map((tile) => (
+                    <div
+                        key={tile.label}
+                        className="grid content-start gap-1 rounded-xl border bg-card px-3 py-2.5"
+                    >
+                        <dt className="text-xs text-muted-foreground">
+                            {tile.label}
+                        </dt>
+                        <dd className="text-sm font-semibold tabular-nums">
+                            {tile.value}
+                        </dd>
+                    </div>
+                ))}
+                {inspection.distance_km !== null && (
+                    <div className="col-span-full flex items-center justify-between gap-3 rounded-xl border border-brand-orange/50 bg-brand-orange/10 px-3 py-2.5">
+                        <dt className="text-xs text-muted-foreground">
+                            Recorrido
+                        </dt>
+                        <dd className="text-sm font-semibold tabular-nums">
+                            {formatKm(inspection.distance_km)}
+                        </dd>
+                    </div>
+                )}
+            </dl>
+            <ArrivalDamage
+                requisitionId={requisitionId}
+                inspection={inspection}
+            />
+        </div>
+    );
+}
+
+/**
+ * The damage the vehicle came back with and its photo. An arrival recorded before the fuel and the damage were asked
+ * says nothing about it.
+ */
+function ArrivalDamage({
+    requisitionId,
+    inspection,
+}: {
+    requisitionId: number;
+    inspection: VehicleInspectionDetail;
+}) {
+    if (inspection.arrival_damage === null) {
+        return inspection.arrival_fuel_level === null ? null : (
+            <p className="flex items-center gap-2 px-1 text-sm text-emerald-700 dark:text-emerald-400">
+                <CircleCheck className="size-4 shrink-0" />
+                Regresó sin daños
+            </p>
+        );
+    }
+
+    return (
+        <div className="flex items-start gap-3 rounded-xl border border-amber-500/60 bg-amber-500/10 px-3 py-2.5">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <div className="grid min-w-0 flex-1 gap-0.5 text-sm">
+                <p className="font-medium">Regresó con un daño</p>
+                <p className="wrap-anywhere whitespace-pre-line text-muted-foreground">
+                    {inspection.arrival_damage}
+                </p>
+            </div>
+            {inspection.has_arrival_photo && (
+                <PhotoThumbnail
+                    url={arrivalPhoto.url({
+                        requisition: requisitionId,
+                        vehicleInspection: inspection.id,
+                    })}
+                    label="daño al regresar"
+                />
+            )}
+        </div>
     );
 }
 
@@ -1195,6 +1318,9 @@ function SummaryGroup({
 }) {
     const resultLabels = new Map(
         options.results.map((result) => [result.value, result.label]),
+    );
+    const carriedResultLabels = new Map(
+        options.carriedResults.map((result) => [result.value, result.label]),
     );
 
     return (
@@ -1228,7 +1354,10 @@ function SummaryGroup({
                                             resultTones[item.result],
                                         )}
                                     >
-                                        {resultLabels.get(item.result)}
+                                        {(point.is_carried
+                                            ? carriedResultLabels
+                                            : resultLabels
+                                        ).get(item.result)}
                                     </span>
                                 )}
                             </div>

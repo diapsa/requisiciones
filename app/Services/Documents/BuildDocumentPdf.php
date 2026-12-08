@@ -152,7 +152,7 @@ class BuildDocumentPdf
      * (docs/reglas-de-negocio.md#revisión-del-vehículo). A vehicle nobody has checked yet is listed as pending.
      * The photos are embedded, because Chrome cannot read the private disk.
      *
-     * @return list<array{vehicle: string, inspector: string|null, inspected_at: CarbonInterface|null, departure_km: int|null, fuel_level: string|null, arrival_km: int|null, distance_km: int|null, notes: string|null, attention_count: int, points: list<array{label: string, result: string, tone: string, comment: string|null, photo: string|null}>}>
+     * @return list<array{vehicle: string, inspector: string|null, inspected_at: CarbonInterface|null, departure_km: int|null, fuel_level: string|null, arrival_km: int|null, arrival_fuel_level: string|null, arrival_damage: string|null, arrival_photo: string|null, distance_km: int|null, notes: string|null, attention_count: int, points: list<array{label: string, result: string, tone: string, comment: string|null, photo: string|null}>}>
      */
     private function vehicleInspections(Requisition $requisition): array
     {
@@ -178,6 +178,9 @@ class BuildDocumentPdf
                 'departure_km' => $inspection?->departure_km,
                 'fuel_level' => $inspection?->departure_fuel_level?->label(),
                 'arrival_km' => $inspection?->arrival_km,
+                'arrival_fuel_level' => $inspection?->arrival_fuel_level?->label(),
+                'arrival_damage' => $inspection?->arrival_damage,
+                'arrival_photo' => $this->inspectionPhoto($inspection?->arrival_photo_path),
                 'distance_km' => $inspection?->distanceKm(),
                 'notes' => $inspection?->notes,
                 'attention_count' => $inspection === null || $inspection->isPending() ? 0 : $inspection->attentionCount(),
@@ -189,14 +192,13 @@ class BuildDocumentPdf
     }
 
     /**
-     * The 17 points in checklist order, with the result's label and color and the photo as a data URI.
+     * The points in checklist order, with the result's label and color and the photo as a data URI.
      *
      * @return list<array{label: string, result: string, tone: string, comment: string|null, photo: string|null}>
      */
     private function inspectionPoints(VehicleInspection $inspection): array
     {
         $items = $inspection->items->keyBy(fn (VehicleInspectionItem $item): string => $item->check_point->value);
-        $disk = Storage::disk(SaveVehicleInspection::PhotoDisk);
         $points = [];
 
         foreach (VehicleCheckPoint::cases() as $checkPoint) {
@@ -206,26 +208,34 @@ class BuildDocumentPdf
                 continue;
             }
 
-            $photo = null;
-
-            if ($item->photo_path !== null && $disk->exists($item->photo_path)) {
-                $photo = 'data:'.($disk->mimeType($item->photo_path) ?: 'image/jpeg').';base64,'.base64_encode((string) $disk->get($item->photo_path));
-            }
-
             $points[] = [
                 'label' => $checkPoint->label(),
-                'result' => $item->result->label(),
+                'result' => $checkPoint->isCarried() ? $item->result->carriedLabel() : $item->result->label(),
                 'tone' => match ($item->result) {
                     InspectionResult::Ok => 'success',
                     InspectionResult::NeedsAttention => 'warning',
                     InspectionResult::NotApplicable => 'neutral',
                 },
                 'comment' => $item->comment,
-                'photo' => $photo,
+                'photo' => $this->inspectionPhoto($item->photo_path),
             ];
         }
 
         return $points;
+    }
+
+    /**
+     * A photo of the inspection as a data URI, or null when there is none.
+     */
+    private function inspectionPhoto(?string $path): ?string
+    {
+        $disk = Storage::disk(SaveVehicleInspection::PhotoDisk);
+
+        if ($path === null || ! $disk->exists($path)) {
+            return null;
+        }
+
+        return 'data:'.($disk->mimeType($path) ?: 'image/jpeg').';base64,'.base64_encode((string) $disk->get($path));
     }
 
     /**

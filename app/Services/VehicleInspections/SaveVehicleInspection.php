@@ -23,7 +23,7 @@ class SaveVehicleInspection
     public const string PhotoDisk = 'local';
 
     /**
-     * The person responsible saves the 17 points of the checklist, the first time or when checking the vehicle again
+     * The person responsible saves every point of the checklist, the first time or when checking the vehicle again
      * (docs/reglas-de-negocio.md#revisión-del-vehículo). A new photo replaces the previous one, and a removed photo is
      * deleted. The inspection never blocks the requisition: points that need attention are only highlighted to whoever
      * authorizes it.

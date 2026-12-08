@@ -24,6 +24,18 @@ enum InspectionResult: string
     }
 
     /**
+     * Name shown for documents and equipment, where the question is whether the vehicle carries them.
+     */
+    public function carriedLabel(): string
+    {
+        return match ($this) {
+            self::Ok => 'Sí',
+            self::NeedsAttention => 'No',
+            self::NotApplicable => 'No aplica',
+        };
+    }
+
+    /**
      * Options for the checklist, in the order they are offered: [['value' => 'ok', 'label' => 'Bien'], ...].
      *
      * @return list<array{value: string, label: string}>
@@ -32,6 +44,19 @@ enum InspectionResult: string
     {
         return array_map(
             fn (self $result): array => ['value' => $result->value, 'label' => $result->label()],
+            self::cases(),
+        );
+    }
+
+    /**
+     * The same options for documents and equipment: [['value' => 'ok', 'label' => 'Sí'], ...].
+     *
+     * @return list<array{value: string, label: string}>
+     */
+    public static function carriedOptions(): array
+    {
+        return array_map(
+            fn (self $result): array => ['value' => $result->value, 'label' => $result->carriedLabel()],
             self::cases(),
         );
     }

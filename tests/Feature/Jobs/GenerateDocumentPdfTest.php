@@ -4,6 +4,7 @@ namespace Tests\Feature\Jobs;
 
 use App\Enums\DocumentExportStatus;
 use App\Enums\DocumentType;
+use App\Enums\FuelLevel;
 use App\Enums\InspectionResult;
 use App\Enums\VehicleCheckPoint;
 use App\Jobs\GenerateDocumentPdf;
@@ -58,12 +59,18 @@ class GenerateDocumentPdfTest extends TestCase
             ->for($vehicle)
             ->for(User::factory()->create(['name' => 'Raúl Ortega']), 'inspector')
             ->withAllPoints()
-            ->create(['arrival_km' => 45550]);
+            ->create([
+                'arrival_km' => 45550,
+                'arrival_fuel_level' => FuelLevel::Quarter,
+                'arrival_damage' => 'Golpe en la defensa trasera',
+                'arrival_photo_path' => UploadedFile::fake()->image('defensa.jpg')->store("vehicle-inspections/{$requisition->id}", 'local'),
+            ]);
         $inspection->items()->where('check_point', VehicleCheckPoint::Tires)->update([
             'result' => InspectionResult::NeedsAttention,
             'comment' => 'Llanta trasera baja',
             'photo_path' => UploadedFile::fake()->image('llanta.png')->store("vehicle-inspections/{$requisition->id}", 'local'),
         ]);
+        $inspection->items()->where('check_point', VehicleCheckPoint::Jack)->update(['result' => InspectionResult::NeedsAttention]);
         $export = DocumentExport::factory()->for($requisition, 'exportable')->create();
 
         GenerateDocumentPdf::dispatchSync($export);
@@ -78,7 +85,12 @@ class GenerateDocumentPdfTest extends TestCase
             'Presión y desgaste de los neumáticos',
             'Requiere atención',
             'Llanta trasera baja',
+            'Gato',
+            '<span class="chip tone-warning">No</span>',
             'data:image/png;base64,',
+            '1/4',
+            'Golpe en la defensa trasera',
+            'data:image/jpeg;base64,',
         ]);
     }
 

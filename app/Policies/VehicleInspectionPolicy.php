@@ -40,7 +40,7 @@ class VehicleInspectionPolicy
     }
 
     /**
-     * The odometer on arrival is recorded once the checklist is done, by the person responsible or by the requester,
+     * The arrival is recorded once the checklist is done, by the person responsible or by the requester,
      * because either of them may be the one driving.
      */
     public function recordArrival(User $user, VehicleInspection $vehicleInspection): bool

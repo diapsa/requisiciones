@@ -72,14 +72,21 @@ export function RequisitionVehicleInspectionsCard({
         (total, entry) => total + (entry.inspection?.attention_count ?? 0),
         0,
     );
+    const hasDamage = entries.some(
+        (entry) => (entry.inspection?.arrival_damage ?? null) !== null,
+    );
     const labels = new Map(
-        options.checkPoints.map((point) => [point.value, point.label]),
+        options.checkPoints.map((point) => [
+            point.value,
+            point.is_carried ? `${point.label} (falta)` : point.label,
+        ]),
     );
 
     return (
         <Card
             className={cn(
-                attentionCount > 0 && 'border-amber-500/50 bg-amber-500/5',
+                (attentionCount > 0 || hasDamage) &&
+                    'border-amber-500/50 bg-amber-500/5',
             )}
         >
             <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
@@ -176,6 +183,7 @@ export function RequisitionVehicleInspectionsCard({
 
                                 {inspection?.inspected_at && (
                                     <TripReadings
+                                        requisitionId={requisitionId}
                                         inspection={inspection}
                                         options={options}
                                     />
@@ -261,6 +269,7 @@ export function RequisitionVehicleInspectionsCard({
                     requisitionId={requisitionId}
                     vehicle={arrivalEntry.vehicle}
                     inspection={arrivalEntry.inspection}
+                    fuelLevels={options.fuelLevels}
                 />
             )}
         </Card>

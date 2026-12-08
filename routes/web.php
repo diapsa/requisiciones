@@ -25,6 +25,7 @@ use App\Http\Controllers\RequisitionSettlementController;
 use App\Http\Controllers\RequisitionSubmissionController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserInvitationController;
+use App\Http\Controllers\VehicleArrivalPhotoController;
 use App\Http\Controllers\VehicleController;
 use App\Http\Controllers\VehicleInspectionArrivalController;
 use App\Http\Controllers\VehicleInspectionAssignmentController;
@@ -56,6 +57,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('requisitions.vehicle-inspections', VehicleInspectionController::class)->only(['store', 'update'])->parameters(['vehicle-inspections' => 'vehicleInspection'])->scoped();
         Route::put('requisitions/{requisition}/vehicle-inspections/{vehicleInspection}/assignment', [VehicleInspectionAssignmentController::class, 'update'])->scopeBindings()->name('requisitions.vehicle-inspections.assignment.update');
         Route::put('requisitions/{requisition}/vehicle-inspections/{vehicleInspection}/arrival', [VehicleInspectionArrivalController::class, 'update'])->scopeBindings()->name('requisitions.vehicle-inspections.arrival.update');
+        Route::get('requisitions/{requisition}/vehicle-inspections/{vehicleInspection}/arrival/photo', [VehicleArrivalPhotoController::class, 'show'])->scopeBindings()->name('requisitions.vehicle-inspections.arrival.photo');
         Route::get('requisitions/{requisition}/vehicle-inspections/{vehicleInspection}/items/{item}/photo', [VehicleInspectionPhotoController::class, 'show'])->scopeBindings()->name('requisitions.vehicle-inspections.items.photo');
         Route::post('requisitions/{requisition}/settlement', [RequisitionSettlementController::class, 'store'])->name('requisitions.settlement.store');
         Route::get('authorizations', [AuthorizationController::class, 'index'])->name('authorizations.index');

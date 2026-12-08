@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * One of the 17 points of a vehicle inspection.
+ * One of the points of a vehicle inspection.
  *
  * @property int $vehicle_inspection_id
  * @property VehicleCheckPoint $check_point
