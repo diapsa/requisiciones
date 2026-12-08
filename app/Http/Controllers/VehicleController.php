@@ -53,11 +53,11 @@ class VehicleController extends Controller
     }
 
     /**
-     * Delete a vehicle that no requisition item uses; a used one can only be deactivated.
+     * Delete a vehicle that no requisition item or inspection uses; a used one can only be deactivated.
      */
     public function destroy(Vehicle $vehicle): RedirectResponse
     {
-        if ($vehicle->requisitionItems()->exists()) {
+        if ($vehicle->requisitionItems()->exists() || $vehicle->inspections()->exists()) {
             Inertia::flash('toast', ['type' => 'error', 'message' => 'No se puede eliminar: hay requisiciones con este vehículo. Desactívalo en su lugar.']);
 
             return to_route('vehicles.index');
