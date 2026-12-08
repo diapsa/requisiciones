@@ -379,6 +379,11 @@
             border-bottom: 1px solid #eef2f6;
         }
 
+        /* The vehicle checklist: its 25 rows and the trip data fit on one page. */
+        table.compact tbody td {
+            padding-block: 4px;
+        }
+
         tbody tr:nth-child(even) td {
             background: #f6fafd;
         }

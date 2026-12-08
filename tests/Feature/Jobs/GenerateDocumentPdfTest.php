@@ -60,6 +60,8 @@ class GenerateDocumentPdfTest extends TestCase
             ->for(User::factory()->create(['name' => 'Raúl Ortega']), 'inspector')
             ->withAllPoints()
             ->create([
+                'destination_arrival_km' => 45350,
+                'destination_departure_km' => 45395,
                 'arrival_km' => 45550,
                 'arrival_fuel_level' => FuelLevel::Quarter,
                 'arrival_damage' => 'Golpe en la defensa trasera',
@@ -81,7 +83,10 @@ class GenerateDocumentPdfTest extends TestCase
             '45,200 km',
             'Lleno',
             '45,550 km',
+            '45,350 km',
+            '45,395 km',
             '350 km',
+            'Ida: 150 km · En el destino: 45 km · Regreso: 155 km',
             'Presión y desgaste de los neumáticos',
             'Requiere atención',
             'Llanta trasera baja',
