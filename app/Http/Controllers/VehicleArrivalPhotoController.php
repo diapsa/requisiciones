@@ -26,6 +26,6 @@ class VehicleArrivalPhotoController extends Controller
 
         $extension = pathinfo($path, PATHINFO_EXTENSION);
 
-        return $disk->response($path, "llegada-{$requisition->number}.{$extension}");
+        return $disk->response($path, "regreso-{$requisition->number}.{$extension}");
     }
 }

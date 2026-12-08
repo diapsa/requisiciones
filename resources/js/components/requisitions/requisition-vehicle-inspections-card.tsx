@@ -6,6 +6,7 @@ import {
     ClipboardCheck,
     Clock,
     Flag,
+    MapPin,
     TriangleAlert,
     UserRoundCheck,
 } from 'lucide-react';
@@ -14,6 +15,7 @@ import { update as reassign } from '@/actions/App/Http/Controllers/VehicleInspec
 import { store as assign } from '@/actions/App/Http/Controllers/VehicleInspectionController';
 import InputError from '@/components/input-error';
 import { VehicleArrivalDialog } from '@/components/requisitions/vehicle-arrival-dialog';
+import { VehicleDestinationDialog } from '@/components/requisitions/vehicle-destination-dialog';
 import {
     TripReadings,
     VehicleInspectionDialog,
@@ -41,6 +43,19 @@ const inspectedAtFormatter = new Intl.DateTimeFormat('es-MX', {
 });
 
 /**
+ * The reading of the destination that comes next.
+ */
+function destinationAction(inspection: VehicleInspectionDetail): string {
+    if (inspection.destination_arrival_km === null) {
+        return 'Registrar llegada al destino';
+    }
+
+    return inspection.destination_departure_km === null
+        ? 'Registrar salida del destino'
+        : 'Corregir destino';
+}
+
+/**
  * The check of each vehicle the trip uses (docs/reglas-de-negocio.md#revisión-del-vehículo). The requester names who
  * checks it; that person fills in the checklist. It never blocks the requisition; the points that need attention are
  * listed here so whoever authorizes sees them.
@@ -62,11 +77,17 @@ export function RequisitionVehicleInspectionsCard({
     const [arrivalInspectionId, setArrivalInspectionId] = useState<
         number | null
     >(null);
+    const [destinationInspectionId, setDestinationInspectionId] = useState<
+        number | null
+    >(null);
     const openEntry = entries.find(
         (entry) => entry.inspection?.id === openInspectionId,
     );
     const arrivalEntry = entries.find(
         (entry) => entry.inspection?.id === arrivalInspectionId,
+    );
+    const destinationEntry = entries.find(
+        (entry) => entry.inspection?.id === destinationInspectionId,
     );
     const attentionCount = entries.reduce(
         (total, entry) => total + (entry.inspection?.attention_count ?? 0),
@@ -130,7 +151,24 @@ export function RequisitionVehicleInspectionsCard({
                                         </div>
                                     </div>
 
-                                    <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                                    <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
+                                        {inspection?.can_record_arrival && (
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                className="h-10 sm:h-8"
+                                                onClick={() =>
+                                                    setDestinationInspectionId(
+                                                        inspection.id,
+                                                    )
+                                                }
+                                                aria-haspopup="dialog"
+                                            >
+                                                <MapPin />
+                                                {destinationAction(inspection)}
+                                            </Button>
+                                        )}
                                         {inspection?.can_record_arrival && (
                                             <Button
                                                 type="button"
@@ -146,8 +184,8 @@ export function RequisitionVehicleInspectionsCard({
                                             >
                                                 <Flag />
                                                 {inspection.arrival_km === null
-                                                    ? 'Registrar llegada'
-                                                    : 'Corregir llegada'}
+                                                    ? 'Registrar regreso'
+                                                    : 'Corregir regreso'}
                                             </Button>
                                         )}
                                         {inspection &&
@@ -254,6 +292,21 @@ export function RequisitionVehicleInspectionsCard({
                     entry={{ ...openEntry, inspection: openEntry.inspection }}
                     options={options}
                     readOnly={!openEntry.inspection.can_fill}
+                />
+            )}
+
+            {destinationEntry?.inspection && (
+                <VehicleDestinationDialog
+                    key={`destination-${destinationEntry.inspection.id}`}
+                    open={destinationInspectionId !== null}
+                    onOpenChange={(open) => {
+                        if (!open) {
+                            setDestinationInspectionId(null);
+                        }
+                    }}
+                    requisitionId={requisitionId}
+                    vehicle={destinationEntry.vehicle}
+                    inspection={destinationEntry.inspection}
                 />
             )}
 

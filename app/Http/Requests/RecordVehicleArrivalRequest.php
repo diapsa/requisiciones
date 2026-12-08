@@ -8,7 +8,6 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Validator;
 
 /**
  * How the vehicle comes back from the trip: the odometer, the fuel and any damage.
@@ -48,9 +47,9 @@ class RecordVehicleArrivalRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'arrival_km.required' => 'Escribe el kilometraje con el que llegó el vehículo.',
+            'arrival_km.required' => 'Escribe el kilometraje con el que regresó el vehículo.',
             'arrival_km.*' => 'Escribe el kilometraje en números enteros, sin puntos ni comas.',
-            'arrival_fuel_level.required' => 'Marca el nivel de combustible con el que llegó.',
+            'arrival_fuel_level.required' => 'Marca el nivel de combustible con el que regresó.',
             'arrival_fuel_level.*' => 'Elige un nivel de combustible de la lista.',
             'has_damage.*' => 'Marca si el vehículo regresó con algún daño.',
             'arrival_damage.required_if_accepted' => 'Describe el daño.',
@@ -59,24 +58,6 @@ class RecordVehicleArrivalRequest extends FormRequest
             'arrival_photo.uploaded' => 'No se pudo subir la foto. Intenta de nuevo.',
             'arrival_photo.mimes' => 'La foto debe ser JPG, PNG o WEBP.',
             'arrival_photo.max' => 'La foto no puede pesar más de 10 MB.',
-        ];
-    }
-
-    /**
-     * The car cannot come back with fewer kilometers than it left with.
-     *
-     * @return array<int, callable(Validator): void>
-     */
-    public function after(): array
-    {
-        return [
-            function (Validator $validator): void {
-                $departureKm = $this->inspection()->departure_km;
-
-                if (! $validator->errors()->has('arrival_km') && $departureKm !== null && $this->integer('arrival_km') < $departureKm) {
-                    $validator->errors()->add('arrival_km', 'El kilometraje de llegada no puede ser menor que el de salida ('.number_format($departureKm).' km).');
-                }
-            },
         ];
     }
 

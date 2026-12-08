@@ -49,6 +49,9 @@ export function VehicleArrivalDialog({
     const [arrivalKm, setArrivalKm] = useState<number | null>(
         inspection.arrival_km,
     );
+    const isMissingDestination =
+        inspection.destination_arrival_km === null ||
+        inspection.destination_departure_km === null;
     const distanceKm =
         arrivalKm !== null &&
         inspection.departure_km !== null &&
@@ -67,7 +70,7 @@ export function VehicleArrivalDialog({
                         <Flag className="size-5" />
                     </span>
                     <div className="grid gap-1">
-                        <DialogTitle>Registrar llegada</DialogTitle>
+                        <DialogTitle>Registrar regreso</DialogTitle>
                         <DialogDescription>
                             {vehicleName(vehicle)}
                         </DialogDescription>
@@ -96,7 +99,7 @@ export function VehicleArrivalDialog({
                                 <OdometerInput
                                     id="arrival-km"
                                     name="arrival_km"
-                                    label="Kilometraje de llegada"
+                                    label="Kilometraje de regreso"
                                     defaultValue={inspection.arrival_km}
                                     disabled={processing}
                                     error={errors.arrival_km}
@@ -106,15 +109,22 @@ export function VehicleArrivalDialog({
                                 <div className="flex items-center justify-between rounded-xl border border-brand-orange/50 bg-brand-orange/10 px-4 py-3">
                                     <span className="flex items-center gap-2 text-sm font-medium">
                                         <Route className="size-4" />
-                                        Recorrido
+                                        Recorrido total
                                     </span>
                                     <span className="text-lg font-semibold tabular-nums">
                                         {formatKm(distanceKm)}
                                     </span>
                                 </div>
+                                {isMissingDestination && (
+                                    <p className="text-sm text-muted-foreground">
+                                        Falta el kilometraje del destino. Puedes
+                                        guardar el regreso y registrarlo
+                                        después.
+                                    </p>
+                                )}
                                 <FuelLevelPicker
                                     name="arrival_fuel_level"
-                                    label="Combustible al llegar"
+                                    label="Combustible al regresar"
                                     levels={fuelLevels}
                                     defaultValue={inspection.arrival_fuel_level}
                                     disabled={processing}
@@ -140,7 +150,7 @@ export function VehicleArrivalDialog({
                                 </Button>
                                 <Button type="submit" disabled={processing}>
                                     {processing ? <Spinner /> : <Flag />}
-                                    Guardar llegada
+                                    Guardar regreso
                                 </Button>
                             </div>
                         </>

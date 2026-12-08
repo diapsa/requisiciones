@@ -292,6 +292,13 @@ function InspectionForm({
             inspection.items.map((item) => [item.check_point, item.result]),
         ),
     );
+    const [departureKm, setDepartureKm] = useState<number | null>(
+        inspection.departure_km,
+    );
+    const isBelowPreviousKm =
+        departureKm !== null &&
+        inspection.previous_km !== null &&
+        departureKm < inspection.previous_km;
     const totalCount = options.checkPoints.length;
     const checkedCount = options.checkPoints.filter(
         (point) => results[point.value] !== undefined,
@@ -395,7 +402,27 @@ function InspectionForm({
                                     defaultValue={inspection.departure_km}
                                     disabled={processing}
                                     error={errors.departure_km}
+                                    onValueChange={setDepartureKm}
                                 />
+                                {inspection.previous_km !== null && (
+                                    <p
+                                        aria-live="polite"
+                                        className={cn(
+                                            'flex gap-1.5 text-sm text-muted-foreground',
+                                            isBelowPreviousKm &&
+                                                'font-medium text-amber-700 dark:text-amber-300',
+                                        )}
+                                    >
+                                        {isBelowPreviousKm && (
+                                            <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+                                        )}
+                                        <span>
+                                            {isBelowPreviousKm
+                                                ? `Es menor que el último registrado (${formatKm(inspection.previous_km)}). Revisa el odómetro.`
+                                                : `Último registrado: ${formatKm(inspection.previous_km)}`}
+                                        </span>
+                                    </p>
+                                )}
                                 <FuelLevelPicker
                                     name="departure_fuel_level"
                                     label="Combustible"
@@ -591,6 +618,7 @@ export function OdometerInput({
     disabled,
     error,
     onValueChange,
+    required = true,
     autoFocus,
 }: {
     id: string;
@@ -600,6 +628,7 @@ export function OdometerInput({
     disabled: boolean;
     error?: string;
     onValueChange?: (km: number | null) => void;
+    required?: boolean;
     autoFocus?: boolean;
 }) {
     return (
@@ -624,7 +653,7 @@ export function OdometerInput({
                     inputMode="numeric"
                     min={0}
                     step={1}
-                    required
+                    required={required}
                     autoFocus={autoFocus}
                     defaultValue={defaultValue ?? ''}
                     placeholder="0"
@@ -1190,7 +1219,8 @@ function InspectionSummary({
 }
 
 /**
- * Odometer and fuel at departure and arrival, the distance driven and, once it is back, whether it has any damage.
+ * The four odometer readings in trip order, the fuel, what was driven on each part of the trip and, once it is back,
+ * whether it has any damage.
  */
 export function TripReadings({
     requisitionId,
@@ -1201,8 +1231,25 @@ export function TripReadings({
     inspection: VehicleInspectionDetail;
     options: VehicleInspectionOptions;
 }) {
-    const tiles: { label: string; value: ReactNode }[] = [
-        { label: 'Km de salida', value: formatKm(inspection.departure_km) },
+    const readings = [
+        { label: 'Km de salida', km: inspection.departure_km },
+        {
+            label: 'Km al llegar al destino',
+            km: inspection.destination_arrival_km,
+        },
+        {
+            label: 'Km al salir del destino',
+            km: inspection.destination_departure_km,
+        },
+        { label: 'Km de regreso', km: inspection.arrival_km },
+    ];
+    const distances = [
+        { label: 'Ida', km: inspection.outbound_km },
+        { label: 'En el destino', km: inspection.local_km },
+        { label: 'Regreso', km: inspection.return_km },
+        { label: 'Recorrido total', km: inspection.distance_km },
+    ].filter((distance) => distance.km !== null);
+    const fuel: { label: string; value: ReactNode }[] = [
         {
             label: 'Combustible al salir',
             value: (
@@ -1212,9 +1259,8 @@ export function TripReadings({
                 />
             ),
         },
-        { label: 'Km de llegada', value: formatKm(inspection.arrival_km) },
         {
-            label: 'Combustible al llegar',
+            label: 'Combustible al regresar',
             value: (
                 <FuelReading
                     level={inspection.arrival_fuel_level}
@@ -1227,10 +1273,23 @@ export function TripReadings({
     return (
         <div className="@container grid gap-2">
             <dl className="grid grid-cols-2 gap-2 @xl:grid-cols-4">
-                {tiles.map((tile) => (
+                {readings.map((reading) => (
+                    <div
+                        key={reading.label}
+                        className="grid content-between gap-1 rounded-xl border bg-card px-3 py-2.5"
+                    >
+                        <dt className="text-xs text-muted-foreground">
+                            {reading.label}
+                        </dt>
+                        <dd className="text-sm font-semibold tabular-nums">
+                            {formatKm(reading.km)}
+                        </dd>
+                    </div>
+                ))}
+                {fuel.map((tile) => (
                     <div
                         key={tile.label}
-                        className="grid content-start gap-1 rounded-xl border bg-card px-3 py-2.5"
+                        className="grid content-start gap-1 rounded-xl border bg-card px-3 py-2.5 @xl:col-span-2"
                     >
                         <dt className="text-xs text-muted-foreground">
                             {tile.label}
@@ -1240,17 +1299,21 @@ export function TripReadings({
                         </dd>
                     </div>
                 ))}
-                {inspection.distance_km !== null && (
-                    <div className="col-span-full flex items-center justify-between gap-3 rounded-xl border border-brand-orange/50 bg-brand-orange/10 px-3 py-2.5">
-                        <dt className="text-xs text-muted-foreground">
-                            Recorrido
-                        </dt>
-                        <dd className="text-sm font-semibold tabular-nums">
-                            {formatKm(inspection.distance_km)}
-                        </dd>
-                    </div>
-                )}
             </dl>
+            {distances.length > 0 && (
+                <dl className="grid grid-cols-2 gap-x-2 gap-y-3 rounded-xl border border-brand-orange/50 bg-brand-orange/10 px-3 py-2.5 @xl:grid-cols-4">
+                    {distances.map((distance) => (
+                        <div key={distance.label} className="grid gap-0.5">
+                            <dt className="text-xs text-muted-foreground">
+                                {distance.label}
+                            </dt>
+                            <dd className="text-sm font-semibold tabular-nums">
+                                {formatKm(distance.km)}
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
+            )}
             <ArrivalDamage
                 requisitionId={requisitionId}
                 inspection={inspection}

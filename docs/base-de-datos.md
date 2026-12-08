@@ -462,24 +462,31 @@ PDF que alguien pidió. Se genera en la cola y solo lo descarga quien lo pidió.
 
 Revisión del vehículo antes de un viaje en auto: una por cada vehículo que usa la requisición en sus partidas de traslado (ver [reglas](reglas-de-negocio.md#revisión-del-vehículo)). Se crea cuando el solicitante asigna al responsable y queda pendiente mientras `inspected_at` está vacío. Índice único en `(requisition_id, vehicle_id)`.
 
-| Campo                | Tipo                               | Descripción                                                                                      | Origen |
-| -------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------ | ------ |
-| id                   | bigint unsigned, PK                |                                                                                                  |        |
-| requisition_id       | bigint unsigned, FK → requisitions | Requisición del viaje                                                                            |        |
-| vehicle_id           | bigint unsigned, FK → vehicles     | Vehículo revisado                                                                                |        |
-| inspector_id         | bigint unsigned, FK → users        | Responsable de la revisión: llena el checklist y sube las fotos                                  |        |
-| assigned_by          | bigint unsigned, FK → users        | Quién asignó al responsable (el solicitante)                                                     |        |
-| departure_km         | int unsigned, nulo                 | Kilometraje al salir; obligatorio al llenar la revisión                                          |        |
-| departure_fuel_level | varchar(20), nulo                  | Combustible al salir: `reserve`, `quarter`, `half`, `three_quarters` o `full` (enum `FuelLevel`) |        |
-| arrival_km           | int unsigned, nulo                 | Kilometraje al regresar; no puede ser menor que `departure_km`                                   |        |
-| arrival_fuel_level   | varchar(20), nulo                  | Combustible al regresar, con los mismos valores; obligatorio al registrar la llegada             |        |
-| arrival_damage       | text, nulo                         | Daño con el que regresó; vacío = sin daños                                                       |        |
-| arrival_photo_path   | varchar(255), nulo                 | Foto opcional del daño (JPG, PNG o WEBP de hasta 10 MB), en el disco privado                     |        |
-| notes                | text, nulo                         | Observaciones generales                                                                          |        |
-| inspected_at         | timestamp, nulo                    | Cuándo la guardó el responsable por última vez; vacío = pendiente                                |        |
-| arrived_at           | timestamp, nulo                    | Cuándo se registró la llegada                                                                    |        |
+| Campo                    | Tipo                               | Descripción                                                                                      | Origen |
+| ------------------------ | ---------------------------------- | ------------------------------------------------------------------------------------------------ | ------ |
+| id                       | bigint unsigned, PK                |                                                                                                  |        |
+| requisition_id           | bigint unsigned, FK → requisitions | Requisición del viaje                                                                            |        |
+| vehicle_id               | bigint unsigned, FK → vehicles     | Vehículo revisado                                                                                |        |
+| inspector_id             | bigint unsigned, FK → users        | Responsable de la revisión: llena el checklist y sube las fotos                                  |        |
+| assigned_by              | bigint unsigned, FK → users        | Quién asignó al responsable (el solicitante)                                                     |        |
+| departure_km             | int unsigned, nulo                 | Kilometraje al salir; obligatorio al llenar la revisión                                          |        |
+| departure_fuel_level     | varchar(20), nulo                  | Combustible al salir: `reserve`, `quarter`, `half`, `three_quarters` o `full` (enum `FuelLevel`) |        |
+| destination_arrival_km   | int unsigned, nulo                 | Kilometraje al llegar al destino                                                                 |        |
+| destination_departure_km | int unsigned, nulo                 | Kilometraje al salir del destino para regresar                                                   |        |
+| arrival_km               | int unsigned, nulo                 | Kilometraje al volver al punto de partida                                                        |        |
+| arrival_fuel_level       | varchar(20), nulo                  | Combustible al regresar, con los mismos valores; obligatorio al registrar el regreso             |        |
+| arrival_damage           | text, nulo                         | Daño con el que regresó; vacío = sin daños                                                       |        |
+| arrival_photo_path       | varchar(255), nulo                 | Foto opcional del daño (JPG, PNG o WEBP de hasta 10 MB), en el disco privado                     |        |
+| notes                    | text, nulo                         | Observaciones generales                                                                          |        |
+| inspected_at             | timestamp, nulo                    | Cuándo la guardó el responsable por última vez; vacío = pendiente                                |        |
+| arrived_at               | timestamp, nulo                    | Cuándo se registró el regreso                                                                    |        |
 
-El recorrido (`arrival_km − departure_km`) no se guarda: se calcula al mostrarlo.
+Cada kilometraje es igual o mayor que el anterior del viaje, sin contar los que falten. Los recorridos no se guardan, se calculan al mostrarlos:
+
+- **Ida**: `destination_arrival_km − departure_km`.
+- **En el destino**: `destination_departure_km − destination_arrival_km`.
+- **Regreso**: `arrival_km − destination_departure_km`.
+- **Total**: `arrival_km − departure_km`.
 
 ### vehicle_inspection_items
 

@@ -55,12 +55,8 @@ class SaveVehicleInspection
                 $inspection = $requisition->vehicleInspections()->whereKey($inspection->getKey())->firstOrFail();
                 Gate::forUser($inspector)->authorize('update', $inspection);
 
-                if ($inspection->arrival_km !== null && $departure['departure_km'] > $inspection->arrival_km) {
-                    throw ValidationException::withMessages(['departure_km' => 'El kilometraje de salida no puede ser mayor que el de llegada.']);
-                }
-
+                $inspection->fill($departure)->ensureOdometerGoesUp();
                 $inspection->fill([
-                    ...$departure,
                     'notes' => $notes,
                     'inspected_at' => now(),
                 ])->save();

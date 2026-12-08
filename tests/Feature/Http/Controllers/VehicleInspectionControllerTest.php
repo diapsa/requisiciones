@@ -387,6 +387,30 @@ class VehicleInspectionControllerTest extends TestCase
             );
     }
 
+    public function test_the_checklist_shows_the_last_odometer_reading_of_the_previous_trip(): void
+    {
+        $older = $this->tripByCar(['starts_on' => '2026-11-02', 'ends_on' => '2026-11-03']);
+        $this->inspection($older, filled: true)->update(['departure_km' => 44000, 'arrival_km' => 44900]);
+        $previous = $this->tripByCar(['starts_on' => '2026-11-10', 'ends_on' => '2026-11-12']);
+        $previousInspection = $this->inspection($previous, filled: true);
+        $previousInspection->update(['departure_km' => 45000]);
+        $later = $this->tripByCar(['starts_on' => '2026-12-01', 'ends_on' => '2026-12-02']);
+        $this->inspection($later, filled: true)->update(['departure_km' => 47000]);
+        $requisition = $this->tripByCar(['starts_on' => '2026-11-20', 'ends_on' => '2026-11-21']);
+        $this->inspection($requisition);
+
+        $this->assertPreviousKm($requisition, 45000);
+
+        $previousInspection->update(['destination_arrival_km' => 45300]);
+
+        $this->assertPreviousKm($requisition, 45300);
+
+        $previousInspection->update(['arrival_km' => 45550]);
+
+        $this->assertPreviousKm($requisition, 45550);
+        $this->assertPreviousKm($older, null);
+    }
+
     public function test_whoever_authorizes_sees_what_needs_attention_and_cannot_change_it(): void
     {
         $requisition = $this->tripByCar(['status' => RequisitionStatus::Submitted]);
@@ -428,7 +452,7 @@ class VehicleInspectionControllerTest extends TestCase
 
         $this->actingAs($this->inspector)
             ->put(route('requisitions.vehicle-inspections.update', [$requisition, $inspection]), $this->validPayload(['departure_km' => 45600]))
-            ->assertSessionHasErrors(['departure_km' => 'El kilometraje de salida no puede ser mayor que el de llegada.']);
+            ->assertSessionHasErrors(['departure_km' => 'El kilometraje de salida no puede ser mayor que el de regreso (45,550 km).']);
 
         $this->assertSame(45200, $inspection->refresh()->departure_km);
     }
@@ -444,7 +468,7 @@ class VehicleInspectionControllerTest extends TestCase
             ->put($route, $this->arrivalPayload(['arrival_km' => '45550', 'arrival_fuel_level' => 'quarter']))
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('requisitions.show', $requisition))
-            ->assertInertiaFlash('toast.message', 'Se registró la llegada: 350 km recorridos.');
+            ->assertInertiaFlash('toast.message', 'Se registró el regreso: 350 km recorridos.');
 
         $inspection->refresh();
         $this->assertSame(45550, $inspection->arrival_km);
@@ -456,7 +480,7 @@ class VehicleInspectionControllerTest extends TestCase
         $this->actingAs($this->requester)
             ->put($route, $this->arrivalPayload(['arrival_km' => 45700]))
             ->assertSessionHasNoErrors()
-            ->assertInertiaFlash('toast.message', 'Se registró la llegada: 500 km recorridos.');
+            ->assertInertiaFlash('toast.message', 'Se registró el regreso: 500 km recorridos.');
 
         $this->assertSame(45700, $inspection->refresh()->arrival_km);
     }
@@ -468,9 +492,139 @@ class VehicleInspectionControllerTest extends TestCase
 
         $this->actingAs($this->inspector)
             ->put(route('requisitions.vehicle-inspections.arrival.update', [$requisition, $inspection]), $this->arrivalPayload(['arrival_km' => 45199]))
-            ->assertSessionHasErrors(['arrival_km' => 'El kilometraje de llegada no puede ser menor que el de salida (45,200 km).']);
+            ->assertSessionHasErrors(['arrival_km' => 'El kilometraje de regreso no puede ser menor que el de salida (45,200 km).']);
 
         $this->assertNull($inspection->refresh()->arrival_km);
+    }
+
+    public function test_the_odometer_at_the_destination_is_recorded_in_two_steps_and_splits_the_trip(): void
+    {
+        $requisition = $this->tripByCar(['status' => RequisitionStatus::AdvanceReceived]);
+        $inspection = $this->inspection($requisition, filled: true);
+        $route = route('requisitions.vehicle-inspections.destination.update', [$requisition, $inspection]);
+
+        $this->actingAs($this->inspector)
+            ->put($route, ['destination_arrival_km' => '45500', 'destination_departure_km' => ''])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('requisitions.show', $requisition))
+            ->assertInertiaFlash('toast.message', 'Se registró la llegada al destino: 300 km de ida.');
+
+        $this->actingAs($this->requester)
+            ->put($route, ['destination_arrival_km' => '45500', 'destination_departure_km' => '45580'])
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('toast.message', 'Se registró el destino: 80 km de movimientos ahí.');
+
+        $inspection->refresh()->update(['arrival_km' => 45890]);
+
+        $this->actingAs($this->coordinator)
+            ->get(route('requisitions.show', $requisition))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('vehicleInspections.0.inspection.destination_arrival_km', 45500)
+                ->where('vehicleInspections.0.inspection.destination_departure_km', 45580)
+                ->where('vehicleInspections.0.inspection.outbound_km', 300)
+                ->where('vehicleInspections.0.inspection.local_km', 80)
+                ->where('vehicleInspections.0.inspection.return_km', 310)
+                ->where('vehicleInspections.0.inspection.distance_km', 690)
+            );
+    }
+
+    public function test_the_return_is_recorded_without_the_destination_and_the_destination_later(): void
+    {
+        $requisition = $this->tripByCar();
+        $inspection = $this->inspection($requisition, filled: true);
+
+        $this->actingAs($this->inspector)
+            ->put(route('requisitions.vehicle-inspections.arrival.update', [$requisition, $inspection]), $this->arrivalPayload())
+            ->assertSessionHasNoErrors();
+
+        $inspection->refresh();
+        $this->assertSame(350, $inspection->distanceKm());
+        $this->assertNull($inspection->localKm());
+
+        $this->actingAs($this->inspector)
+            ->put(route('requisitions.vehicle-inspections.destination.update', [$requisition, $inspection]), ['destination_departure_km' => 45400])
+            ->assertSessionHasNoErrors();
+
+        $inspection->refresh();
+        $this->assertSame(45400, $inspection->destination_departure_km);
+        $this->assertSame(150, $inspection->returnKm());
+        $this->assertNull($inspection->outboundKm());
+    }
+
+    /**
+     * @param  array<string, mixed>  $readings
+     */
+    #[DataProvider('invalidDestinations')]
+    public function test_rejects_destination_readings_that_do_not_fit_the_trip(array $readings, string $field, string $message): void
+    {
+        $requisition = $this->tripByCar();
+        $inspection = $this->inspection($requisition, filled: true);
+        $inspection->update(['arrival_km' => 45890]);
+
+        $this->actingAs($this->inspector)
+            ->put(route('requisitions.vehicle-inspections.destination.update', [$requisition, $inspection]), $readings)
+            ->assertSessionHasErrors([$field => $message]);
+
+        $inspection->refresh();
+        $this->assertNull($inspection->destination_arrival_km);
+        $this->assertNull($inspection->destination_departure_km);
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, string, string}>
+     */
+    public static function invalidDestinations(): array
+    {
+        return [
+            'nothing written' => [[], 'destination_arrival_km', 'Escribe el kilometraje con el que llegaron al destino.'],
+            'not a whole number' => [['destination_arrival_km' => '45,500'], 'destination_arrival_km', 'Escribe el kilometraje en números enteros, sin puntos ni comas.'],
+            'below the departure' => [['destination_arrival_km' => 45199], 'destination_arrival_km', 'El kilometraje de llegada al destino no puede ser menor que el de salida (45,200 km).'],
+            'leaves with less than it got there with' => [['destination_arrival_km' => 45500, 'destination_departure_km' => 45499], 'destination_departure_km', 'El kilometraje de salida del destino no puede ser menor que el de llegada al destino (45,500 km).'],
+            'above the return' => [['destination_arrival_km' => 45500, 'destination_departure_km' => 45891], 'destination_departure_km', 'El kilometraje de salida del destino no puede ser mayor que el de regreso (45,890 km).'],
+        ];
+    }
+
+    public function test_the_return_cannot_be_below_the_destination(): void
+    {
+        $requisition = $this->tripByCar();
+        $inspection = $this->inspection($requisition, filled: true);
+        $inspection->update(['destination_arrival_km' => 45500, 'destination_departure_km' => 45580]);
+
+        $this->actingAs($this->inspector)
+            ->put(route('requisitions.vehicle-inspections.arrival.update', [$requisition, $inspection]), $this->arrivalPayload(['arrival_km' => 45579]))
+            ->assertSessionHasErrors(['arrival_km' => 'El kilometraje de regreso no puede ser menor que el de salida del destino (45,580 km).']);
+
+        $this->assertNull($inspection->refresh()->arrival_km);
+    }
+
+    public function test_the_destination_follows_the_same_permissions_as_the_return(): void
+    {
+        $requisition = $this->tripByCar();
+        $pending = $this->inspection($requisition);
+        $cancelled = $this->tripByCar(['status' => RequisitionStatus::Cancelled]);
+        $filled = $this->inspection($cancelled, filled: true);
+        $administrator = User::factory()->create()->assignRole(Role::Admin);
+
+        foreach ([$this->inspector, $this->coordinator, User::factory()->create()->assignRole(Role::Requester)] as $user) {
+            $this->actingAs($user)
+                ->put(route('requisitions.vehicle-inspections.destination.update', [$requisition, $pending]), ['destination_arrival_km' => 45500])
+                ->assertForbidden();
+        }
+
+        $this->actingAs($administrator)
+            ->put(route('requisitions.vehicle-inspections.destination.update', [$requisition, $pending]), ['destination_arrival_km' => 45500])
+            ->assertSessionHasErrors(['destination_arrival_km' => 'Primero se llena la revisión con el kilometraje de salida.']);
+
+        $this->actingAs($this->coordinator)
+            ->put(route('requisitions.vehicle-inspections.destination.update', [$cancelled, $filled]), ['destination_arrival_km' => 45500])
+            ->assertForbidden();
+
+        $this->actingAs($administrator)
+            ->put(route('requisitions.vehicle-inspections.destination.update', [$cancelled, $filled]), ['destination_arrival_km' => 45500])
+            ->assertSessionHasErrors(['requisition' => 'La revisión del vehículo ya no se puede cambiar en esta requisición.']);
+
+        $this->assertNull($pending->refresh()->destination_arrival_km);
+        $this->assertNull($filled->refresh()->destination_arrival_km);
     }
 
     public function test_the_damage_the_vehicle_came_back_with_is_recorded_with_a_photo_and_whoever_authorizes_sees_it(): void
@@ -487,7 +641,7 @@ class VehicleInspectionControllerTest extends TestCase
             ]))
             ->assertSessionHasNoErrors()
             ->assertInertiaFlash('toast.type', 'warning')
-            ->assertInertiaFlash('toast.message', 'Se registró la llegada: 350 km recorridos. El vehículo regresó con un daño.');
+            ->assertInertiaFlash('toast.message', 'Se registró el regreso: 350 km recorridos. El vehículo regresó con un daño.');
 
         $inspection->refresh();
         $this->assertSame('Golpe en la defensa trasera', $inspection->arrival_damage);
@@ -506,7 +660,7 @@ class VehicleInspectionControllerTest extends TestCase
 
         $this->get($photoRoute)
             ->assertOk()
-            ->assertHeader('content-disposition', "inline; filename=llegada-{$requisition->number}.jpg");
+            ->assertHeader('content-disposition', "inline; filename=regreso-{$requisition->number}.jpg");
 
         $this->actingAs(User::factory()->create()->assignRole(Role::Requester))
             ->get($photoRoute)
@@ -573,7 +727,7 @@ class VehicleInspectionControllerTest extends TestCase
     public static function invalidArrivals(): array
     {
         return [
-            'no fuel level' => [['arrival_fuel_level' => ''], 'arrival_fuel_level', 'Marca el nivel de combustible con el que llegó.'],
+            'no fuel level' => [['arrival_fuel_level' => ''], 'arrival_fuel_level', 'Marca el nivel de combustible con el que regresó.'],
             'unknown fuel level' => [['arrival_fuel_level' => 'empty'], 'arrival_fuel_level', 'Elige un nivel de combustible de la lista.'],
             'damage not answered' => [['has_damage' => ''], 'has_damage', 'Marca si el vehículo regresó con algún daño.'],
             'damage without a description' => [['has_damage' => '1', 'arrival_damage' => '  '], 'arrival_damage', 'Describe el daño.'],
@@ -667,6 +821,13 @@ class VehicleInspectionControllerTest extends TestCase
             ->for($this->requester, 'assignedBy');
 
         return ($filled ? $factory->withAllPoints() : $factory)->create();
+    }
+
+    private function assertPreviousKm(Requisition $requisition, ?int $km): void
+    {
+        $this->actingAs($this->inspector)
+            ->get(route('requisitions.show', $requisition))
+            ->assertInertia(fn (Assert $page) => $page->where('vehicleInspections.0.inspection.previous_km', $km));
     }
 
     /**

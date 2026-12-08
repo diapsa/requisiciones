@@ -1,4 +1,5 @@
 import { Form } from '@inertiajs/react';
+import { TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { show as proof } from '@/actions/App/Http/Controllers/DepositProofController';
 import { store } from '@/actions/App/Http/Controllers/RequisitionSettlementController';
@@ -28,11 +29,14 @@ export function RequisitionSettlementCard({
     settlement,
     canClose,
     closed,
+    vehiclesMissingKm,
 }: {
     requisitionId: number;
     settlement: RequisitionSettlement;
     canClose: boolean;
     closed: boolean;
+    /** Vehicles that left and still miss a reading of the destination or of the return. */
+    vehiclesMissingKm: string[];
 }) {
     const pending = settlement.pending_balance;
     const hasBalance = pending !== '0.00';
@@ -52,6 +56,7 @@ export function RequisitionSettlementCard({
                         key={pending}
                         requisitionId={requisitionId}
                         pending={pending}
+                        vehiclesMissingKm={vehiclesMissingKm}
                     />
                 )}
             </CardHeader>
@@ -146,9 +151,11 @@ const selectClass =
 function CloseSettlementDialog({
     requisitionId,
     pending,
+    vehiclesMissingKm,
 }: {
     requisitionId: number;
     pending: string;
+    vehiclesMissingKm: string[];
 }) {
     const hasBalance = pending !== '0.00';
     const isReimbursement = pending.startsWith('-');
@@ -177,6 +184,17 @@ function CloseSettlementDialog({
                             : 'El saldo está cuadrado. Confirma el cierre de la requisición.'}
                     </DialogDescription>
                 </DialogHeader>
+
+                {vehiclesMissingKm.length > 0 && (
+                    <p className="flex gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-100">
+                        <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                        <span>
+                            Faltan kilometrajes del viaje de{' '}
+                            {vehiclesMissingKm.join(', ')}. Si cierras ahora, ya
+                            no se podrán registrar.
+                        </span>
+                    </p>
+                )}
 
                 <Form
                     {...store.form(requisitionId)}

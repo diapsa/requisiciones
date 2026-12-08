@@ -22,8 +22,8 @@ class VehicleInspectionArrivalController extends Controller
         $distanceKm = $inspection->distanceKm();
 
         $message = $distanceKm === null
-            ? 'Se registró la llegada.'
-            : 'Se registró la llegada: '.number_format($distanceKm).' km recorridos.';
+            ? 'Se registró el regreso.'
+            : 'Se registró el regreso: '.number_format($distanceKm).' km recorridos.';
 
         Inertia::flash('toast', $inspection->arrival_damage === null
             ? ['type' => 'success', 'message' => $message]

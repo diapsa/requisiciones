@@ -45,8 +45,8 @@ class RecordVehicleArrival
 
                 $previousPhotoPath = $inspection->arrival_photo_path;
 
+                $inspection->fill($arrival)->ensureOdometerGoesUp();
                 $inspection->update([
-                    ...$arrival,
                     'arrival_photo_path' => $newPhotoPath ?? ($removesPhoto ? null : $previousPhotoPath),
                     'arrived_at' => now(),
                 ]);

@@ -30,6 +30,7 @@ use App\Http\Controllers\VehicleController;
 use App\Http\Controllers\VehicleInspectionArrivalController;
 use App\Http\Controllers\VehicleInspectionAssignmentController;
 use App\Http\Controllers\VehicleInspectionController;
+use App\Http\Controllers\VehicleInspectionDestinationController;
 use App\Http\Controllers\VehicleInspectionPhotoController;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -56,6 +57,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('requisitions/{requisition}/deposits/{payment}/proof', [DepositProofController::class, 'show'])->scopeBindings()->name('requisitions.deposits.proof');
         Route::resource('requisitions.vehicle-inspections', VehicleInspectionController::class)->only(['store', 'update'])->parameters(['vehicle-inspections' => 'vehicleInspection'])->scoped();
         Route::put('requisitions/{requisition}/vehicle-inspections/{vehicleInspection}/assignment', [VehicleInspectionAssignmentController::class, 'update'])->scopeBindings()->name('requisitions.vehicle-inspections.assignment.update');
+        Route::put('requisitions/{requisition}/vehicle-inspections/{vehicleInspection}/destination', [VehicleInspectionDestinationController::class, 'update'])->scopeBindings()->name('requisitions.vehicle-inspections.destination.update');
         Route::put('requisitions/{requisition}/vehicle-inspections/{vehicleInspection}/arrival', [VehicleInspectionArrivalController::class, 'update'])->scopeBindings()->name('requisitions.vehicle-inspections.arrival.update');
         Route::get('requisitions/{requisition}/vehicle-inspections/{vehicleInspection}/arrival/photo', [VehicleArrivalPhotoController::class, 'show'])->scopeBindings()->name('requisitions.vehicle-inspections.arrival.photo');
         Route::get('requisitions/{requisition}/vehicle-inspections/{vehicleInspection}/items/{item}/photo', [VehicleInspectionPhotoController::class, 'show'])->scopeBindings()->name('requisitions.vehicle-inspections.items.photo');

@@ -276,16 +276,25 @@ export type VehicleInspectionDetail = {
     inspected_at: string | null;
     can_fill: boolean;
     can_reassign: boolean;
-    /** The requester or the person responsible records how the vehicle came back. */
+    /** The requester or the person responsible records the destination and how the vehicle came back. */
     can_record_arrival: boolean;
+    /** Last odometer reading of the vehicle on its previous trip; null on its first one. */
+    previous_km: number | null;
     departure_km: number | null;
     departure_fuel_level: FuelLevel | null;
+    /** What the odometer read when it got to the destination and when it left to come back. */
+    destination_arrival_km: number | null;
+    destination_departure_km: number | null;
+    /** Back where it left from. */
     arrival_km: number | null;
     arrival_fuel_level: FuelLevel | null;
     /** The damage it came back with; null when there is none or the arrival is not recorded yet. */
     arrival_damage: string | null;
     has_arrival_photo: boolean;
-    /** Arrival minus departure; null until both are recorded. */
+    /** Each part of the trip and the whole of it; null until the two readings it needs are recorded. */
+    outbound_km: number | null;
+    local_km: number | null;
+    return_km: number | null;
     distance_km: number | null;
     notes: string | null;
     attention_count: number;
