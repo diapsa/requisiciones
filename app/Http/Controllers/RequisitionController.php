@@ -30,6 +30,7 @@ use App\Services\Requisitions\CalculateRequisitionSettlement;
 use App\Services\Requisitions\CreateRequisition;
 use App\Services\Requisitions\UpdateRequisition;
 use App\Services\VehicleInspections\ListAssignedInspections;
+use App\Services\VehicleInspections\ListPendingArrivals;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -50,7 +51,7 @@ class RequisitionController extends Controller
      * "new requisition" dialog. A scope the user cannot use falls back to their default one, so nothing outside the
      * policy is listed.
      */
-    public function index(Request $request, #[CurrentUser] User $user, ListAssignedInspections $listAssignedInspections): Response
+    public function index(Request $request, #[CurrentUser] User $user, ListAssignedInspections $listAssignedInspections, ListPendingArrivals $listPendingArrivals): Response
     {
         $scopes = RequisitionScope::availableFor($user);
         $scope = RequisitionScope::tryFrom($request->string('scope')->toString());
@@ -106,6 +107,7 @@ class RequisitionController extends Controller
             ),
             'formOptions' => $this->formOptions($user),
             'assignedInspections' => $listAssignedInspections->handle($user),
+            'pendingArrivals' => $listPendingArrivals->handle($user),
         ]);
     }
 

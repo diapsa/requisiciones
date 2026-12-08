@@ -11,6 +11,7 @@ use App\Models\Requisition;
 use App\Models\User;
 use App\Services\Balances\ListPendingBalances;
 use App\Services\VehicleInspections\ListAssignedInspections;
+use App\Services\VehicleInspections\ListPendingArrivals;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Container\Attributes\CurrentUser;
@@ -40,6 +41,7 @@ class DashboardController extends Controller
         #[CurrentUser] User $user,
         ListPendingBalances $listPendingBalances,
         ListAssignedInspections $listAssignedInspections,
+        ListPendingArrivals $listPendingArrivals,
     ): Response {
         $attention = $this->attention($user);
 
@@ -52,6 +54,7 @@ class DashboardController extends Controller
             'attention' => $attention->take(self::LIST_LIMIT)->values(),
             'attentionTotal' => $attention->count(),
             'assignedInspections' => $listAssignedInspections->handle($user),
+            'pendingArrivals' => $listPendingArrivals->handle($user),
             'recentRequisitions' => $this->recentRequisitions($user),
             'approvals' => Gate::any(['approve team requisitions', 'approve requisitions'])
                 ? $this->approvals($user)

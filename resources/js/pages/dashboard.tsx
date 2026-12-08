@@ -13,6 +13,7 @@ import type { Stat } from '@/components/dashboard/stat-band';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
 import { AssignedVehicleInspections } from '@/components/requisitions/assigned-vehicle-inspections';
+import { PendingVehicleArrivals } from '@/components/requisitions/pending-vehicle-arrivals';
 import { RequisitionList } from '@/components/requisitions/requisition-list';
 import { SectionHeading } from '@/components/section-heading';
 import { Button } from '@/components/ui/button';
@@ -27,6 +28,7 @@ import type {
     DashboardApprovals,
     DashboardBalances,
     DashboardCounts,
+    PendingVehicleArrival,
     RequisitionListItem,
 } from '@/types';
 
@@ -145,6 +147,7 @@ export default function Dashboard({
     attention,
     attentionTotal,
     assignedInspections,
+    pendingArrivals,
     recentRequisitions,
     approvals,
     balances,
@@ -153,6 +156,7 @@ export default function Dashboard({
     attention: AttentionItem[];
     attentionTotal: number;
     assignedInspections: AssignedVehicleInspection[];
+    pendingArrivals: PendingVehicleArrival[];
     recentRequisitions: RequisitionListItem[];
     approvals: DashboardApprovals | null;
     balances: DashboardBalances | null;
@@ -192,6 +196,10 @@ export default function Dashboard({
                     <AssignedVehicleInspections
                         inspections={assignedInspections}
                     />
+                )}
+
+                {pendingArrivals.length > 0 && (
+                    <PendingVehicleArrivals arrivals={pendingArrivals} />
                 )}
 
                 {balances && balances.ready_to_settle > 0 && (

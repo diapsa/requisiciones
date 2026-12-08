@@ -336,3 +336,15 @@ export type AssignedVehicleInspection = {
     starts_on: string;
     vehicle: { id: number; model: string; plate_number: string | null };
 };
+
+/**
+ * A vehicle that should already be back and whose arrival is not recorded yet.
+ */
+export type PendingVehicleArrival = {
+    id: number;
+    requisition_id: number;
+    number: string;
+    service_description: string;
+    ends_on: string;
+    vehicle: { id: number; model: string; plate_number: string | null };
+};

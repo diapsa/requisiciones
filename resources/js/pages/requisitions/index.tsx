@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/page-header';
 import { Pagination } from '@/components/pagination';
 import { AssignedVehicleInspections } from '@/components/requisitions/assigned-vehicle-inspections';
 import { MissingBankAccountNotice } from '@/components/requisitions/missing-bank-account-notice';
+import { PendingVehicleArrivals } from '@/components/requisitions/pending-vehicle-arrivals';
 import { RequisitionFilters } from '@/components/requisitions/requisition-filters';
 import { RequisitionFormDialog } from '@/components/requisitions/requisition-form-dialog';
 import { RequisitionList } from '@/components/requisitions/requisition-list';
@@ -13,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { index } from '@/routes/requisitions';
 import type {
     AssignedVehicleInspection,
+    PendingVehicleArrival,
     RequisitionFilters as Filters,
     RequisitionFormOptions,
     RequisitionListItem,
@@ -51,6 +53,7 @@ export default function RequisitionsIndex({
     statuses,
     formOptions,
     assignedInspections,
+    pendingArrivals,
 }: {
     requisitions: {
         data: RequisitionListItem[];
@@ -66,6 +69,7 @@ export default function RequisitionsIndex({
     statuses: RequisitionStatusOption[];
     formOptions: RequisitionFormOptions;
     assignedInspections: AssignedVehicleInspection[];
+    pendingArrivals: PendingVehicleArrival[];
 }) {
     const hasBankAccount = formOptions.bankAccounts.length > 0;
     const { url } = usePage();
@@ -100,6 +104,10 @@ export default function RequisitionsIndex({
                     <AssignedVehicleInspections
                         inspections={assignedInspections}
                     />
+                )}
+
+                {pendingArrivals.length > 0 && (
+                    <PendingVehicleArrivals arrivals={pendingArrivals} />
                 )}
 
                 {(!isEmpty || isFiltered || scopes.length > 1) && (
