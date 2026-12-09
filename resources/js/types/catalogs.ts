@@ -88,6 +88,7 @@ export type ExpenseType = {
     name: string;
     calculation_method: CalculationMethod;
     default_unit: string;
+    cap_per_person: string | null;
     is_requestable: boolean;
     sort_order: number;
     expense_rates_count: number;

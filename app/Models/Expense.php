@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * @property int $line_number
+ * @property int|null $people_count only for expense types with a cap per person
  * @property ReceiptType $receipt_type
  * @property string|null $invoice_number
  * @property string|null $cfdi_uuid
@@ -25,7 +26,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $xml_path
  * @property string|null $receipt_path
  */
-#[Fillable(['expense_report_id', 'expense_type_id', 'line_number', 'receipt_type', 'invoice_number', 'cfdi_uuid', 'issuer_rfc', 'vendor_name', 'incurred_on', 'subtotal', 'tax_amount', 'total_amount', 'justification', 'xml_path', 'receipt_path'])]
+#[Fillable(['expense_report_id', 'expense_type_id', 'people_count', 'line_number', 'receipt_type', 'invoice_number', 'cfdi_uuid', 'issuer_rfc', 'vendor_name', 'incurred_on', 'subtotal', 'tax_amount', 'total_amount', 'justification', 'xml_path', 'receipt_path'])]
 class Expense extends Model
 {
     /** @use HasFactory<ExpenseFactory> */
@@ -36,6 +37,7 @@ class Expense extends Model
     {
         return [
             'line_number' => 'integer',
+            'people_count' => 'integer',
             'receipt_type' => ReceiptType::class,
             'incurred_on' => 'date',
             'subtotal' => 'decimal:2',

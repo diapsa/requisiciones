@@ -18,7 +18,7 @@ class ExpenseTypeController extends Controller
     {
         return Inertia::render('expense-types/index', [
             'expenseTypes' => ExpenseType::query()
-                ->select(['id', 'code', 'name', 'calculation_method', 'default_unit', 'is_requestable', 'sort_order'])
+                ->select(['id', 'code', 'name', 'calculation_method', 'default_unit', 'cap_per_person', 'is_requestable', 'sort_order'])
                 ->withCount(['expenseRates', 'requisitionItems', 'expenses'])
                 ->orderBy('sort_order')
                 ->orderBy('name')

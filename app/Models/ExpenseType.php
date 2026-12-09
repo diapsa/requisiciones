@@ -11,8 +11,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property CalculationMethod $calculation_method
+ * @property string|null $cap_per_person most an invoice can be per person before it needs a justification
  */
-#[Fillable(['code', 'name', 'calculation_method', 'default_unit', 'is_requestable', 'sort_order'])]
+#[Fillable(['code', 'name', 'calculation_method', 'default_unit', 'cap_per_person', 'is_requestable', 'sort_order'])]
 class ExpenseType extends Model
 {
     /** @use HasFactory<ExpenseTypeFactory> */
@@ -23,6 +24,7 @@ class ExpenseType extends Model
     {
         return [
             'calculation_method' => CalculationMethod::class,
+            'cap_per_person' => 'decimal:2',
             'is_requestable' => 'boolean',
             'sort_order' => 'integer',
         ];

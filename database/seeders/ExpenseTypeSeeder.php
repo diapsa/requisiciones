@@ -32,6 +32,11 @@ class ExpenseTypeSeeder extends Seeder
     ];
 
     /**
+     * Most a meal invoice can be per person before it needs a justification; administration can change it.
+     */
+    private const MealCapPerPerson = '170.00';
+
+    /**
      * Create the missing expense types. Safe to run more than once, and it keeps the administrator's edits.
      */
     public function run(): void
@@ -41,6 +46,7 @@ class ExpenseTypeSeeder extends Seeder
                 'name' => $name,
                 'calculation_method' => $calculationMethod,
                 'default_unit' => $defaultUnit,
+                'cap_per_person' => $code === 'meals' ? self::MealCapPerPerson : null,
                 'is_requestable' => $isRequestable,
                 'sort_order' => $index + 1,
             ]);

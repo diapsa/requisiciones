@@ -22,6 +22,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { formatCurrency } from '@/lib/catalogs';
 import { index } from '@/routes/expense-types';
 import type { CalculationMethod, ExpenseType } from '@/types';
 
@@ -176,6 +177,15 @@ function ExpenseTypeList({
                                             expenseType.calculation_method
                                         ]
                                     }
+                                    {expenseType.cap_per_person && (
+                                        <div className="text-xs text-muted-foreground">
+                                            Tope de{' '}
+                                            {formatCurrency(
+                                                expenseType.cap_per_person,
+                                            )}{' '}
+                                            por persona
+                                        </div>
+                                    )}
                                 </td>
                                 <td className="px-3 py-3">
                                     {expenseType.default_unit}
@@ -431,6 +441,52 @@ function ExpenseTypeForm({
                                         message={errors.sort_order}
                                     />
                                 </div>
+                            </div>
+
+                            <div className="grid gap-2">
+                                <Label htmlFor="expense-type-cap-per-person">
+                                    Tope por persona con factura{' '}
+                                    <span className="font-normal text-muted-foreground">
+                                        (opcional)
+                                    </span>
+                                </Label>
+                                <div className="relative">
+                                    <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-muted-foreground">
+                                        $
+                                    </span>
+                                    <Input
+                                        id="expense-type-cap-per-person"
+                                        name="cap_per_person"
+                                        type="number"
+                                        inputMode="decimal"
+                                        step="0.01"
+                                        min="0.01"
+                                        defaultValue={
+                                            expenseType?.cap_per_person ?? ''
+                                        }
+                                        disabled={processing}
+                                        className="pl-6"
+                                        aria-invalid={Boolean(
+                                            errors.cap_per_person,
+                                        )}
+                                        aria-describedby={
+                                            errors.cap_per_person
+                                                ? 'expense-type-cap-per-person-error'
+                                                : 'expense-type-cap-per-person-hint'
+                                        }
+                                    />
+                                </div>
+                                <p
+                                    id="expense-type-cap-per-person-hint"
+                                    className="text-sm text-muted-foreground"
+                                >
+                                    Al comprobar, una factura que pase de este
+                                    monto por persona pide justificación.
+                                </p>
+                                <InputError
+                                    id="expense-type-cap-per-person-error"
+                                    message={errors.cap_per_person}
+                                />
                             </div>
 
                             <div className="flex items-start gap-3">
