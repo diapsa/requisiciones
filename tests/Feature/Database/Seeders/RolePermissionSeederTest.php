@@ -22,6 +22,7 @@ class RolePermissionSeederTest extends TestCase
         'review expense reports',
         'close settlements',
         'view all requisitions',
+        'manage vehicle maintenances',
         'manage users',
         'manage catalogs',
     ];
@@ -44,6 +45,7 @@ class RolePermissionSeederTest extends TestCase
                 'approve team requisitions',
                 'approve team expense reports',
                 'view all requisitions',
+                'manage vehicle maintenances',
             ]],
             'manager' => ['manager', [
                 'create requisitions',
@@ -53,6 +55,7 @@ class RolePermissionSeederTest extends TestCase
                 'review expense reports',
                 'close settlements',
                 'view all requisitions',
+                'manage vehicle maintenances',
             ]],
             'admin' => ['admin', self::ALL_PERMISSIONS],
         ];

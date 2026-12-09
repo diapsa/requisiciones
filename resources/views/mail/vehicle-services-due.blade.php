@@ -6,7 +6,7 @@
     :action="$action"
     :url="$url"
     note="Cuando se haga el servicio, regístralo en el sistema para que la cuenta vuelva a empezar."
-    :reason="'Recibes este aviso porque administras los catálogos de '.config('app.name').'.'"
+    :reason="'Recibes este aviso porque atiendes los mantenimientos de los vehículos en '.config('app.name').'.'"
 >
     @foreach ($vehicles as $vehicle)
         <tr>

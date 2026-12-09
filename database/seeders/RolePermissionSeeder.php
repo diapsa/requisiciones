@@ -27,6 +27,7 @@ class RolePermissionSeeder extends Seeder
             'approve team requisitions',
             'approve team expense reports',
             'view all requisitions',
+            'manage vehicle maintenances',
         ];
 
         $manager = [
@@ -36,6 +37,7 @@ class RolePermissionSeeder extends Seeder
             'close settlements',
             'view all requisitions',
             'view reports',
+            'manage vehicle maintenances',
         ];
 
         $all = array_values(array_unique([...$coordinator, ...$manager, 'manage users', 'manage catalogs']));

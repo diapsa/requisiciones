@@ -105,11 +105,6 @@ const catalogNavItems: NavItem[] = [
         icon: FolderKanban,
     },
     {
-        title: 'Vehículos',
-        href: vehiclesIndex(),
-        icon: CarFront,
-    },
-    {
         title: 'Tipos de gasto',
         href: expenseTypesIndex(),
         icon: Tags,
@@ -125,6 +120,12 @@ const catalogNavItems: NavItem[] = [
         icon: Landmark,
     },
 ];
+
+const vehiclesNavItem: NavItem = {
+    title: 'Vehículos',
+    href: vehiclesIndex(),
+    icon: CarFront,
+};
 
 const usersNavItem: NavItem = {
     title: 'Usuarios',
@@ -186,6 +187,9 @@ export function AppSidebar() {
                         {auth.permissions.includes('close settlements') && (
                             <NavMainItem item={balancesNavItem} />
                         )}
+                        {auth.permissions.includes(
+                            'manage vehicle maintenances',
+                        ) && <NavMainItem item={vehiclesNavItem} />}
                         {upcomingNavItems.map(({ title, icon: Icon }) => (
                             <SidebarMenuItem key={title}>
                                 <SidebarMenuButton

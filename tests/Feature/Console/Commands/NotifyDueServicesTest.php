@@ -54,17 +54,19 @@ class NotifyDueServicesTest extends TestCase
         Notification::assertSentToTimes($this->admin, VehicleServicesDue::class, 3);
     }
 
-    public function test_only_writes_to_active_accounts_that_manage_the_catalogs(): void
+    public function test_only_writes_to_active_accounts_that_look_after_the_maintenances(): void
     {
         Notification::fake();
         $manager = User::factory()->create()->assignRole(Role::Manager);
+        $coordinator = User::factory()->create()->assignRole(Role::Coordinator);
+        $requester = User::factory()->create()->assignRole(Role::Requester);
         $invited = User::factory()->unverified()->create()->assignRole(Role::Admin);
         $this->serviceDueOn('2026-12-18');
 
         $this->artisan('vehicles:notify-due-services')->assertSuccessful();
 
-        Notification::assertSentTo($this->admin, VehicleServicesDue::class);
-        Notification::assertNotSentTo([$manager, $invited], VehicleServicesDue::class);
+        Notification::assertSentTo([$this->admin, $manager, $coordinator], VehicleServicesDue::class);
+        Notification::assertNotSentTo([$requester, $invited], VehicleServicesDue::class);
     }
 
     public function test_sends_nothing_when_no_active_vehicle_needs_a_service(): void
