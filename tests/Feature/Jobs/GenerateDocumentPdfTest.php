@@ -4,6 +4,7 @@ namespace Tests\Feature\Jobs;
 
 use App\Enums\DocumentExportStatus;
 use App\Enums\DocumentType;
+use App\Enums\FuelLevel;
 use App\Enums\InspectionResult;
 use App\Enums\VehicleCheckPoint;
 use App\Jobs\GenerateDocumentPdf;
@@ -58,12 +59,20 @@ class GenerateDocumentPdfTest extends TestCase
             ->for($vehicle)
             ->for(User::factory()->create(['name' => 'Raúl Ortega']), 'inspector')
             ->withAllPoints()
-            ->create(['arrival_km' => 45550]);
+            ->create([
+                'destination_arrival_km' => 45350,
+                'destination_departure_km' => 45395,
+                'arrival_km' => 45550,
+                'arrival_fuel_level' => FuelLevel::Quarter,
+                'arrival_damage' => 'Golpe en la defensa trasera',
+                'arrival_photo_path' => UploadedFile::fake()->image('defensa.jpg')->store("vehicle-inspections/{$requisition->id}", 'local'),
+            ]);
         $inspection->items()->where('check_point', VehicleCheckPoint::Tires)->update([
             'result' => InspectionResult::NeedsAttention,
             'comment' => 'Llanta trasera baja',
             'photo_path' => UploadedFile::fake()->image('llanta.png')->store("vehicle-inspections/{$requisition->id}", 'local'),
         ]);
+        $inspection->items()->where('check_point', VehicleCheckPoint::Jack)->update(['result' => InspectionResult::NeedsAttention]);
         $export = DocumentExport::factory()->for($requisition, 'exportable')->create();
 
         GenerateDocumentPdf::dispatchSync($export);
@@ -74,11 +83,19 @@ class GenerateDocumentPdfTest extends TestCase
             '45,200 km',
             'Lleno',
             '45,550 km',
+            '45,350 km',
+            '45,395 km',
             '350 km',
+            'Ida: 150 km · En el destino: 45 km · Regreso: 155 km',
             'Presión y desgaste de los neumáticos',
             'Requiere atención',
             'Llanta trasera baja',
+            'Gato',
+            '<span class="chip tone-warning">No</span>',
             'data:image/png;base64,',
+            '1/4',
+            'Golpe en la defensa trasera',
+            'data:image/jpeg;base64,',
         ]);
     }
 

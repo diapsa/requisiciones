@@ -18,6 +18,50 @@ export type Project = {
     requisitions_count: number;
 };
 
+/**
+ * A service a vehicle needs every so many kilometers or months. The server works out when it is due; what remains is
+ * negative once it is overdue.
+ */
+export type ScheduledService = {
+    id: number;
+    name: string;
+    interval_km: number | null;
+    interval_months: number | null;
+    baseline_on: string;
+    baseline_km: number;
+    last_on: string;
+    last_km: number;
+    due_on: string | null;
+    due_km: number | null;
+    remaining_days: number | null;
+    remaining_km: number | null;
+    status: 'on_time' | 'soon' | 'overdue';
+};
+
+/**
+ * A vehicle with services that are close or overdue, for the panel.
+ */
+export type VehicleWithDueServices = {
+    id: number;
+    model: string;
+    plate_number: string | null;
+    service_warnings: ScheduledService[];
+};
+
+export type VehicleMaintenance = {
+    id: number;
+    type: 'preventive' | 'corrective';
+    type_label: string;
+    performed_on: string;
+    odometer_km: number;
+    description: string;
+    workshop: string | null;
+    cost: string | null;
+    has_receipt: boolean;
+    services: { id: number; name: string }[];
+    registered_by: string | null;
+};
+
 export type Vehicle = {
     id: number;
     model: string;
@@ -26,6 +70,9 @@ export type Vehicle = {
     km_per_liter: string;
     is_active: boolean;
     requisitions_count: number;
+    maintenances_count: number;
+    scheduled_services_count: number;
+    service_warnings: ScheduledService[];
 };
 
 export type CalculationMethod =

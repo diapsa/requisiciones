@@ -3,7 +3,7 @@
 namespace App\Enums;
 
 /**
- * How full the tank is when the vehicle leaves, as the gauge reads it.
+ * How full the tank is when the vehicle leaves and when it comes back, as the gauge reads it.
  */
 enum FuelLevel: string
 {

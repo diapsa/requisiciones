@@ -132,7 +132,7 @@
     @endif
 
     @foreach ($vehicleInspections as $inspection)
-        <x-pdf.card :title="'Revisión del vehículo · '.$inspection['vehicle']" icon="clipboard-check" :tone="$inspection['attention_count'] > 0 ? 'warning' : 'teal'">
+        <x-pdf.card :title="'Revisión del vehículo · '.$inspection['vehicle']" icon="clipboard-check" :tone="$inspection['attention_count'] > 0 || $inspection['arrival_damage'] !== null ? 'warning' : 'teal'">
             @if ($inspection['inspected_at'] === null)
                 <div class="callout">
                     <x-lucide-clock class="icon" />
@@ -143,16 +143,31 @@
                     @endif
                 </div>
             @else
-                <dl class="fields" style="margin-bottom: 8px;">
-                    <div><x-lucide-user-round-check class="icon" /><dt>Revisó</dt><dd>{{ $inspection['inspector'] }}</dd></div>
-                    <div><x-lucide-calendar-check class="icon" /><dt>Fecha</dt><dd>{{ $inspection['inspected_at']->format('d/m/Y H:i') }}</dd></div>
-                    <div><x-lucide-triangle-alert class="icon" /><dt>Requieren atención</dt><dd>{{ $inspection['attention_count'] === 0 ? 'Ninguno' : $inspection['attention_count'].' de '.count($inspection['points']) }}</dd></div>
-                    <div><x-lucide-gauge class="icon" /><dt>Km de salida</dt><dd>{{ $inspection['departure_km'] === null ? '—' : number_format($inspection['departure_km']).' km' }}</dd></div>
-                    <div><x-lucide-fuel class="icon" /><dt>Combustible al salir</dt><dd>{{ $inspection['fuel_level'] ?? '—' }}</dd></div>
-                    <div><x-lucide-flag class="icon" /><dt>Km de llegada</dt><dd>{{ $inspection['arrival_km'] === null ? 'Sin registrar' : number_format($inspection['arrival_km']).' km' }}</dd></div>
-                    <div><x-lucide-route class="icon" /><dt>Recorrido</dt><dd>{{ $inspection['distance_km'] === null ? '—' : number_format($inspection['distance_km']).' km' }}</dd></div>
+                @php($km = fn (?int $value): string => $value === null ? 'Sin registrar' : number_format($value).' km')
+                @php($distances = collect(['Ida' => $inspection['outbound_km'], 'En el destino' => $inspection['local_km'], 'Regreso' => $inspection['return_km']])->reject(fn (?int $value): bool => $value === null)->map(fn (int $value, string $label): string => $label.': '.number_format($value).' km')->implode(' · '))
+                <div class="columns">
+                    <dl class="fields">
+                        <div><x-lucide-user-round-check class="icon" /><dt>Revisó</dt><dd>{{ $inspection['inspector'] }}</dd></div>
+                        <div><x-lucide-calendar-check class="icon" /><dt>Fecha</dt><dd>{{ $inspection['inspected_at']->format('d/m/Y H:i') }}</dd></div>
+                        <div><x-lucide-triangle-alert class="icon" /><dt>Requieren atención</dt><dd>{{ $inspection['attention_count'] === 0 ? 'Ninguno' : $inspection['attention_count'].' de '.count($inspection['points']) }}</dd></div>
+                        <div><x-lucide-fuel class="icon" /><dt>Combustible al salir</dt><dd>{{ $inspection['fuel_level'] ?? '—' }}</dd></div>
+                        <div><x-lucide-fuel class="icon" /><dt>Combustible al regresar</dt><dd>{{ $inspection['arrival_fuel_level'] ?? 'Sin registrar' }}</dd></div>
+                    </dl>
+                    <dl class="fields">
+                        <div><x-lucide-gauge class="icon" /><dt>Km de salida</dt><dd>{{ $km($inspection['departure_km']) }}</dd></div>
+                        <div><x-lucide-map-pin class="icon" /><dt>Km al llegar al destino</dt><dd>{{ $km($inspection['destination_arrival_km']) }}</dd></div>
+                        <div><x-lucide-map-pin class="icon" /><dt>Km al salir del destino</dt><dd>{{ $km($inspection['destination_departure_km']) }}</dd></div>
+                        <div><x-lucide-flag class="icon" /><dt>Km de regreso</dt><dd>{{ $km($inspection['arrival_km']) }}</dd></div>
+                        <div><x-lucide-route class="icon" /><dt>Recorrido total</dt><dd>{{ $inspection['distance_km'] === null ? '—' : $km($inspection['distance_km']) }}</dd></div>
+                    </dl>
+                </div>
+                <dl class="fields" style="margin: 4px 0 8px;">
+                    @if ($distances !== '')
+                        <div style="grid-template-columns: 16px 17% 1fr;"><x-lucide-route class="icon" /><dt>Por tramo</dt><dd>{{ $distances }}</dd></div>
+                    @endif
+                    <div style="grid-template-columns: 16px 17% 1fr;"><x-lucide-car-front class="icon" /><dt>Daños al regresar</dt><dd>{{ $inspection['arrival_damage'] ?? ($inspection['arrival_fuel_level'] === null ? 'Sin registrar' : 'Ninguno') }}</dd></div>
                 </dl>
-                <table>
+                <table class="compact">
                     <thead>
                         <tr>
                             <th style="width: 4%;">#</th>
@@ -178,7 +193,7 @@
                         {{ $inspection['notes'] }}
                     </div>
                 @endif
-                @php($photos = array_values(array_filter($inspection['points'], fn (array $point): bool => $point['photo'] !== null)))
+                @php($photos = array_values(array_filter([...$inspection['points'], ['label' => 'Daño al regresar', 'photo' => $inspection['arrival_photo']]], fn (array $point): bool => $point['photo'] !== null)))
                 @if ($photos !== [])
                     <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px;">
                         @foreach ($photos as $point)

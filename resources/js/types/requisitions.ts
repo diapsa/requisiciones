@@ -1,4 +1,4 @@
-import type { CalculationMethod } from './catalogs';
+import type { CalculationMethod, ScheduledService } from './catalogs';
 
 export type RequisitionStatus =
     | 'draft'
@@ -201,6 +201,7 @@ export type VehicleOption = {
     plate_number: string | null;
     tank_capacity_liters: string;
     km_per_liter: string;
+    service_warnings: ScheduledService[];
 };
 
 /**
@@ -256,7 +257,7 @@ export type FuelLevel =
     | 'full';
 
 /**
- * One of the 17 points of the vehicle checklist, as the server sends it.
+ * One of the points of the vehicle checklist, as the server sends it.
  */
 export type VehicleInspectionItem = {
     id: number;
@@ -276,12 +277,25 @@ export type VehicleInspectionDetail = {
     inspected_at: string | null;
     can_fill: boolean;
     can_reassign: boolean;
-    /** The requester or the person responsible records the odometer once the vehicle is back. */
+    /** The requester or the person responsible records the destination and how the vehicle came back. */
     can_record_arrival: boolean;
+    /** Last odometer reading of the vehicle on its previous trip; null on its first one. */
+    previous_km: number | null;
     departure_km: number | null;
     departure_fuel_level: FuelLevel | null;
+    /** What the odometer read when it got to the destination and when it left to come back. */
+    destination_arrival_km: number | null;
+    destination_departure_km: number | null;
+    /** Back where it left from. */
     arrival_km: number | null;
-    /** Arrival minus departure; null until both are recorded. */
+    arrival_fuel_level: FuelLevel | null;
+    /** The damage it came back with; null when there is none or the arrival is not recorded yet. */
+    arrival_damage: string | null;
+    has_arrival_photo: boolean;
+    /** Each part of the trip and the whole of it; null until the two readings it needs are recorded. */
+    outbound_km: number | null;
+    local_km: number | null;
+    return_km: number | null;
     distance_km: number | null;
     notes: string | null;
     attention_count: number;
@@ -297,8 +311,16 @@ export type RequisitionVehicleInspection = {
 };
 
 export type VehicleInspectionOptions = {
-    checkPoints: { value: string; label: string; group: string }[];
+    checkPoints: {
+        value: string;
+        label: string;
+        group: string;
+        /** Documents and equipment: the question is whether the vehicle carries them. */
+        is_carried: boolean;
+    }[];
     results: { value: InspectionResult; label: string }[];
+    /** The same results worded for documents and equipment: Sí, No, No aplica. */
+    carriedResults: { value: InspectionResult; label: string }[];
     fuelLevels: { value: FuelLevel; label: string }[];
     /** Active users the requester can make responsible; empty for whoever cannot assign. */
     inspectors: NamedOption[];
@@ -313,5 +335,17 @@ export type AssignedVehicleInspection = {
     number: string;
     service_description: string;
     starts_on: string;
+    vehicle: { id: number; model: string; plate_number: string | null };
+};
+
+/**
+ * A vehicle that should already be back and whose arrival is not recorded yet.
+ */
+export type PendingVehicleArrival = {
+    id: number;
+    requisition_id: number;
+    number: string;
+    service_description: string;
+    ends_on: string;
     vehicle: { id: number; model: string; plate_number: string | null };
 };

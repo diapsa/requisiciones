@@ -14,16 +14,20 @@ use Inertia\Inertia;
 class VehicleInspectionArrivalController extends Controller
 {
     /**
-     * Record the odometer when the vehicle comes back and say how much was driven.
+     * Record how the vehicle comes back and say how much was driven.
      */
     public function update(RecordVehicleArrivalRequest $request, Requisition $requisition, VehicleInspection $vehicleInspection, #[CurrentUser] User $user, RecordVehicleArrival $recordArrival): RedirectResponse
     {
-        $inspection = $recordArrival->handle($requisition, $vehicleInspection, $user, $request->arrivalKm());
+        $inspection = $recordArrival->handle($requisition, $vehicleInspection, $user, $request->arrival(), $request->photo(), $request->removesPhoto());
         $distanceKm = $inspection->distanceKm();
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => $distanceKm === null
-            ? 'Se registró el kilometraje de llegada.'
-            : 'Se registró la llegada: '.number_format($distanceKm).' km recorridos.']);
+        $message = $distanceKm === null
+            ? 'Se registró el regreso.'
+            : 'Se registró el regreso: '.number_format($distanceKm).' km recorridos.';
+
+        Inertia::flash('toast', $inspection->arrival_damage === null
+            ? ['type' => 'success', 'message' => $message]
+            : ['type' => 'warning', 'message' => "{$message} El vehículo regresó con un daño."]);
 
         return to_route('requisitions.show', $requisition);
     }

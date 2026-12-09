@@ -216,11 +216,12 @@
 }
 
 /*
- * Tablas con una última columna de acciones: en pantallas angostas la tabla se
- * desplaza de lado y los botones se quedan a la vista.
+ * Tablas con una última columna de acciones: cuando no caben (en pantallas
+ * angostas o junto al formulario del catálogo), la tabla se desplaza de lado y
+ * los botones se quedan a la vista.
  */
 @utility table-sticky-actions {
-    @media (width < 64rem) {
+    @media (width < 90rem) {
         & tr > :last-child:not([colspan]) {
             --sticky-surface: var(--card);
 

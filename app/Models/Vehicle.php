@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Enums\ServiceStatus;
 use Database\Factories\VehicleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * The decimal:2 casts always give numeric strings, such as "15.00".
@@ -19,6 +22,11 @@ class Vehicle extends Model
 {
     /** @use HasFactory<VehicleFactory> */
     use HasFactory;
+
+    /**
+     * The relations currentKm() and serviceSchedule() read; load them when listing several vehicles.
+     */
+    public const array ServiceRelations = ['latestInspection', 'latestMaintenance', 'scheduledServices.maintenances'];
 
     /** @return array<string, string> */
     protected function casts(): array
@@ -40,5 +48,74 @@ class Vehicle extends Model
     public function inspections(): HasMany
     {
         return $this->hasMany(VehicleInspection::class);
+    }
+
+    /** @return HasMany<VehicleMaintenance, $this> */
+    public function maintenances(): HasMany
+    {
+        return $this->hasMany(VehicleMaintenance::class);
+    }
+
+    /** @return HasOne<VehicleInspection, $this> */
+    public function latestInspection(): HasOne
+    {
+        return $this->hasOne(VehicleInspection::class)->ofMany(
+            ['inspected_at' => 'max', 'id' => 'max'],
+            fn (Builder $inspections) => $inspections->whereNotNull('departure_km'),
+        );
+    }
+
+    /** @return HasOne<VehicleMaintenance, $this> */
+    public function latestMaintenance(): HasOne
+    {
+        return $this->hasOne(VehicleMaintenance::class)->ofMany(['performed_on' => 'max', 'id' => 'max']);
+    }
+
+    /** @return HasMany<ScheduledService, $this> */
+    public function scheduledServices(): HasMany
+    {
+        return $this->hasMany(ScheduledService::class);
+    }
+
+    /**
+     * What the odometer reads as far as anyone knows: the highest of the last trip, the last maintenance and the
+     * mileages the scheduled services started from.
+     */
+    public function currentKm(): ?int
+    {
+        return max(
+            $this->latestInspection?->lastKm(),
+            $this->latestMaintenance?->odometer_km,
+            $this->scheduledServices->max('baseline_km'),
+        );
+    }
+
+    /**
+     * Every scheduled service with when it is due, the most urgent first.
+     *
+     * @return list<array{id: int, name: string, interval_km: int|null, interval_months: int|null, baseline_on: string, baseline_km: int, last_on: string, last_km: int, due_on: string|null, due_km: int|null, remaining_days: int|null, remaining_km: int|null, status: string}>
+     */
+    public function serviceSchedule(): array
+    {
+        $currentKm = $this->currentKm() ?? 0;
+        $urgency = [ServiceStatus::Overdue->value => 0, ServiceStatus::Soon->value => 1, ServiceStatus::OnTime->value => 2];
+
+        return array_values($this->scheduledServices
+            ->map(fn (ScheduledService $service): array => $service->schedule($currentKm))
+            ->sortBy(fn (array $service): array => [$urgency[$service['status']], $service['name']])
+            ->all());
+    }
+
+    /**
+     * The scheduled services that are close or overdue. They only warn; the vehicle can still be used.
+     *
+     * @return list<array{id: int, name: string, interval_km: int|null, interval_months: int|null, baseline_on: string, baseline_km: int, last_on: string, last_km: int, due_on: string|null, due_km: int|null, remaining_days: int|null, remaining_km: int|null, status: string}>
+     */
+    public function serviceWarnings(): array
+    {
+        return array_values(array_filter(
+            $this->serviceSchedule(),
+            fn (array $service): bool => $service['status'] !== ServiceStatus::OnTime->value,
+        ));
     }
 }

@@ -6,6 +6,8 @@ use App\Models\Requisition;
 use App\Models\RequisitionItem;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Models\VehicleInspection;
+use App\Models\VehicleMaintenance;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -176,6 +178,26 @@ class VehicleControllerTest extends TestCase
     {
         $vehicle = Vehicle::factory()->create();
         RequisitionItem::factory()->for($vehicle)->create();
+
+        $this->actingAs($this->userWithRole('admin'))
+            ->delete(route('vehicles.destroy', $vehicle))
+            ->assertRedirect(route('vehicles.index'))
+            ->assertInertiaFlash('toast.type', 'error');
+
+        $this->assertModelExists($vehicle);
+    }
+
+    public function test_does_not_delete_a_vehicle_with_an_inspection_or_a_maintenance(): void
+    {
+        $vehicle = Vehicle::factory()->create();
+        VehicleInspection::factory()->for($vehicle)->create();
+        $serviced = Vehicle::factory()->create();
+        VehicleMaintenance::factory()->for($serviced)->create();
+
+        $this->actingAs($this->userWithRole('admin'))
+            ->delete(route('vehicles.destroy', $serviced))
+            ->assertInertiaFlash('toast.type', 'error');
+        $this->assertModelExists($serviced);
 
         $this->actingAs($this->userWithRole('admin'))
             ->delete(route('vehicles.destroy', $vehicle))

@@ -126,6 +126,35 @@ class DashboardControllerTest extends TestCase
                 ->where('assignedInspections.0.id', $pending->id));
     }
 
+    public function test_lists_the_vehicles_already_back_without_a_recorded_arrival(): void
+    {
+        $back = ['starts_on' => today()->subDays(2), 'ends_on' => today()];
+        $own = Requisition::factory()->for($this->requester, 'requester')->create($back);
+        $asRequester = VehicleInspection::factory()->for($own)->withAllPoints()->create();
+        $asInspector = VehicleInspection::factory()
+            ->for(Requisition::factory()->state([...$back, 'ends_on' => today()->subDay()]))
+            ->for($this->requester, 'inspector')
+            ->withAllPoints()
+            ->create();
+
+        VehicleInspection::factory()->for($own)->create();
+        VehicleInspection::factory()->for($own)->withAllPoints()->create(['arrival_km' => 45550]);
+        VehicleInspection::factory()->for(Requisition::factory()->state($back))->withAllPoints()->create();
+        VehicleInspection::factory()->for($this->requester, 'inspector')->withAllPoints()->create();
+        VehicleInspection::factory()
+            ->for(Requisition::factory()->state([...$back, 'status' => RequisitionStatus::Closed]))
+            ->for($this->requester, 'inspector')
+            ->withAllPoints()
+            ->create();
+
+        $this->actingAs($this->requester)
+            ->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('pendingArrivals', 2)
+                ->where('pendingArrivals.0.id', $asInspector->id)
+                ->where('pendingArrivals.1.id', $asRequester->id));
+    }
+
     #[TestWith([Role::Requester, false, false])]
     #[TestWith([Role::Coordinator, true, false])]
     #[TestWith([Role::Manager, true, true])]

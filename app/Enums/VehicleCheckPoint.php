@@ -3,15 +3,24 @@
 namespace App\Enums;
 
 /**
- * The 17 points checked on a vehicle before a trip (docs/reglas-de-negocio.md#revisión-del-vehículo).
+ * The points checked on a vehicle before a trip (docs/reglas-de-negocio.md#revisión-del-vehículo).
  * The order of the cases is the order shown in the checklist, grouped by section.
  */
 enum VehicleCheckPoint: string
 {
+    case RegistrationCard = 'registration_card';
+    case InsurancePolicy = 'insurance_policy';
+    case EmissionsCertificate = 'emissions_certificate';
+    case SpareTire = 'spare_tire';
+    case Jack = 'jack';
+    case LugWrench = 'lug_wrench';
+    case WarningTriangles = 'warning_triangles';
+    case JumperCables = 'jumper_cables';
+    case FireExtinguisher = 'fire_extinguisher';
+    case FirstAidKit = 'first_aid_kit';
     case Brakes = 'brakes';
     case Lights = 'lights';
     case Tires = 'tires';
-    case SpareTire = 'spare_tire';
     case Suspension = 'suspension';
     case EngineOil = 'engine_oil';
     case Coolant = 'coolant';
@@ -23,8 +32,7 @@ enum VehicleCheckPoint: string
     case Battery = 'battery';
     case Wipers = 'wipers';
     case AirConditioning = 'air_conditioning';
-    case JackLugWrench = 'jack_lug_wrench';
-    case EmergencyKitRoute = 'emergency_kit_route';
+    case PlannedRoute = 'planned_route';
 
     /**
      * Name shown in the interface.
@@ -32,10 +40,19 @@ enum VehicleCheckPoint: string
     public function label(): string
     {
         return match ($this) {
+            self::RegistrationCard => 'Tarjeta de circulación',
+            self::InsurancePolicy => 'Póliza de seguro vigente',
+            self::EmissionsCertificate => 'Verificación vigente',
+            self::SpareTire => 'Llanta de refacción',
+            self::Jack => 'Gato',
+            self::LugWrench => 'Llave de cruz',
+            self::WarningTriangles => 'Triángulos de seguridad',
+            self::JumperCables => 'Cables pasacorriente',
+            self::FireExtinguisher => 'Extintor',
+            self::FirstAidKit => 'Botiquín',
             self::Brakes => 'Frenos y nivel de líquido de frenos',
             self::Lights => 'Luces delanteras, traseras, direccionales y de freno',
             self::Tires => 'Presión y desgaste de los neumáticos',
-            self::SpareTire => 'Llanta de refacción',
             self::Suspension => 'Suspensión y amortiguadores',
             self::EngineOil => 'Nivel y estado del aceite del motor',
             self::Coolant => 'Nivel de líquido refrigerante',
@@ -47,8 +64,7 @@ enum VehicleCheckPoint: string
             self::Battery => 'Batería y estado de los bornes',
             self::Wipers => 'Limpiaparabrisas y líquido limpiaparabrisas',
             self::AirConditioning => 'Aire acondicionado y climatización',
-            self::JackLugWrench => 'Gato hidráulico y llave de cruz',
-            self::EmergencyKitRoute => 'Kit de emergencia y planificación de ruta',
+            self::PlannedRoute => 'Ruta planeada',
         };
     }
 
@@ -58,22 +74,32 @@ enum VehicleCheckPoint: string
     public function group(): string
     {
         return match ($this) {
-            self::Brakes, self::Lights, self::Tires, self::SpareTire, self::Suspension => 'Seguridad',
+            self::RegistrationCard, self::InsurancePolicy, self::EmissionsCertificate => 'Documentos',
+            self::SpareTire, self::Jack, self::LugWrench, self::WarningTriangles, self::JumperCables, self::FireExtinguisher, self::FirstAidKit => 'Equipo a bordo',
+            self::Brakes, self::Lights, self::Tires, self::Suspension => 'Seguridad',
             self::EngineOil, self::Coolant, self::TransmissionFluid, self::FluidLeaks, self::EngineBelts, self::HosesClamps, self::SparkPlugsFilters => 'Motor y fluidos',
             self::Battery, self::Wipers, self::AirConditioning => 'Eléctrico y confort',
-            self::JackLugWrench, self::EmergencyKitRoute => 'Equipo y ruta',
+            self::PlannedRoute => 'Ruta',
         };
     }
 
     /**
-     * The points in checklist order: [['value' => 'brakes', 'label' => 'Frenos y ...', 'group' => 'Seguridad'], ...].
+     * Whether the point asks if something is in the vehicle (documents and equipment) instead of its condition.
+     */
+    public function isCarried(): bool
+    {
+        return in_array($this->group(), ['Documentos', 'Equipo a bordo'], true);
+    }
+
+    /**
+     * The points in checklist order: [['value' => 'jack', 'label' => 'Gato', 'group' => 'Equipo a bordo', 'is_carried' => true], ...].
      *
-     * @return list<array{value: string, label: string, group: string}>
+     * @return list<array{value: string, label: string, group: string, is_carried: bool}>
      */
     public static function options(): array
     {
         return array_map(
-            fn (self $point): array => ['value' => $point->value, 'label' => $point->label(), 'group' => $point->group()],
+            fn (self $point): array => ['value' => $point->value, 'label' => $point->label(), 'group' => $point->group(), 'is_carried' => $point->isCarried()],
             self::cases(),
         );
     }

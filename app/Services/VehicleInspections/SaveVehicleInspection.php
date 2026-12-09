@@ -23,7 +23,7 @@ class SaveVehicleInspection
     public const string PhotoDisk = 'local';
 
     /**
-     * The person responsible saves the 17 points of the checklist, the first time or when checking the vehicle again
+     * The person responsible saves every point of the checklist, the first time or when checking the vehicle again
      * (docs/reglas-de-negocio.md#revisión-del-vehículo). A new photo replaces the previous one, and a removed photo is
      * deleted. The inspection never blocks the requisition: points that need attention are only highlighted to whoever
      * authorizes it.
@@ -55,12 +55,8 @@ class SaveVehicleInspection
                 $inspection = $requisition->vehicleInspections()->whereKey($inspection->getKey())->firstOrFail();
                 Gate::forUser($inspector)->authorize('update', $inspection);
 
-                if ($inspection->arrival_km !== null && $departure['departure_km'] > $inspection->arrival_km) {
-                    throw ValidationException::withMessages(['departure_km' => 'El kilometraje de salida no puede ser mayor que el de llegada.']);
-                }
-
+                $inspection->fill($departure)->ensureOdometerGoesUp();
                 $inspection->fill([
-                    ...$departure,
                     'notes' => $notes,
                     'inspected_at' => now(),
                 ])->save();

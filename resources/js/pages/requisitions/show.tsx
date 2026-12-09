@@ -14,6 +14,7 @@ import { RequisitionItemsCard } from '@/components/requisitions/requisition-item
 import { RequisitionProgress } from '@/components/requisitions/requisition-progress';
 import { RequisitionStatusBadge } from '@/components/requisitions/requisition-status-badge';
 import { RequisitionVehicleInspectionsCard } from '@/components/requisitions/requisition-vehicle-inspections-card';
+import { vehicleName } from '@/components/requisitions/vehicle-inspection-dialog';
 import { SubmitRequisitionDialog } from '@/components/requisitions/submit-requisition-dialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -106,6 +107,16 @@ export default function RequisitionsShow({
 
     const days = serviceDays(requisition.starts_on, requisition.ends_on);
     const hasAdvance = statusesWithAdvance.includes(requisition.status);
+    const vehiclesMissingKm = vehicleInspections
+        .filter(
+            ({ inspection }) =>
+                inspection !== null &&
+                inspection.inspected_at !== null &&
+                (inspection.destination_arrival_km === null ||
+                    inspection.destination_departure_km === null ||
+                    inspection.arrival_km === null),
+        )
+        .map(({ vehicle }) => vehicleName(vehicle));
 
     /* Before authorization the items are what matters; afterwards, the money that was received and reported. */
     const itemsCard = (
@@ -245,6 +256,7 @@ export default function RequisitionsShow({
                                 settlement={settlement}
                                 canClose={can.closeSettlement}
                                 closed={requisition.status === 'closed'}
+                                vehiclesMissingKm={vehiclesMissingKm}
                             />
                         )}
 

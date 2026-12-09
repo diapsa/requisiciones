@@ -30,6 +30,7 @@ use App\Services\Requisitions\CalculateRequisitionSettlement;
 use App\Services\Requisitions\CreateRequisition;
 use App\Services\Requisitions\UpdateRequisition;
 use App\Services\VehicleInspections\ListAssignedInspections;
+use App\Services\VehicleInspections\ListPendingArrivals;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -50,7 +51,7 @@ class RequisitionController extends Controller
      * "new requisition" dialog. A scope the user cannot use falls back to their default one, so nothing outside the
      * policy is listed.
      */
-    public function index(Request $request, #[CurrentUser] User $user, ListAssignedInspections $listAssignedInspections): Response
+    public function index(Request $request, #[CurrentUser] User $user, ListAssignedInspections $listAssignedInspections, ListPendingArrivals $listPendingArrivals): Response
     {
         $scopes = RequisitionScope::availableFor($user);
         $scope = RequisitionScope::tryFrom($request->string('scope')->toString());
@@ -106,6 +107,7 @@ class RequisitionController extends Controller
             ),
             'formOptions' => $this->formOptions($user),
             'assignedInspections' => $listAssignedInspections->handle($user),
+            'pendingArrivals' => $listPendingArrivals->handle($user),
         ]);
     }
 
@@ -247,6 +249,7 @@ class RequisitionController extends Controller
             'inspectionOptions' => [
                 'checkPoints' => VehicleCheckPoint::options(),
                 'results' => InspectionResult::options(),
+                'carriedResults' => InspectionResult::carriedOptions(),
                 'fuelLevels' => FuelLevel::options(),
                 'inspectors' => $canAssignInspectors
                     ? User::query()->whereNotNull('email_verified_at')->orderBy('name')->get(['id', 'name'])
@@ -343,9 +346,18 @@ class RequisitionController extends Controller
                     'can_fill' => Gate::allows('update', $inspection),
                     'can_reassign' => $inspection->isPending() && Gate::allows('reassign', $inspection),
                     'can_record_arrival' => ! $inspection->isPending() && Gate::allows('recordArrival', $inspection),
+                    'previous_km' => $inspection->previousKm(),
                     'departure_km' => $inspection->departure_km,
                     'departure_fuel_level' => $inspection->departure_fuel_level?->value,
+                    'destination_arrival_km' => $inspection->destination_arrival_km,
+                    'destination_departure_km' => $inspection->destination_departure_km,
                     'arrival_km' => $inspection->arrival_km,
+                    'arrival_fuel_level' => $inspection->arrival_fuel_level?->value,
+                    'arrival_damage' => $inspection->arrival_damage,
+                    'has_arrival_photo' => $inspection->arrival_photo_path !== null,
+                    'outbound_km' => $inspection->outboundKm(),
+                    'local_km' => $inspection->localKm(),
+                    'return_km' => $inspection->returnKm(),
                     'distance_km' => $inspection->distanceKm(),
                     'notes' => $inspection->notes,
                     'attention_count' => $inspection->attentionCount(),
@@ -416,7 +428,12 @@ class RequisitionController extends Controller
             'vehicles' => Vehicle::query()
                 ->where('is_active', true)
                 ->orderBy('model')
-                ->get(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter']),
+                ->with(Vehicle::ServiceRelations)
+                ->get(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter'])
+                ->map(fn (Vehicle $vehicle): array => [
+                    ...$vehicle->only(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter']),
+                    'service_warnings' => $vehicle->serviceWarnings(),
+                ]),
             'tripDays' => (int) $requisition->starts_on->diffInDays($requisition->ends_on) + 1,
         ];
     }

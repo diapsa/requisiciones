@@ -52,7 +52,9 @@ class SaveVehicleInspectionRequest extends FormRequest
             $key = "items.{$point->value}";
 
             $rules["{$key}.result"] = ['required', Rule::enum(InspectionResult::class)];
-            $rules["{$key}.comment"] = ['nullable', "required_if:{$key}.result,".InspectionResult::NeedsAttention->value, 'string', 'max:500'];
+            $rules["{$key}.comment"] = $point->isCarried()
+                ? ['nullable', 'string', 'max:500']
+                : ['nullable', "required_if:{$key}.result,".InspectionResult::NeedsAttention->value, 'string', 'max:500'];
             $rules["{$key}.photo"] = ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:'.self::MaxPhotoKilobytes];
             $rules["{$key}.remove_photo"] = ['nullable', 'boolean'];
         }
@@ -76,7 +78,7 @@ class SaveVehicleInspectionRequest extends FormRequest
             'items.required' => 'Marca cómo encontraste cada punto.',
             'items.array' => 'Marca cómo encontraste cada punto.',
             'items.*.result.required' => 'Marca cómo encontraste este punto.',
-            'items.*.result.*' => 'Elige Bien, Requiere atención o No aplica.',
+            'items.*.result.*' => 'Elige una de las tres opciones.',
             'items.*.comment.required_if' => 'Explica qué requiere atención.',
             'items.*.comment.max' => 'El comentario no puede tener más de 500 caracteres.',
             'items.*.photo.file' => 'No se pudo subir la foto. Intenta de nuevo.',

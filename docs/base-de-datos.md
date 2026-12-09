@@ -41,6 +41,9 @@ erDiagram
     vehicles |o--o{ requisition_items : "used in"
     requisitions ||--o{ vehicle_inspections : "checks"
     vehicles ||--o{ vehicle_inspections : "inspected in"
+    vehicles ||--o{ vehicle_maintenances : "serviced in"
+    vehicles ||--o{ scheduled_services : "needs"
+    vehicle_maintenances }o--o{ scheduled_services : "includes"
     users ||--o{ vehicle_inspections : "inspects"
     users ||--o{ vehicle_inspections : "assigns"
     vehicle_inspections ||--|{ vehicle_inspection_items : "contains"
@@ -213,6 +216,9 @@ erDiagram
         int departure_km
         varchar departure_fuel_level
         int arrival_km
+        varchar arrival_fuel_level
+        text arrival_damage
+        varchar arrival_photo_path
         text notes
         timestamp inspected_at
         timestamp arrived_at
@@ -459,56 +465,119 @@ PDF que alguien pidió. Se genera en la cola y solo lo descarga quien lo pidió.
 
 Revisión del vehículo antes de un viaje en auto: una por cada vehículo que usa la requisición en sus partidas de traslado (ver [reglas](reglas-de-negocio.md#revisión-del-vehículo)). Se crea cuando el solicitante asigna al responsable y queda pendiente mientras `inspected_at` está vacío. Índice único en `(requisition_id, vehicle_id)`.
 
-| Campo                | Tipo                               | Descripción                                                                                      | Origen |
-| -------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------ | ------ |
-| id                   | bigint unsigned, PK                |                                                                                                  |        |
-| requisition_id       | bigint unsigned, FK → requisitions | Requisición del viaje                                                                            |        |
-| vehicle_id           | bigint unsigned, FK → vehicles     | Vehículo revisado                                                                                |        |
-| inspector_id         | bigint unsigned, FK → users        | Responsable de la revisión: llena el checklist y sube las fotos                                  |        |
-| assigned_by          | bigint unsigned, FK → users        | Quién asignó al responsable (el solicitante)                                                     |        |
-| departure_km         | int unsigned, nulo                 | Kilometraje al salir; obligatorio al llenar la revisión                                          |        |
-| departure_fuel_level | varchar(20), nulo                  | Combustible al salir: `reserve`, `quarter`, `half`, `three_quarters` o `full` (enum `FuelLevel`) |        |
-| arrival_km           | int unsigned, nulo                 | Kilometraje al regresar; no puede ser menor que `departure_km`                                   |        |
-| notes                | text, nulo                         | Observaciones generales                                                                          |        |
-| inspected_at         | timestamp, nulo                    | Cuándo la guardó el responsable por última vez; vacío = pendiente                                |        |
-| arrived_at           | timestamp, nulo                    | Cuándo se registró el kilometraje de llegada                                                     |        |
+| Campo                    | Tipo                               | Descripción                                                                                      | Origen |
+| ------------------------ | ---------------------------------- | ------------------------------------------------------------------------------------------------ | ------ |
+| id                       | bigint unsigned, PK                |                                                                                                  |        |
+| requisition_id           | bigint unsigned, FK → requisitions | Requisición del viaje                                                                            |        |
+| vehicle_id               | bigint unsigned, FK → vehicles     | Vehículo revisado                                                                                |        |
+| inspector_id             | bigint unsigned, FK → users        | Responsable de la revisión: llena el checklist y sube las fotos                                  |        |
+| assigned_by              | bigint unsigned, FK → users        | Quién asignó al responsable (el solicitante)                                                     |        |
+| departure_km             | int unsigned, nulo                 | Kilometraje al salir; obligatorio al llenar la revisión                                          |        |
+| departure_fuel_level     | varchar(20), nulo                  | Combustible al salir: `reserve`, `quarter`, `half`, `three_quarters` o `full` (enum `FuelLevel`) |        |
+| destination_arrival_km   | int unsigned, nulo                 | Kilometraje al llegar al destino                                                                 |        |
+| destination_departure_km | int unsigned, nulo                 | Kilometraje al salir del destino para regresar                                                   |        |
+| arrival_km               | int unsigned, nulo                 | Kilometraje al volver al punto de partida                                                        |        |
+| arrival_fuel_level       | varchar(20), nulo                  | Combustible al regresar, con los mismos valores; obligatorio al registrar el regreso             |        |
+| arrival_damage           | text, nulo                         | Daño con el que regresó; vacío = sin daños                                                       |        |
+| arrival_photo_path       | varchar(255), nulo                 | Foto opcional del daño (JPG, PNG o WEBP de hasta 10 MB), en el disco privado                     |        |
+| notes                    | text, nulo                         | Observaciones generales                                                                          |        |
+| inspected_at             | timestamp, nulo                    | Cuándo la guardó el responsable por última vez; vacío = pendiente                                |        |
+| arrived_at               | timestamp, nulo                    | Cuándo se registró el regreso                                                                    |        |
 
-El recorrido (`arrival_km − departure_km`) no se guarda: se calcula al mostrarlo.
+Cada kilometraje es igual o mayor que el anterior del viaje, sin contar los que falten. Los recorridos no se guardan, se calculan al mostrarlos:
+
+- **Ida**: `destination_arrival_km − departure_km`.
+- **En el destino**: `destination_departure_km − destination_arrival_km`.
+- **Regreso**: `arrival_km − destination_departure_km`.
+- **Total**: `arrival_km − departure_km`.
+
+### vehicle_maintenances
+
+Historial de mantenimientos de cada vehículo (ver [reglas](reglas-de-negocio.md#mantenimientos)). Índice en `(vehicle_id, performed_on)`.
+
+| Campo         | Tipo                           | Descripción                                                               |
+| ------------- | ------------------------------ | ------------------------------------------------------------------------- |
+| id            | bigint unsigned, PK            |                                                                           |
+| vehicle_id    | bigint unsigned, FK → vehicles | Vehículo                                                                  |
+| registered_by | bigint unsigned, FK → users    | Quién lo registró                                                         |
+| type          | varchar(20)                    | `preventive` o `corrective` (enum `MaintenanceType`)                      |
+| performed_on  | date                           | Fecha del servicio; no puede ser posterior a hoy                          |
+| odometer_km   | int unsigned                   | Kilometraje del vehículo en el servicio                                   |
+| description   | text                           | Qué se le hizo                                                            |
+| workshop      | varchar(150), nulo             | Taller                                                                    |
+| cost          | decimal(12,2), nulo            | Costo                                                                     |
+| receipt_path  | varchar(255), nulo             | Factura o foto (PDF, JPG, PNG o WEBP de hasta 10 MB), en el disco privado |
+| created_at    | timestamp                      |                                                                           |
+| updated_at    | timestamp                      |                                                                           |
+
+### scheduled_services
+
+Servicios que le tocan a cada vehículo cada cierto tiempo (ver [reglas](reglas-de-negocio.md#mantenimientos)). Único por `(vehicle_id, name)`. Se borran con el vehículo. Cuándo toca cada uno no se guarda: se calcula.
+
+| Campo           | Tipo                           | Descripción                                                                               |
+| --------------- | ------------------------------ | ----------------------------------------------------------------------------------------- |
+| id              | bigint unsigned, PK            |                                                                                           |
+| vehicle_id      | bigint unsigned, FK → vehicles | Vehículo                                                                                  |
+| name            | varchar(100)                   | Servicio, por ejemplo «Cambio de aceite»                                                  |
+| interval_km     | int unsigned, nulo             | Cada cuántos kilómetros toca; obligatorio si no hay meses                                 |
+| interval_months | smallint unsigned, nulo        | Cada cuántos meses toca                                                                   |
+| baseline_on     | date                           | Cuándo se hizo por última vez antes de llevar el historial aquí                           |
+| baseline_km     | int unsigned                   | Con qué kilometraje se hizo esa vez                                                       |
+| last_notice     | varchar(50), nulo              | Último aviso enviado por correo: estado, fecha y kilometraje de la última vez que se hizo |
+| created_at      | timestamp                      |                                                                                           |
+| updated_at      | timestamp                      |                                                                                           |
+
+### maintenance_services
+
+Qué servicios programados se hicieron en cada mantenimiento. Llave primaria: las dos columnas. Se borra con cualquiera de los dos.
+
+| Campo                  | Tipo                                       | Descripción         |
+| ---------------------- | ------------------------------------------ | ------------------- |
+| vehicle_maintenance_id | bigint unsigned, FK → vehicle_maintenances | Mantenimiento       |
+| scheduled_service_id   | bigint unsigned, FK → scheduled_services   | Servicio programado |
 
 ### vehicle_inspection_items
 
-Un renglón por cada uno de los 17 puntos de la revisión. Índice único en `(vehicle_inspection_id, check_point)`.
+Un renglón por cada uno de los 25 puntos de la revisión. Índice único en `(vehicle_inspection_id, check_point)`.
 
-| Campo                 | Tipo                                      | Descripción                                                            | Origen |
-| --------------------- | ----------------------------------------- | ---------------------------------------------------------------------- | ------ |
-| id                    | bigint unsigned, PK                       |                                                                        |        |
-| vehicle_inspection_id | bigint unsigned, FK → vehicle_inspections | Revisión                                                               |        |
-| check_point           | varchar(40)                               | Punto revisado; valores del enum `VehicleCheckPoint` (ver tabla abajo) |        |
-| result                | varchar(20)                               | `ok` (bien), `needs_attention` (requiere atención) o `not_applicable`  |        |
-| comment               | text, nulo                                | Comentario; obligatorio cuando el resultado es `needs_attention`       |        |
-| photo_path            | varchar(255), nulo                        | Foto opcional (JPG, PNG o WEBP de hasta 10 MB), en el disco privado    |        |
+| Campo                 | Tipo                                      | Descripción                                                                           | Origen |
+| --------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------- | ------ |
+| id                    | bigint unsigned, PK                       |                                                                                       |        |
+| vehicle_inspection_id | bigint unsigned, FK → vehicle_inspections | Revisión                                                                              |        |
+| check_point           | varchar(40)                               | Punto revisado; valores del enum `VehicleCheckPoint` (ver tabla abajo)                |        |
+| result                | varchar(20)                               | `ok` (bien o sí), `needs_attention` (requiere atención o no) o `not_applicable`       |        |
+| comment               | text, nulo                                | Comentario; obligatorio con `needs_attention`, excepto en Documentos y Equipo a bordo |        |
+| photo_path            | varchar(255), nulo                        | Foto opcional (JPG, PNG o WEBP de hasta 10 MB), en el disco privado                   |        |
 
-Los puntos son un enum y no un catálogo: la lista es fija y viene de la política de DIAPSA, el orden en pantalla es el del enum y agregar uno no requiere migración. En pantalla se agrupan para llenarlos más rápido en el celular.
+Los puntos son un enum y no un catálogo: la lista es fija y viene de la política de DIAPSA, el orden en pantalla es el del enum y agregar uno no requiere migración. En pantalla se agrupan para llenarlos más rápido en el celular. Los grupos Documentos y Equipo a bordo preguntan si el vehículo lo lleva (`VehicleCheckPoint::isCarried()`); los demás, en qué estado está.
 
-| Grupo               | `check_point`         | En pantalla                                          |
-| ------------------- | --------------------- | ---------------------------------------------------- |
-| Seguridad           | `brakes`              | Frenos y nivel de líquido de frenos                  |
-| Seguridad           | `lights`              | Luces delanteras, traseras, direccionales y de freno |
-| Seguridad           | `tires`               | Presión y desgaste de los neumáticos                 |
-| Seguridad           | `spare_tire`          | Llanta de refacción                                  |
-| Seguridad           | `suspension`          | Suspensión y amortiguadores                          |
-| Motor y fluidos     | `engine_oil`          | Nivel y estado del aceite del motor                  |
-| Motor y fluidos     | `coolant`             | Nivel de líquido refrigerante                        |
-| Motor y fluidos     | `transmission_fluid`  | Nivel de líquido de transmisión                      |
-| Motor y fluidos     | `fluid_leaks`         | Posibles fugas de líquidos                           |
-| Motor y fluidos     | `engine_belts`        | Estado de las bandas del motor                       |
-| Motor y fluidos     | `hoses_clamps`        | Mangueras y abrazaderas                              |
-| Motor y fluidos     | `spark_plugs_filters` | Bujías, cables y filtros                             |
-| Eléctrico y confort | `battery`             | Batería y estado de los bornes                       |
-| Eléctrico y confort | `wipers`              | Limpiaparabrisas y líquido limpiaparabrisas          |
-| Eléctrico y confort | `air_conditioning`    | Aire acondicionado y climatización                   |
-| Equipo y ruta       | `jack_lug_wrench`     | Gato hidráulico y llave de cruz                      |
-| Equipo y ruta       | `emergency_kit_route` | Kit de emergencia y planificación de ruta            |
+| Grupo               | `check_point`           | En pantalla                                          |
+| ------------------- | ----------------------- | ---------------------------------------------------- |
+| Documentos          | `registration_card`     | Tarjeta de circulación                               |
+| Documentos          | `insurance_policy`      | Póliza de seguro vigente                             |
+| Documentos          | `emissions_certificate` | Verificación vigente                                 |
+| Equipo a bordo      | `spare_tire`            | Llanta de refacción                                  |
+| Equipo a bordo      | `jack`                  | Gato                                                 |
+| Equipo a bordo      | `lug_wrench`            | Llave de cruz                                        |
+| Equipo a bordo      | `warning_triangles`     | Triángulos de seguridad                              |
+| Equipo a bordo      | `jumper_cables`         | Cables pasacorriente                                 |
+| Equipo a bordo      | `fire_extinguisher`     | Extintor                                             |
+| Equipo a bordo      | `first_aid_kit`         | Botiquín                                             |
+| Seguridad           | `brakes`                | Frenos y nivel de líquido de frenos                  |
+| Seguridad           | `lights`                | Luces delanteras, traseras, direccionales y de freno |
+| Seguridad           | `tires`                 | Presión y desgaste de los neumáticos                 |
+| Seguridad           | `suspension`            | Suspensión y amortiguadores                          |
+| Motor y fluidos     | `engine_oil`            | Nivel y estado del aceite del motor                  |
+| Motor y fluidos     | `coolant`               | Nivel de líquido refrigerante                        |
+| Motor y fluidos     | `transmission_fluid`    | Nivel de líquido de transmisión                      |
+| Motor y fluidos     | `fluid_leaks`           | Posibles fugas de líquidos                           |
+| Motor y fluidos     | `engine_belts`          | Estado de las bandas del motor                       |
+| Motor y fluidos     | `hoses_clamps`          | Mangueras y abrazaderas                              |
+| Motor y fluidos     | `spark_plugs_filters`   | Bujías, cables y filtros                             |
+| Eléctrico y confort | `battery`               | Batería y estado de los bornes                       |
+| Eléctrico y confort | `wipers`                | Limpiaparabrisas y líquido limpiaparabrisas          |
+| Eléctrico y confort | `air_conditioning`      | Aire acondicionado y climatización                   |
+| Ruta                | `planned_route`         | Ruta planeada                                        |
 
 ## Campos calculados
 
