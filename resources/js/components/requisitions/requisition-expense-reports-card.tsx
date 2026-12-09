@@ -42,7 +42,7 @@ export function RequisitionExpenseReportsCard({
     return (
         <Card>
             <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
-                <h3 className="font-semibold">Comprobaciones</h3>
+                <h2 className="font-semibold">Comprobaciones</h2>
                 {expenseReports.length > 0 && openButton}
             </CardHeader>
             <CardContent>

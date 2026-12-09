@@ -7,7 +7,7 @@ import {
     update,
 } from '@/actions/App/Http/Controllers/BankAccountController';
 import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog';
-import Heading from '@/components/heading';
+import { PageHeader } from '@/components/page-header';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -49,8 +49,8 @@ export default function BankAccountsIndex({
         <>
             <Head title="Cuentas bancarias" />
 
-            <div className="flex h-full flex-1 flex-col gap-6 p-4">
-                <Heading
+            <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
+                <PageHeader
                     title="Cuentas bancarias"
                     description="Cuentas de los empleados para depósitos y reembolsos. No se editan: si cambia una cuenta, registra la nueva y desactiva la anterior."
                 />
@@ -70,7 +70,7 @@ export default function BankAccountsIndex({
 
 function BankAccountList({ bankAccounts }: { bankAccounts: BankAccount[] }) {
     return (
-        <div className="overflow-x-auto rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
+        <div className="overflow-x-auto rounded-xl border bg-card">
             {bankAccounts.length === 0 ? (
                 <p className="p-8 text-center text-sm text-muted-foreground">
                     Todavía no hay cuentas bancarias.
@@ -78,7 +78,7 @@ function BankAccountList({ bankAccounts }: { bankAccounts: BankAccount[] }) {
             ) : (
                 <table
                     aria-label="Listado de cuentas bancarias"
-                    className="w-full text-sm"
+                    className="table-sticky-actions w-full text-sm"
                 >
                     <thead className="bg-muted/50 text-left text-muted-foreground">
                         <tr>
@@ -102,7 +102,7 @@ function BankAccountList({ bankAccounts }: { bankAccounts: BankAccount[] }) {
                             </th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-sidebar-border/70 dark:divide-sidebar-border">
+                    <tbody className="divide-y">
                         {bankAccounts.map((bankAccount) => {
                             const accountLabel = `${bankAccount.bank_name} ${accountTypeLabels[bankAccount.account_type]} •••• ${bankAccount.account_number_last_digits}`;
 

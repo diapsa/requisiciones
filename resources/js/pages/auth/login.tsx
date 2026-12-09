@@ -86,14 +86,13 @@ export default function Login({ status, canResetPassword }: Props) {
                                 id="remember"
                                 name="remember"
                                 tabIndex={3}
-                                className="data-[state=checked]:border-brand-navy data-[state=checked]:bg-brand-navy"
                             />
                             <Label htmlFor="remember">Recordarme</Label>
                         </div>
 
                         <Button
                             type="submit"
-                            className="group mt-2 h-11 w-full bg-brand-navy text-white shadow-lg shadow-brand-navy/20 hover:bg-brand-navy/90"
+                            className="group mt-2 h-11 w-full shadow-lg shadow-brand-navy/20"
                             tabIndex={4}
                             disabled={processing}
                             data-test="login-button"

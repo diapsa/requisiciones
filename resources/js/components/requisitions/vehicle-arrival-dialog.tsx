@@ -9,6 +9,7 @@ import {
     vehicleName,
 } from '@/components/requisitions/vehicle-inspection-dialog';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import {
     Dialog,
     DialogContent,
@@ -49,7 +50,10 @@ export function VehicleArrivalDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-md">
+            <DialogContent
+                keepOpenOnOutsideClick
+                className="gap-0 overflow-hidden p-0 sm:max-w-md"
+            >
                 <DialogHeader className="flex-row items-center gap-4 border-b px-6 py-5 text-left">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-orange/15 text-brand-navy dark:text-brand-orange">
                         <Flag className="size-5" />
@@ -113,7 +117,7 @@ export function VehicleArrivalDialog({
                                     Cancelar
                                 </Button>
                                 <Button type="submit" disabled={processing}>
-                                    <Flag />
+                                    {processing ? <Spinner /> : <Flag />}
                                     Guardar llegada
                                 </Button>
                             </div>

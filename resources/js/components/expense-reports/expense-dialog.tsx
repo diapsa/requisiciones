@@ -23,6 +23,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { Spinner } from '@/components/ui/spinner';
 import { today } from '@/lib/catalogs';
 import { readCfdi } from '@/lib/cfdi';
 import { cn } from '@/lib/utils';
@@ -31,7 +32,7 @@ import type { Expense, ExpenseFormOptions, ReceiptType } from '@/types';
 const acceptedReceiptTypes = 'application/pdf,image/jpeg,image/png,image/webp';
 
 const textareaClassName =
-    'flex min-h-20 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 md:text-sm dark:aria-invalid:ring-destructive/40';
+    'flex min-h-20 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/70 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 md:text-sm dark:aria-invalid:ring-destructive/40';
 
 /**
  * What to ask for each kind of receipt (docs/reglas-de-negocio.md#políticas-compromisos-del-solicitante).
@@ -63,7 +64,10 @@ export function ExpenseDialog({
 }) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-2xl">
+            <DialogContent
+                keepOpenOnOutsideClick
+                className="gap-0 overflow-hidden p-0 sm:max-w-2xl"
+            >
                 <DialogHeader className="flex-row items-center gap-4 border-b px-6 py-5 text-left">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-orange/15 text-brand-navy dark:text-brand-orange">
                         <ReceiptText className="size-5" />
@@ -165,7 +169,7 @@ function ExpenseForm({
         >
             {({ processing, errors, progress }) => (
                 <>
-                    <div className="scrollbar-subtle grid max-h-[calc(100dvh-13rem)] gap-5 overflow-y-auto px-6 py-5">
+                    <div className="scrollbar-subtle grid max-h-[calc(100dvh-17rem)] gap-5 overflow-y-auto px-6 py-5 sm:max-h-[calc(100dvh-13rem)]">
                         <div className="grid gap-4 sm:grid-cols-2">
                             <div className="grid content-start gap-2 sm:col-span-2">
                                 <Label htmlFor="expense-type">
@@ -212,7 +216,7 @@ function ExpenseForm({
                                     {options.receiptTypes.map((option) => (
                                         <label
                                             key={option.value}
-                                            className="flex cursor-pointer items-center justify-center rounded-lg border px-3 py-2 text-sm font-medium transition-colors hover:bg-muted/50 has-checked:border-brand-orange has-checked:bg-brand-orange/10 has-checked:text-brand-navy has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50 dark:has-checked:text-brand-orange"
+                                            className="flex cursor-pointer items-center justify-center rounded-lg border px-3 py-2 text-sm font-medium transition-colors hover:bg-muted/50 has-checked:border-brand-orange has-checked:bg-brand-orange/10 has-checked:text-brand-navy has-focus-visible:ring-[3px] has-focus-visible:ring-ring/70 dark:has-checked:text-brand-orange"
                                         >
                                             <input
                                                 type="radio"
@@ -426,6 +430,7 @@ function ExpenseForm({
                             Cancelar
                         </Button>
                         <Button type="submit" disabled={processing}>
+                            {processing && <Spinner />}
                             {expense ? 'Guardar cambios' : 'Agregar gasto'}
                         </Button>
                     </div>
@@ -601,7 +606,7 @@ function FileField({
             </Label>
             <label
                 className={cn(
-                    'flex cursor-pointer items-center gap-3 rounded-lg border border-dashed px-4 py-3 text-sm transition-colors focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 hover:bg-muted/50',
+                    'flex cursor-pointer items-center gap-3 rounded-lg border border-dashed px-4 py-3 text-sm transition-colors focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/70 hover:bg-muted/50',
                     error && 'border-destructive',
                     disabled && 'pointer-events-none opacity-50',
                 )}

@@ -7,7 +7,7 @@ import {
     update,
 } from '@/actions/App/Http/Controllers/ExpenseTypeController';
 import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog';
-import Heading from '@/components/heading';
+import { PageHeader } from '@/components/page-header';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -55,8 +55,8 @@ export default function ExpenseTypesIndex({
         <>
             <Head title="Tipos de gasto" />
 
-            <div className="flex h-full flex-1 flex-col gap-6 p-4">
-                <Heading
+            <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
+                <PageHeader
                     title="Tipos de gasto"
                     description="Conceptos de la requisición y categorías de la comprobación, en el orden en que aparecen en pantalla."
                 />
@@ -109,7 +109,7 @@ function ExpenseTypeList({
     onEdit: (expenseTypeId: number) => void;
 }) {
     return (
-        <div className="overflow-x-auto rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
+        <div className="overflow-x-auto rounded-xl border bg-card">
             {expenseTypes.length === 0 ? (
                 <p className="p-8 text-center text-sm text-muted-foreground">
                     Todavía no hay tipos de gasto.
@@ -117,40 +117,40 @@ function ExpenseTypeList({
             ) : (
                 <table
                     aria-label="Listado de tipos de gasto"
-                    className="w-full text-sm"
+                    className="table-sticky-actions w-full text-sm"
                 >
                     <thead className="bg-muted/50 text-left text-muted-foreground">
                         <tr>
                             <th
                                 scope="col"
-                                className="px-4 py-3 text-right font-medium"
+                                className="px-3 py-3 text-right font-medium"
                             >
                                 Orden
                             </th>
-                            <th scope="col" className="px-4 py-3 font-medium">
+                            <th scope="col" className="px-3 py-3 font-medium">
                                 Tipo de gasto
                             </th>
-                            <th scope="col" className="px-4 py-3 font-medium">
+                            <th scope="col" className="px-3 py-3 font-medium">
                                 Cálculo
                             </th>
-                            <th scope="col" className="px-4 py-3 font-medium">
+                            <th scope="col" className="px-3 py-3 font-medium">
                                 Unidad
                             </th>
-                            <th scope="col" className="px-4 py-3 font-medium">
+                            <th scope="col" className="px-3 py-3 font-medium">
                                 En requisición
                             </th>
                             <th
                                 scope="col"
-                                className="px-4 py-3 text-right font-medium"
+                                className="px-3 py-3 text-right font-medium"
                             >
                                 Tarifas
                             </th>
-                            <th scope="col" className="w-px px-4 py-3">
+                            <th scope="col" className="w-px px-3 py-3">
                                 <span className="sr-only">Acciones</span>
                             </th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-sidebar-border/70 dark:divide-sidebar-border">
+                    <tbody className="divide-y">
                         {expenseTypes.map((expenseType) => (
                             <tr
                                 key={expenseType.id}
@@ -159,10 +159,10 @@ function ExpenseTypeList({
                                 }
                                 className="data-[editing=true]:bg-muted/50"
                             >
-                                <td className="px-4 py-3 text-right tabular-nums">
+                                <td className="px-3 py-3 text-right tabular-nums">
                                     {expenseType.sort_order}
                                 </td>
-                                <td className="px-4 py-3">
+                                <td className="px-3 py-3">
                                     <div className="font-medium wrap-anywhere">
                                         {expenseType.name}
                                     </div>
@@ -170,17 +170,17 @@ function ExpenseTypeList({
                                         {expenseType.code}
                                     </div>
                                 </td>
-                                <td className="px-4 py-3">
+                                <td className="px-3 py-3">
                                     {
                                         calculationMethodLabels[
                                             expenseType.calculation_method
                                         ]
                                     }
                                 </td>
-                                <td className="px-4 py-3">
+                                <td className="px-3 py-3">
                                     {expenseType.default_unit}
                                 </td>
-                                <td className="px-4 py-3">
+                                <td className="px-3 py-3">
                                     <Badge
                                         variant={
                                             expenseType.is_requestable
@@ -193,10 +193,10 @@ function ExpenseTypeList({
                                             : 'No'}
                                     </Badge>
                                 </td>
-                                <td className="px-4 py-3 text-right tabular-nums">
+                                <td className="px-3 py-3 text-right tabular-nums">
                                     {expenseType.expense_rates_count}
                                 </td>
-                                <td className="px-4 py-2">
+                                <td className="px-3 py-2">
                                     <div className="flex justify-end gap-1">
                                         <Button
                                             type="button"

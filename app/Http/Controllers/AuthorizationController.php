@@ -2,12 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\ExpenseReportStatus;
 use App\Models\ExpenseReport;
 use App\Models\Requisition;
 use App\Models\User;
 use Illuminate\Container\Attributes\CurrentUser;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -46,19 +44,11 @@ class AuthorizationController extends Controller
                     'total' => $requisition->approved_amount,
                 ]) : [],
             'expenseReports' => $canReviewReports ? ExpenseReport::query()
-                ->where('status', ExpenseReportStatus::Submitted)
-                ->whereHas('requisition', fn (Builder $query) => $query
-                    ->where('requester_id', '!=', $user->id))
-                ->when(
-                    ! $canCoordinateReports,
-                    fn (Builder $query) => $query->whereHas('coordinatorApprovals'),
-                )
-                ->when(
-                    ! $canManageReports,
-                    fn (Builder $query) => $query->whereDoesntHave('coordinatorApprovals'),
-                )
+                ->awaitingReviewBy($user)
                 ->with(['requisition:id,number,requester_id', 'requisition.requester:id,name'])
                 ->withExists('coordinatorApprovals')
+                ->withSum('expenses', 'total_amount')
+                ->withCasts(['expenses_sum_total_amount' => 'decimal:2'])
                 ->orderBy('submitted_at')
                 ->orderBy('id')
                 ->get()
@@ -67,7 +57,9 @@ class AuthorizationController extends Controller
                     'sequence' => $report->sequence,
                     'requisition' => $report->requisition?->number,
                     'requester' => $report->requisition?->requester?->name,
+                    'submitted_at' => $report->submitted_at?->toIso8601String(),
                     'stage' => $report->currentApprovalStage()?->label(),
+                    'total' => $report->getAttribute('expenses_sum_total_amount') ?? '0.00',
                 ]) : [],
         ]);
     }

@@ -29,6 +29,7 @@ use App\Models\VehicleInspectionItem;
 use App\Services\Requisitions\CalculateRequisitionSettlement;
 use App\Services\Requisitions\CreateRequisition;
 use App\Services\Requisitions\UpdateRequisition;
+use App\Services\VehicleInspections\ListAssignedInspections;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -41,11 +42,15 @@ use Inertia\Response;
 
 class RequisitionController extends Controller
 {
+    /** How many requisitions each page of the list shows. */
+    private const PER_PAGE = 15;
+
     /**
-     * The requisitions in the chosen scope, newest first, and the options of the "new requisition" dialog.
-     * A scope the user cannot use falls back to their default one, so nothing outside the policy is listed.
+     * The requisitions in the chosen scope that match the search and the status, newest first, and the options of the
+     * "new requisition" dialog. A scope the user cannot use falls back to their default one, so nothing outside the
+     * policy is listed.
      */
-    public function index(Request $request, #[CurrentUser] User $user): Response
+    public function index(Request $request, #[CurrentUser] User $user, ListAssignedInspections $listAssignedInspections): Response
     {
         $scopes = RequisitionScope::availableFor($user);
         $scope = RequisitionScope::tryFrom($request->string('scope')->toString());
@@ -54,18 +59,26 @@ class RequisitionController extends Controller
             $scope = $scopes[0];
         }
 
-        $query = Requisition::query()->with(['project:id,code,name', 'requester:id,name']);
+        $search = $request->string('search')->trim()->limit(100, '')->toString();
+        $status = RequisitionStatus::tryFrom($request->string('status')->toString());
 
-        match ($scope) {
-            RequisitionScope::Own => $query->whereBelongsTo($user, 'requester'),
-            RequisitionScope::All => $query,
-        };
+        $query = Requisition::query()
+            ->when($scope === RequisitionScope::Own, fn (Builder $query) => $query->whereBelongsTo($user, 'requester'))
+            ->when($search !== '', fn (Builder $query) => $query->matching($search));
+
+        $statusCounts = (clone $query)->toBase()
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
 
         return Inertia::render('requisitions/index', [
             'requisitions' => $query
+                ->with(['project:id,code,name', 'requester:id,name'])
+                ->when($status, fn (Builder $query) => $query->where('status', $status))
                 ->latest('id')
-                ->get()
-                ->map(fn (Requisition $requisition): array => [
+                ->paginate(self::PER_PAGE)
+                ->appends($request->only(['scope', 'search', 'status']))
+                ->through(fn (Requisition $requisition): array => [
                     'id' => $requisition->id,
                     'number' => $requisition->number,
                     'status' => $requisition->status->value,
@@ -82,22 +95,17 @@ class RequisitionController extends Controller
                 fn (RequisitionScope $option): array => ['value' => $option->value, 'label' => $option->label()],
                 $scopes,
             ),
+            'filters' => ['search' => $search, 'status' => $status?->value],
+            'statuses' => array_map(
+                fn (RequisitionStatus $option): array => [
+                    'value' => $option->value,
+                    'label' => $option->label(),
+                    'count' => (int) $statusCounts->get($option->value, 0),
+                ],
+                RequisitionStatus::cases(),
+            ),
             'formOptions' => $this->formOptions($user),
-            'assignedInspections' => VehicleInspection::query()
-                ->where('inspector_id', $user->id)
-                ->whereNull('inspected_at')
-                ->whereHas('requisition', fn (Builder $requisitions) => $requisitions->whereIn('status', Requisition::StatusesAcceptingVehicleInspections))
-                ->with(['requisition:id,number,service_description,starts_on', 'vehicle:id,model,plate_number'])
-                ->oldest('id')
-                ->get()
-                ->map(fn (VehicleInspection $inspection): array => [
-                    'id' => $inspection->id,
-                    'requisition_id' => $inspection->requisition_id,
-                    'number' => $inspection->requisition?->number,
-                    'service_description' => $inspection->requisition?->service_description,
-                    'starts_on' => $inspection->requisition?->starts_on->toDateString(),
-                    'vehicle' => $inspection->vehicle?->only(['id', 'model', 'plate_number']),
-                ]),
+            'assignedInspections' => $listAssignedInspections->handle($user),
         ]);
     }
 

@@ -48,6 +48,23 @@ export type RequisitionScopeOption = {
     label: string;
 };
 
+/**
+ * What the list is narrowed to. The search looks in the folio, the service, the project and the requester.
+ */
+export type RequisitionFilters = {
+    search: string;
+    status: RequisitionStatus | null;
+};
+
+/**
+ * A status of the filter and how many requisitions of the scope and the search have it.
+ */
+export type RequisitionStatusOption = {
+    value: RequisitionStatus;
+    label: string;
+    count: number;
+};
+
 export type RequisitionListItem = {
     id: number;
     number: string;

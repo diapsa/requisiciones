@@ -89,6 +89,22 @@ class Requisition extends Model
     }
 
     /**
+     * Requisitions whose folio, service, project or requester contains the text.
+     *
+     * @param  Builder<Requisition>  $query
+     */
+    public function scopeMatching(Builder $query, string $text): void
+    {
+        $pattern = "%{$text}%";
+
+        $query->where(fn (Builder $matches) => $matches
+            ->whereLike('number', $pattern)
+            ->orWhereLike('service_description', $pattern)
+            ->orWhereHas('project', fn (Builder $project) => $project->whereLike('name', $pattern))
+            ->orWhereHas('requester', fn (Builder $requester) => $requester->whereLike('name', $pattern)));
+    }
+
+    /**
      * Sent requisitions waiting for the user's decision: the ones no coordinator has authorized yet for a coordinator,
      * the ones a coordinator already authorized for a manager, and all of them for an administrator.
      * Nobody is asked to decide on their own requisitions.

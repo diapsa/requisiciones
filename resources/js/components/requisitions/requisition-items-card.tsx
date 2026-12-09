@@ -67,7 +67,7 @@ export function RequisitionItemsCard({
     return (
         <Card>
             <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
-                <h3 className="font-semibold">Partidas</h3>
+                <h2 className="font-semibold">Partidas</h2>
                 {itemForm && (
                     <Button
                         type="button"
@@ -93,124 +93,75 @@ export function RequisitionItemsCard({
                         )}
                     </div>
                 ) : (
-                    <div className="overflow-x-auto">
-                        <table aria-label="Partidas" className="w-full text-sm">
-                            <thead className="border-b text-left text-xs tracking-wide text-muted-foreground uppercase">
-                                <tr>
-                                    <th
-                                        scope="col"
-                                        className="py-2 pr-4 font-medium"
-                                    >
-                                        Concepto
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        className="px-4 py-2 text-right font-medium"
-                                    >
-                                        Precio
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        className="px-4 py-2 text-right font-medium"
-                                    >
-                                        Cantidad
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        className="py-2 pl-4 text-right font-medium"
-                                    >
-                                        Importe
-                                    </th>
+                    <div className="@container">
+                        <ul aria-label="Partidas" className="divide-y border-y">
+                            {items.map((item) => (
+                                <li
+                                    key={item.id}
+                                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-3.5 text-sm @xl:flex"
+                                >
+                                    <div className="col-start-1 row-start-1 grid min-w-0 flex-1 gap-0.5 self-start @xl:self-center">
+                                        <p className="font-medium">
+                                            {item.expense_type}
+                                        </p>
+                                        <p className="text-xs wrap-anywhere text-muted-foreground">
+                                            {itemDetail(item)}
+                                        </p>
+                                    </div>
+                                    <p className="col-start-2 row-start-1 self-start text-right text-base font-semibold whitespace-nowrap tabular-nums @xl:order-2 @xl:w-28 @xl:self-center @xl:text-sm">
+                                        {formatCurrency(item.amount)}
+                                    </p>
+                                    <p className="text-xs whitespace-nowrap text-muted-foreground tabular-nums @xl:order-1 @xl:text-right @xl:text-sm">
+                                        {formatNumber(item.quantity)}{' '}
+                                        {formatUnit(
+                                            item.unit,
+                                            Number(item.quantity),
+                                        )}{' '}
+                                        × {formatCurrency(item.unit_price)}
+                                    </p>
                                     {itemForm && (
-                                        <th
-                                            scope="col"
-                                            className="w-px py-2 pl-2"
-                                        >
-                                            <span className="sr-only">
-                                                Acciones
-                                            </span>
-                                        </th>
+                                        <div className="-mr-2 flex justify-end gap-1 @xl:order-3">
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon"
+                                                onClick={() =>
+                                                    openDialog(item.id)
+                                                }
+                                                aria-haspopup="dialog"
+                                            >
+                                                <Pencil />
+                                                <span className="sr-only">
+                                                    Editar {item.expense_type}
+                                                </span>
+                                            </Button>
+                                            <DeleteCatalogItemDialog
+                                                itemName={
+                                                    item.expense_type ??
+                                                    'la partida'
+                                                }
+                                                description="La partida se quitará y el total se recalculará."
+                                                form={destroy.form({
+                                                    requisition: requisitionId,
+                                                    item: item.id,
+                                                })}
+                                            />
+                                        </div>
                                     )}
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y">
-                                {items.map((item) => (
-                                    <tr key={item.id}>
-                                        <td className="py-3 pr-4">
-                                            <div className="font-medium">
-                                                {item.expense_type}
-                                            </div>
-                                            <div className="text-xs wrap-anywhere text-muted-foreground">
-                                                {itemDetail(item)}
-                                            </div>
-                                        </td>
-                                        <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
-                                            {formatCurrency(item.unit_price)}
-                                        </td>
-                                        <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
-                                            {formatNumber(item.quantity)}{' '}
-                                            <span className="text-xs text-muted-foreground">
-                                                {formatUnit(
-                                                    item.unit,
-                                                    Number(item.quantity),
-                                                )}
-                                            </span>
-                                        </td>
-                                        <td className="py-3 pl-4 text-right font-medium whitespace-nowrap tabular-nums">
-                                            {formatCurrency(item.amount)}
-                                        </td>
-                                        {itemForm && (
-                                            <td className="py-2 pl-2">
-                                                <div className="flex justify-end gap-1">
-                                                    <Button
-                                                        type="button"
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        onClick={() =>
-                                                            openDialog(item.id)
-                                                        }
-                                                        aria-haspopup="dialog"
-                                                    >
-                                                        <Pencil />
-                                                        <span className="sr-only">
-                                                            Editar{' '}
-                                                            {item.expense_type}
-                                                        </span>
-                                                    </Button>
-                                                    <DeleteCatalogItemDialog
-                                                        itemName={
-                                                            item.expense_type ??
-                                                            'la partida'
-                                                        }
-                                                        description="La partida se quitará y el total se recalculará."
-                                                        form={destroy.form({
-                                                            requisition:
-                                                                requisitionId,
-                                                            item: item.id,
-                                                        })}
-                                                    />
-                                                </div>
-                                            </td>
-                                        )}
-                                    </tr>
-                                ))}
-                            </tbody>
-                            <tfoot className="border-t">
-                                <tr>
-                                    <th
-                                        scope="row"
-                                        colSpan={3}
-                                        className="py-3 pr-4 text-right font-medium"
-                                    >
-                                        Total
-                                    </th>
-                                    <td className="py-3 pl-4 text-right text-base font-semibold whitespace-nowrap tabular-nums">
-                                        {formatCurrency(total)}
-                                    </td>
-                                    {itemForm && <td />}
-                                </tr>
-                            </tfoot>
-                        </table>
+                                </li>
+                            ))}
+                        </ul>
+                        <p className="flex items-baseline justify-between pt-4">
+                            <span className="text-sm text-muted-foreground">
+                                Total de{' '}
+                                {items.length === 1
+                                    ? '1 partida'
+                                    : `${items.length} partidas`}
+                            </span>
+                            <span className="text-xl font-semibold tracking-tight tabular-nums">
+                                {formatCurrency(total)}
+                            </span>
+                        </p>
                     </div>
                 )}
             </CardContent>

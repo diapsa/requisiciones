@@ -39,7 +39,7 @@ export function RequisitionApprovalsCard({
     return (
         <Card>
             <CardHeader>
-                <h3 className="font-semibold">Autorizaciones</h3>
+                <h2 className="font-semibold">Autorizaciones</h2>
             </CardHeader>
             <CardContent>
                 <ol className="grid gap-4">

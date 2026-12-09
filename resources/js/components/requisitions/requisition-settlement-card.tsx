@@ -14,6 +14,7 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
 import { formatCurrency, formatDate } from '@/lib/catalogs';
 import type { PaymentMethod, RequisitionSettlement } from '@/types';
 
@@ -45,7 +46,7 @@ export function RequisitionSettlementCard({
     return (
         <Card>
             <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
-                <h3 className="font-semibold">Liquidación</h3>
+                <h2 className="font-semibold">Liquidación</h2>
                 {canClose && (
                     <CloseSettlementDialog
                         key={pending}
@@ -164,7 +165,10 @@ function CloseSettlementDialog({
             <DialogTrigger asChild>
                 <Button type="button">{action}</Button>
             </DialogTrigger>
-            <DialogContent className="scrollbar-subtle max-h-[90vh] overflow-y-auto sm:max-w-lg">
+            <DialogContent
+                keepOpenOnOutsideClick
+                className="scrollbar-subtle max-h-[90vh] overflow-y-auto sm:max-w-lg"
+            >
                 <DialogHeader>
                     <DialogTitle>{action}</DialogTitle>
                     <DialogDescription>
@@ -318,6 +322,7 @@ function CloseSettlementDialog({
                                 className="justify-self-end"
                                 disabled={processing}
                             >
+                                {processing && <Spinner />}
                                 {action}
                             </Button>
                         </>

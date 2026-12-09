@@ -16,7 +16,9 @@ export type ExpenseReportReviewItem = {
     sequence: number;
     requisition: string | null;
     requester: string | null;
+    submitted_at: string | null;
     stage: string | null;
+    total: string;
 };
 
 export type ReceiptType = 'cfdi_invoice' | 'non_fiscal_receipt' | 'no_receipt';

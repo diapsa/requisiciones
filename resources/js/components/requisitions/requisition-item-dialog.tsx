@@ -23,6 +23,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { Spinner } from '@/components/ui/spinner';
 import { formatCurrency, formatNumber, formatUnit } from '@/lib/catalogs';
 import { cn } from '@/lib/utils';
 import type {
@@ -66,7 +67,10 @@ export function RequisitionItemDialog({
 }) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-2xl">
+            <DialogContent
+                keepOpenOnOutsideClick
+                className="gap-0 overflow-hidden p-0 sm:max-w-2xl"
+            >
                 <DialogHeader className="flex-row items-center gap-4 border-b px-6 py-5 text-left">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-orange/15 text-brand-navy dark:text-brand-orange">
                         <ReceiptText className="size-5" />
@@ -126,7 +130,7 @@ function ItemForm({
         >
             {({ processing, errors }) => (
                 <>
-                    <div className="scrollbar-subtle grid max-h-[calc(100dvh-13rem)] gap-5 overflow-y-auto px-6 py-5">
+                    <div className="scrollbar-subtle grid max-h-[calc(100dvh-17rem)] gap-5 overflow-y-auto px-6 py-5 sm:max-h-[calc(100dvh-13rem)]">
                         <div className="grid gap-2">
                             <Label htmlFor="item-expense-type">
                                 Tipo de gasto
@@ -144,6 +148,11 @@ function ItemForm({
                                     aria-invalid={Boolean(
                                         errors.expense_type_id,
                                     )}
+                                    aria-describedby={
+                                        errors.expense_type_id
+                                            ? 'item-expense-type-error'
+                                            : undefined
+                                    }
                                 >
                                     <SelectValue placeholder="Elige el tipo de gasto" />
                                 </SelectTrigger>
@@ -158,7 +167,10 @@ function ItemForm({
                                     ))}
                                 </SelectContent>
                             </Select>
-                            <InputError message={errors.expense_type_id} />
+                            <InputError
+                                id="item-expense-type-error"
+                                message={errors.expense_type_id}
+                            />
                         </div>
 
                         {expenseType && (
@@ -192,6 +204,7 @@ function ItemForm({
                                 type="submit"
                                 disabled={processing || !expenseType}
                             >
+                                {processing && <Spinner />}
                                 {item ? 'Guardar cambios' : 'Agregar partida'}
                             </Button>
                         </div>
@@ -328,7 +341,9 @@ function MethodFields({
                         name="quantity"
                         label={quantityLabel(expenseType.default_unit)}
                         hint={quantityHints[expenseType.code]}
-                        defaultValue={item ? formatNumber(item.quantity) : '1'}
+                        defaultValue={
+                            item ? String(Number(item.quantity)) : '1'
+                        }
                         step="0.01"
                         error={errors.quantity}
                         disabled={disabled}
@@ -393,6 +408,9 @@ function FuelFields({
                         id="item-vehicle"
                         className="w-full"
                         aria-invalid={Boolean(errors.vehicle_id)}
+                        aria-describedby={
+                            errors.vehicle_id ? 'item-vehicle-error' : undefined
+                        }
                     >
                         <SelectValue placeholder="Elige el vehículo" />
                     </SelectTrigger>
@@ -416,7 +434,10 @@ function FuelFields({
                         litro
                     </p>
                 )}
-                <InputError message={errors.vehicle_id} />
+                <InputError
+                    id="item-vehicle-error"
+                    message={errors.vehicle_id}
+                />
             </div>
             <TextField
                 name="origin"
@@ -512,8 +533,9 @@ function TextField({
                 maxLength={255}
                 disabled={disabled}
                 aria-invalid={Boolean(error)}
+                aria-describedby={error ? `${id}-error` : undefined}
             />
-            <InputError message={error} />
+            <InputError id={`${id}-error`} message={error} />
         </div>
     );
 }
@@ -554,9 +576,18 @@ function NumberField({
                 required
                 disabled={disabled}
                 aria-invalid={Boolean(error)}
+                aria-describedby={
+                    [hint && `${id}-hint`, error && `${id}-error`]
+                        .filter(Boolean)
+                        .join(' ') || undefined
+                }
             />
-            {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-            <InputError message={error} />
+            {hint && (
+                <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+                    {hint}
+                </p>
+            )}
+            <InputError id={`${id}-error`} message={error} />
         </div>
     );
 }
@@ -601,6 +632,7 @@ function PriceField({
                     required
                     disabled={disabled}
                     aria-invalid={Boolean(error)}
+                    aria-describedby={error ? `${id}-error` : undefined}
                     className="pl-6"
                 />
             </div>
@@ -620,7 +652,7 @@ function PriceField({
                     ))}
                 </div>
             )}
-            <InputError message={error} />
+            <InputError id={`${id}-error`} message={error} />
         </div>
     );
 }

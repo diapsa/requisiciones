@@ -50,7 +50,7 @@ export function ExpensesCard({
     return (
         <Card>
             <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
-                <h3 className="font-semibold">Gastos</h3>
+                <h2 className="font-semibold">Gastos</h2>
                 {expenseForm && expenses.length > 0 && (
                     <Button
                         type="button"
@@ -87,165 +87,111 @@ export function ExpensesCard({
                         )}
                     </div>
                 ) : (
-                    <div className="overflow-x-auto">
-                        <table aria-label="Gastos" className="w-full text-sm">
-                            <thead className="text-left text-xs tracking-wide text-muted-foreground uppercase">
-                                <tr>
-                                    <th
-                                        scope="col"
-                                        className="py-2 pr-4 font-medium"
-                                    >
-                                        Fecha
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        className="px-4 py-2 font-medium"
-                                    >
-                                        Concepto
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        className="px-4 py-2 font-medium"
-                                    >
-                                        Comprobante
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        className="py-2 pl-4 text-right font-medium"
-                                    >
-                                        Total
-                                    </th>
-                                    {expenseForm && (
-                                        <th
-                                            scope="col"
-                                            className="w-px py-2 pl-2"
-                                        >
-                                            <span className="sr-only">
-                                                Acciones
+                    <div className="@container">
+                        <ul aria-label="Gastos" className="divide-y border-y">
+                            {expenses.map((expense) => (
+                                <li
+                                    key={expense.id}
+                                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3.5 text-sm @2xl:flex"
+                                >
+                                    <div className="col-start-1 row-start-1 grid min-w-0 flex-1 gap-0.5 self-start @2xl:self-center">
+                                        <p className="font-medium wrap-anywhere">
+                                            {expense.vendor_name}
+                                        </p>
+                                        <p className="text-xs wrap-anywhere text-muted-foreground">
+                                            <span className="whitespace-nowrap">
+                                                {formatDate(
+                                                    expense.incurred_on,
+                                                )}
                                             </span>
-                                        </th>
-                                    )}
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y">
-                                {expenses.map((expense) => (
-                                    <tr key={expense.id} className="align-top">
-                                        <td className="py-3 pr-4 whitespace-nowrap">
-                                            {formatDate(expense.incurred_on)}
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <div className="font-medium wrap-anywhere">
-                                                {expense.vendor_name}
-                                            </div>
-                                            <div className="text-xs wrap-anywhere text-muted-foreground">
-                                                {expenseDetail(expense)}
-                                            </div>
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <Badge
-                                                    variant="outline"
-                                                    className={cn(
-                                                        'border-transparent',
-                                                        receiptTones[
-                                                            expense.receipt_type
-                                                        ],
-                                                    )}
-                                                >
-                                                    {expense.receipt_type_label}
-                                                </Badge>
-                                                {expense.has_receipt && (
-                                                    <FileLink
-                                                        href={
-                                                            file({
-                                                                expenseReport:
-                                                                    expenseReportId,
-                                                                expense:
-                                                                    expense.id,
-                                                                file: 'receipt',
-                                                            }).url
-                                                        }
-                                                        icon={FileText}
-                                                        label="Ver"
-                                                    />
-                                                )}
-                                                {expense.has_xml && (
-                                                    <FileLink
-                                                        href={
-                                                            file({
-                                                                expenseReport:
-                                                                    expenseReportId,
-                                                                expense:
-                                                                    expense.id,
-                                                                file: 'xml',
-                                                            }).url
-                                                        }
-                                                        icon={FileCode2}
-                                                        label="XML"
-                                                    />
-                                                )}
-                                            </div>
-                                        </td>
-                                        <td className="py-3 pl-4 text-right font-medium whitespace-nowrap tabular-nums">
-                                            {formatCurrency(
-                                                expense.total_amount,
+                                            {' · '}
+                                            {expenseDetail(expense)}
+                                        </p>
+                                    </div>
+                                    <p className="col-start-2 row-start-1 self-start text-right text-base font-semibold whitespace-nowrap tabular-nums @2xl:order-2 @2xl:w-28 @2xl:self-center @2xl:text-sm">
+                                        {formatCurrency(expense.total_amount)}
+                                    </p>
+                                    <div className="col-start-1 row-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 @2xl:order-1 @2xl:w-56 @2xl:shrink-0">
+                                        <Badge
+                                            variant="outline"
+                                            className={cn(
+                                                'border-transparent',
+                                                receiptTones[
+                                                    expense.receipt_type
+                                                ],
                                             )}
-                                        </td>
-                                        {expenseForm && (
-                                            <td className="py-2 pl-2">
-                                                <div className="flex justify-end gap-1">
-                                                    <Button
-                                                        type="button"
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        onClick={() =>
-                                                            openDialog(
-                                                                expense.id,
-                                                            )
-                                                        }
-                                                        aria-haspopup="dialog"
-                                                    >
-                                                        <Pencil />
-                                                        <span className="sr-only">
-                                                            Editar{' '}
-                                                            {
-                                                                expense.vendor_name
-                                                            }
-                                                        </span>
-                                                    </Button>
-                                                    <DeleteCatalogItemDialog
-                                                        itemName={
-                                                            expense.vendor_name
-                                                        }
-                                                        description="El gasto y sus archivos se quitarán de la comprobación."
-                                                        form={destroy.form({
-                                                            expenseReport:
-                                                                expenseReportId,
-                                                            expense: expense.id,
-                                                        })}
-                                                    />
-                                                </div>
-                                            </td>
+                                        >
+                                            {expense.receipt_type_label}
+                                        </Badge>
+                                        {expense.has_receipt && (
+                                            <FileLink
+                                                href={
+                                                    file({
+                                                        expenseReport:
+                                                            expenseReportId,
+                                                        expense: expense.id,
+                                                        file: 'receipt',
+                                                    }).url
+                                                }
+                                                icon={FileText}
+                                                label="Ver"
+                                                description={`Ver comprobante de ${expense.vendor_name}`}
+                                            />
                                         )}
-                                    </tr>
-                                ))}
-                            </tbody>
-                            <tfoot className="border-t">
-                                <tr>
-                                    <th
-                                        scope="row"
-                                        colSpan={3}
-                                        className="py-3 pr-4 text-right font-medium"
-                                    >
-                                        Total de esta comprobación
-                                    </th>
-                                    <td className="py-3 pl-4 text-right text-base font-semibold whitespace-nowrap tabular-nums">
-                                        {formatCurrency(total)}
-                                    </td>
-                                    {expenseForm && <td />}
-                                </tr>
-                            </tfoot>
-                        </table>
+                                        {expense.has_xml && (
+                                            <FileLink
+                                                href={
+                                                    file({
+                                                        expenseReport:
+                                                            expenseReportId,
+                                                        expense: expense.id,
+                                                        file: 'xml',
+                                                    }).url
+                                                }
+                                                icon={FileCode2}
+                                                label="XML"
+                                                description={`XML de ${expense.vendor_name}`}
+                                            />
+                                        )}
+                                    </div>
+                                    {expenseForm && (
+                                        <div className="col-start-2 row-start-2 -mr-2 flex justify-end gap-1 @2xl:order-3">
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon"
+                                                onClick={() =>
+                                                    openDialog(expense.id)
+                                                }
+                                                aria-haspopup="dialog"
+                                            >
+                                                <Pencil />
+                                                <span className="sr-only">
+                                                    Editar {expense.vendor_name}
+                                                </span>
+                                            </Button>
+                                            <DeleteCatalogItemDialog
+                                                itemName={expense.vendor_name}
+                                                description="El gasto y sus archivos se quitarán de la comprobación."
+                                                form={destroy.form({
+                                                    expenseReport:
+                                                        expenseReportId,
+                                                    expense: expense.id,
+                                                })}
+                                            />
+                                        </div>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pt-4">
+                            <p className="text-sm text-muted-foreground">
+                                Total de esta comprobación
+                            </p>
+                            <p className="text-2xl font-semibold tracking-tight tabular-nums">
+                                {formatCurrency(total)}
+                            </p>
+                        </div>
                     </div>
                 )}
             </CardContent>
@@ -282,17 +228,20 @@ function FileLink({
     href,
     icon: Icon,
     label,
+    description,
 }: {
     href: string;
     icon: typeof FileText;
     label: string;
+    description: string;
 }) {
     return (
         <a
             href={href}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 text-xs font-medium text-brand-navy underline-offset-4 hover:underline dark:text-brand-orange"
+            aria-label={description}
+            className="inline-flex min-h-6 items-center gap-1 text-xs font-medium text-brand-navy underline-offset-4 hover:underline dark:text-brand-orange"
         >
             <Icon className="size-3.5" />
             {label}

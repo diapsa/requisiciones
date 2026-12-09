@@ -7,6 +7,7 @@ use App\Enums\ApprovalStage;
 use App\Enums\ExpenseReportStatus;
 use App\Enums\RequisitionStatus;
 use App\Enums\Role;
+use App\Models\Expense;
 use App\Models\ExpenseReport;
 use App\Models\Requisition;
 use App\Models\User;
@@ -97,6 +98,8 @@ class AuthorizationControllerTest extends TestCase
         $first = ExpenseReport::factory()->for($this->waitingForCoordinator)->create([
             'status' => ExpenseReportStatus::Submitted,
         ]);
+        Expense::factory()->for($first)->create(['line_number' => 1, 'total_amount' => '250.00']);
+        Expense::factory()->for($first)->create(['line_number' => 2, 'total_amount' => '100.50']);
         $second = ExpenseReport::factory()->for($this->waitingForManager)->create([
             'status' => ExpenseReportStatus::Submitted,
         ]);
@@ -124,6 +127,7 @@ class AuthorizationControllerTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->has('expenseReports', 1)
                 ->where('expenseReports.0.id', $first->id)
+                ->where('expenseReports.0.total', '350.50')
                 ->where('expenseReports.0.stage', 'Coordinador'));
 
         $this->actingAs($this->manager)->get(route('authorizations.index'))
