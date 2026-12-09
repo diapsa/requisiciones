@@ -23,7 +23,7 @@ class VehicleControllerTest extends TestCase
         $this->get(route('vehicles.index'))->assertRedirect(route('login'));
     }
 
-    public function test_forbids_users_without_the_manage_catalogs_permission(): void
+    public function test_forbids_a_requester(): void
     {
         $user = $this->userWithRole('requester');
 
@@ -31,6 +31,20 @@ class VehicleControllerTest extends TestCase
         $this->actingAs($user)->post(route('vehicles.store'), $this->validPayload())->assertForbidden();
 
         $this->assertDatabaseCount('vehicles', 0);
+    }
+
+    public function test_a_coordinator_sees_the_vehicles_but_does_not_change_the_catalog(): void
+    {
+        $coordinator = $this->userWithRole('coordinator');
+        $vehicle = Vehicle::factory()->create();
+
+        $this->actingAs($coordinator)->get(route('vehicles.index'))->assertOk();
+        $this->actingAs($coordinator)->post(route('vehicles.store'), $this->validPayload())->assertForbidden();
+        $this->actingAs($coordinator)->put(route('vehicles.update', $vehicle), $this->validPayload())->assertForbidden();
+        $this->actingAs($coordinator)->delete(route('vehicles.destroy', $vehicle))->assertForbidden();
+
+        $this->assertModelExists($vehicle);
+        $this->assertDatabaseCount('vehicles', 1);
     }
 
     public function test_lists_active_vehicles_first_with_how_many_requisitions_use_each(): void

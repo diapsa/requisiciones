@@ -1,4 +1,4 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { ChevronRight, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import {
@@ -21,7 +21,13 @@ import { index } from '@/routes/vehicles';
 import { index as maintenances } from '@/routes/vehicles/maintenances';
 import type { Vehicle } from '@/types';
 
+/**
+ * Coordinators and managers come here for the maintenance and the inspections of each vehicle;
+ * only whoever manages the catalogs adds, edits or deletes vehicles.
+ */
 export default function VehiclesIndex({ vehicles }: { vehicles: Vehicle[] }) {
+    const { auth } = usePage().props;
+    const canManageCatalogs = auth.permissions.includes('manage catalogs');
     const [editingVehicleId, setEditingVehicleId] = useState<number | null>(
         null,
     );
@@ -36,27 +42,35 @@ export default function VehiclesIndex({ vehicles }: { vehicles: Vehicle[] }) {
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <PageHeader
                     title="Vehículos"
-                    description="Unidades para calcular la gasolina de los traslados con su tanque y rendimiento."
+                    description="Unidades de la empresa con su mantenimiento, sus revisiones y el tanque y rendimiento para calcular la gasolina."
                 />
 
-                <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
+                <div
+                    className={
+                        canManageCatalogs
+                            ? 'grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]'
+                            : 'min-w-0'
+                    }
+                >
                     <VehicleList
                         vehicles={vehicles}
                         editingVehicleId={editingVehicleId}
-                        onEdit={setEditingVehicleId}
+                        onEdit={canManageCatalogs ? setEditingVehicleId : null}
                     />
-                    <VehicleForm
-                        key={editingVehicle?.id ?? 'create'}
-                        vehicle={editingVehicle}
-                        onCancel={() => setEditingVehicleId(null)}
-                        onSaved={() =>
-                            setEditingVehicleId((currentId) =>
-                                currentId === editingVehicle?.id
-                                    ? null
-                                    : currentId,
-                            )
-                        }
-                    />
+                    {canManageCatalogs && (
+                        <VehicleForm
+                            key={editingVehicle?.id ?? 'create'}
+                            vehicle={editingVehicle}
+                            onCancel={() => setEditingVehicleId(null)}
+                            onSaved={() =>
+                                setEditingVehicleId((currentId) =>
+                                    currentId === editingVehicle?.id
+                                        ? null
+                                        : currentId,
+                                )
+                            }
+                        />
+                    )}
                 </div>
             </div>
         </>
@@ -109,7 +123,8 @@ function VehicleList({
 }: {
     vehicles: Vehicle[];
     editingVehicleId: number | null;
-    onEdit: (vehicleId: number) => void;
+    /** Null when the vehicles can only be looked at, without editing or deleting them. */
+    onEdit: ((vehicleId: number) => void) | null;
 }) {
     return (
         <div className="overflow-x-auto rounded-xl border bg-card">
@@ -151,9 +166,11 @@ function VehicleList({
                             >
                                 Requisiciones
                             </th>
-                            <th scope="col" className="w-px px-4 py-3">
-                                <span className="sr-only">Acciones</span>
-                            </th>
+                            {onEdit && (
+                                <th scope="col" className="w-px px-4 py-3">
+                                    <span className="sr-only">Acciones</span>
+                                </th>
+                            )}
                         </tr>
                     </thead>
                     <tbody className="divide-y">
@@ -197,35 +214,40 @@ function VehicleList({
                                 <td className="px-4 py-3 text-right tabular-nums">
                                     {vehicle.requisitions_count}
                                 </td>
-                                <td className="px-4 py-2">
-                                    <div className="flex justify-end gap-1">
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="icon"
-                                            aria-controls="vehicle-form"
-                                            onClick={() => onEdit(vehicle.id)}
-                                        >
-                                            <Pencil />
-                                            <span className="sr-only">
-                                                Editar {vehicle.model}
-                                            </span>
-                                        </Button>
-                                        <DeleteCatalogItemDialog
-                                            itemName={vehicle.model}
-                                            description="El vehículo se borrará del catálogo. Esta acción no se puede deshacer."
-                                            form={destroy.form(vehicle)}
-                                            blockedReason={
-                                                vehicle.requisitions_count > 0
-                                                    ? `No se puede eliminar: aparece en ${formatRequisitionCount(vehicle.requisitions_count)}. Desactívalo en su lugar.`
-                                                    : vehicle.maintenances_count >
-                                                        0
-                                                      ? 'No se puede eliminar: tiene mantenimientos registrados. Desactívalo en su lugar.'
-                                                      : undefined
-                                            }
-                                        />
-                                    </div>
-                                </td>
+                                {onEdit && (
+                                    <td className="px-4 py-2">
+                                        <div className="flex justify-end gap-1">
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon"
+                                                aria-controls="vehicle-form"
+                                                onClick={() =>
+                                                    onEdit(vehicle.id)
+                                                }
+                                            >
+                                                <Pencil />
+                                                <span className="sr-only">
+                                                    Editar {vehicle.model}
+                                                </span>
+                                            </Button>
+                                            <DeleteCatalogItemDialog
+                                                itemName={vehicle.model}
+                                                description="El vehículo se borrará del catálogo. Esta acción no se puede deshacer."
+                                                form={destroy.form(vehicle)}
+                                                blockedReason={
+                                                    vehicle.requisitions_count >
+                                                    0
+                                                        ? `No se puede eliminar: aparece en ${formatRequisitionCount(vehicle.requisitions_count)}. Desactívalo en su lugar.`
+                                                        : vehicle.maintenances_count >
+                                                            0
+                                                          ? 'No se puede eliminar: tiene mantenimientos registrados. Desactívalo en su lugar.'
+                                                          : undefined
+                                                }
+                                            />
+                                        </div>
+                                    </td>
+                                )}
                             </tr>
                         ))}
                     </tbody>

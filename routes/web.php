@@ -32,6 +32,7 @@ use App\Http\Controllers\VehicleInspectionArrivalController;
 use App\Http\Controllers\VehicleInspectionAssignmentController;
 use App\Http\Controllers\VehicleInspectionController;
 use App\Http\Controllers\VehicleInspectionDestinationController;
+use App\Http\Controllers\VehicleInspectionHistoryController;
 use App\Http\Controllers\VehicleInspectionPhotoController;
 use App\Http\Controllers\VehicleMaintenanceController;
 use App\Http\Controllers\VehicleMaintenanceReceiptController;
@@ -81,13 +82,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('departments', DepartmentController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::resource('business-units', BusinessUnitController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::resource('projects', ProjectController::class)->only(['index', 'store', 'update', 'destroy']);
-        Route::resource('vehicles', VehicleController::class)->only(['index', 'store', 'update', 'destroy']);
-        Route::resource('vehicles.maintenances', VehicleMaintenanceController::class)->only(['index', 'store', 'update', 'destroy'])->scoped();
-        Route::get('vehicles/{vehicle}/maintenances/{maintenance}/receipt', [VehicleMaintenanceReceiptController::class, 'show'])->scopeBindings()->name('vehicles.maintenances.receipt');
-        Route::resource('vehicles.scheduled-services', ScheduledServiceController::class)->only(['store', 'update', 'destroy'])->scoped();
+        Route::resource('vehicles', VehicleController::class)->only(['store', 'update', 'destroy']);
         Route::resource('expense-types', ExpenseTypeController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::resource('expense-rates', ExpenseRateController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::resource('bank-accounts', BankAccountController::class)->only(['index', 'store', 'update', 'destroy']);
+    });
+
+    Route::middleware('can:manage vehicle maintenances')->group(function () {
+        Route::get('vehicles', [VehicleController::class, 'index'])->name('vehicles.index');
+        Route::get('vehicles/{vehicle}/inspections', [VehicleInspectionHistoryController::class, 'index'])->name('vehicles.inspections.index');
+        Route::resource('vehicles.maintenances', VehicleMaintenanceController::class)->only(['index', 'store', 'update', 'destroy'])->scoped();
+        Route::get('vehicles/{vehicle}/maintenances/{maintenance}/receipt', [VehicleMaintenanceReceiptController::class, 'show'])->scopeBindings()->name('vehicles.maintenances.receipt');
+        Route::resource('vehicles.scheduled-services', ScheduledServiceController::class)->only(['store', 'update', 'destroy'])->scoped();
     });
 
     Route::middleware('can:manage users')->group(function () {

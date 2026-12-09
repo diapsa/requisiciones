@@ -57,7 +57,7 @@ class DashboardController extends Controller
             'attentionTotal' => $attention->count(),
             'assignedInspections' => $listAssignedInspections->handle($user),
             'pendingArrivals' => $listPendingArrivals->handle($user),
-            'dueServices' => $user->can('manage catalogs') ? $listDueServices->handle() : [],
+            'dueServices' => $user->can('manage vehicle maintenances') ? $listDueServices->handle() : [],
             'recentRequisitions' => $this->recentRequisitions($user),
             'approvals' => Gate::any(['approve team requisitions', 'approve requisitions'])
                 ? $this->approvals($user)

@@ -16,7 +16,7 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
  * Doing the service starts over, because what was already emailed is kept with the last time it was done.
  */
 #[Signature('vehicles:notify-due-services')]
-#[Description('Email whoever manages the catalogs about the vehicle services that are close or overdue')]
+#[Description('Email whoever looks after the vehicle maintenances about the services that are close or overdue')]
 class NotifyDueServices extends Command
 {
     public function handle(ListDueServices $listDueServices): int
@@ -70,7 +70,7 @@ class NotifyDueServices extends Command
     {
         $isSent = false;
 
-        foreach (User::permission('manage catalogs')->whereNotNull('email_verified_at')->get() as $user) {
+        foreach (User::permission('manage vehicle maintenances')->whereNotNull('email_verified_at')->get() as $user) {
             try {
                 $user->notify($notification);
                 $isSent = true;

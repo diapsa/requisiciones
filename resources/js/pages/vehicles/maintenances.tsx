@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { MaintenanceFormDialog } from '@/components/vehicles/maintenance-form-dialog';
 import { ScheduledServiceFormDialog } from '@/components/vehicles/scheduled-service-form-dialog';
 import { ScheduledServiceList } from '@/components/vehicles/scheduled-service-list';
+import { VehicleTabs } from '@/components/vehicles/vehicle-tabs';
 import { formatCurrency, formatDate } from '@/lib/catalogs';
 import { index as vehiclesIndex } from '@/routes/vehicles';
 import { index } from '@/routes/vehicles/maintenances';
@@ -81,6 +82,7 @@ export default function VehicleMaintenances({
                         Registrar mantenimiento
                     </Button>
                 </PageHeader>
+                <VehicleTabs vehicleId={vehicle.id} />
 
                 <section
                     aria-labelledby="scheduled-services-title"

@@ -118,14 +118,38 @@ class VehicleMaintenanceControllerTest extends TestCase
         ];
     }
 
-    public function test_only_who_manages_the_catalogs_sees_or_changes_the_maintenances(): void
+    #[DataProvider('rolesLookingAfterTheVehicles')]
+    public function test_managers_and_coordinators_also_register_maintenances(Role $role): void
     {
-        $manager = User::factory()->create()->assignRole(Role::Manager);
+        $user = User::factory()->create()->assignRole($role);
+
+        $this->actingAs($user)
+            ->post(route('vehicles.maintenances.store', $this->vehicle), $this->validPayload())
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('vehicles.maintenances.index', $this->vehicle));
+
+        $this->assertTrue($this->vehicle->maintenances()->sole()->registeredBy?->is($user));
+    }
+
+    /**
+     * @return array<string, array{Role}>
+     */
+    public static function rolesLookingAfterTheVehicles(): array
+    {
+        return [
+            'manager' => [Role::Manager],
+            'coordinator' => [Role::Coordinator],
+        ];
+    }
+
+    public function test_a_requester_does_not_see_or_change_the_maintenances(): void
+    {
+        $requester = User::factory()->create()->assignRole(Role::Requester);
         $maintenance = VehicleMaintenance::factory()->for($this->vehicle)->create();
 
-        $this->actingAs($manager)->get(route('vehicles.maintenances.index', $this->vehicle))->assertForbidden();
-        $this->actingAs($manager)->post(route('vehicles.maintenances.store', $this->vehicle), $this->validPayload())->assertForbidden();
-        $this->actingAs($manager)->delete(route('vehicles.maintenances.destroy', [$this->vehicle, $maintenance]))->assertForbidden();
+        $this->actingAs($requester)->get(route('vehicles.maintenances.index', $this->vehicle))->assertForbidden();
+        $this->actingAs($requester)->post(route('vehicles.maintenances.store', $this->vehicle), $this->validPayload())->assertForbidden();
+        $this->actingAs($requester)->delete(route('vehicles.maintenances.destroy', [$this->vehicle, $maintenance]))->assertForbidden();
 
         $this->actingAs($this->admin)
             ->delete(route('vehicles.maintenances.destroy', [Vehicle::factory()->create(), $maintenance]))

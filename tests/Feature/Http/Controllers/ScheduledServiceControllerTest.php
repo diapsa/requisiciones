@@ -106,13 +106,16 @@ class ScheduledServiceControllerTest extends TestCase
         ];
     }
 
-    public function test_only_who_manages_the_catalogs_changes_the_services_of_each_vehicle(): void
+    public function test_a_coordinator_schedules_services_and_a_requester_does_not(): void
     {
-        $manager = User::factory()->create()->assignRole(Role::Manager);
-        $service = ScheduledService::factory()->for($this->vehicle)->create();
+        $this->actingAs(User::factory()->create()->assignRole(Role::Coordinator))
+            ->post(route('vehicles.scheduled-services.store', $this->vehicle), $this->validPayload())
+            ->assertSessionHasNoErrors();
+        $service = $this->vehicle->scheduledServices()->sole();
+        $requester = User::factory()->create()->assignRole(Role::Requester);
 
-        $this->actingAs($manager)->post(route('vehicles.scheduled-services.store', $this->vehicle), $this->validPayload())->assertForbidden();
-        $this->actingAs($manager)->delete(route('vehicles.scheduled-services.destroy', [$this->vehicle, $service]))->assertForbidden();
+        $this->actingAs($requester)->post(route('vehicles.scheduled-services.store', $this->vehicle), $this->validPayload())->assertForbidden();
+        $this->actingAs($requester)->delete(route('vehicles.scheduled-services.destroy', [$this->vehicle, $service]))->assertForbidden();
         $this->actingAs($this->admin)
             ->delete(route('vehicles.scheduled-services.destroy', [Vehicle::factory()->create(), $service]))
             ->assertNotFound();
@@ -206,7 +209,7 @@ class ScheduledServiceControllerTest extends TestCase
         $this->assertDatabaseCount('vehicle_maintenances', 0);
     }
 
-    public function test_the_catalog_and_the_panel_warn_the_administrator_about_active_vehicles(): void
+    public function test_the_vehicles_and_the_panel_warn_whoever_looks_after_them_about_active_vehicles(): void
     {
         $this->overdueService($this->vehicle);
         $this->overdueService(Vehicle::factory()->create(['model' => 'Sold', 'is_active' => false]));
@@ -227,7 +230,11 @@ class ScheduledServiceControllerTest extends TestCase
                 ->where('dueServices.0.id', $this->vehicle->id)
                 ->where('dueServices.0.service_warnings.0.status', 'overdue'));
 
-        $this->actingAs(User::factory()->create()->assignRole(Role::Manager))
+        $this->actingAs(User::factory()->create()->assignRole(Role::Coordinator))
+            ->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page->has('dueServices', 1));
+
+        $this->actingAs(User::factory()->create()->assignRole(Role::Requester))
             ->get(route('dashboard'))
             ->assertInertia(fn (Assert $page) => $page->where('dueServices', []));
     }
