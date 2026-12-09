@@ -12,7 +12,6 @@ use App\Enums\VehicleCheckPoint;
 use App\Models\Approval;
 use App\Models\DocumentExport;
 use App\Models\ExpenseReport;
-use App\Models\ExpenseType;
 use App\Models\Requisition;
 use App\Models\Vehicle;
 use App\Models\VehicleInspection;
@@ -133,10 +132,6 @@ class BuildDocumentPdf
             'total' => $expenseReport->totalAmount(),
             'budget' => $budget,
             'usage' => $this->budgetUsage($budget['rows']),
-            'expenseTypes' => ExpenseType::query()
-                ->whereIn('id', array_column($budget['rows'], 'expense_type_id'))
-                ->get(['id', 'code', 'name'])
-                ->keyBy('id'),
             'tone' => $this->statusTone($expenseReport->status),
             'showHistory' => $this->historyAddsDetail($expenseReport->approvals),
             'signatures' => [
@@ -152,7 +147,7 @@ class BuildDocumentPdf
      * (docs/reglas-de-negocio.md#revisión-del-vehículo). A vehicle nobody has checked yet is listed as pending.
      * The photos are embedded, because Chrome cannot read the private disk.
      *
-     * @return list<array{vehicle: string, inspector: string|null, inspected_at: CarbonInterface|null, departure_km: int|null, fuel_level: string|null, destination_arrival_km: int|null, destination_departure_km: int|null, arrival_km: int|null, arrival_fuel_level: string|null, arrival_damage: string|null, arrival_photo: string|null, outbound_km: int|null, local_km: int|null, return_km: int|null, distance_km: int|null, notes: string|null, attention_count: int, points: list<array{label: string, result: string, tone: string, comment: string|null, photo: string|null}>}>
+     * @return list<array{vehicle: string, inspector: string|null, inspected_at: CarbonInterface|null, departure_km: int|null, fuel_level: string|null, destination_arrival_km: int|null, destination_departure_km: int|null, arrival_km: int|null, arrival_fuel_level: string|null, arrival_damage: string|null, arrival_photo: string|null, outbound_km: int|null, local_km: int|null, return_km: int|null, distance_km: int|null, notes: string|null, attention_count: int, points: list<array{label: string, group: string, is_carried: bool, result: InspectionResult, comment: string|null, photo: string|null}>}>
      */
     private function vehicleInspections(Requisition $requisition): array
     {
@@ -197,9 +192,9 @@ class BuildDocumentPdf
     }
 
     /**
-     * The points in checklist order, with the result's label and color and the photo as a data URI.
+     * The points in checklist order, with their section so the PDF can tick the option found, and the photo as a data URI.
      *
-     * @return list<array{label: string, result: string, tone: string, comment: string|null, photo: string|null}>
+     * @return list<array{label: string, group: string, is_carried: bool, result: InspectionResult, comment: string|null, photo: string|null}>
      */
     private function inspectionPoints(VehicleInspection $inspection): array
     {
@@ -215,12 +210,9 @@ class BuildDocumentPdf
 
             $points[] = [
                 'label' => $checkPoint->label(),
-                'result' => $checkPoint->isCarried() ? $item->result->carriedLabel() : $item->result->label(),
-                'tone' => match ($item->result) {
-                    InspectionResult::Ok => 'success',
-                    InspectionResult::NeedsAttention => 'warning',
-                    InspectionResult::NotApplicable => 'neutral',
-                },
+                'group' => $checkPoint->group(),
+                'is_carried' => $checkPoint->isCarried(),
+                'result' => $item->result,
                 'comment' => $item->comment,
                 'photo' => $this->inspectionPhoto($item->photo_path),
             ];
@@ -276,7 +268,7 @@ class BuildDocumentPdf
     }
 
     /**
-     * How much of each expense type's budget is spent, as a whole percentage for the bars (capped at 100).
+     * How much of each expense type's budget is spent, as a whole percentage; above 100 when it went over.
      *
      * @param  iterable<array{expense_type_id: int, expense_type: string, budgeted: string, spent: string, available: string}>  $rows
      * @return array<int, array{percent: int, over: bool}>
@@ -294,7 +286,7 @@ class BuildDocumentPdf
                 : $spent->multipliedBy(100)->dividedBy($budgeted, 0, RoundingMode::HalfUp)->toInt();
 
             $usage[$row['expense_type_id']] = [
-                'percent' => min($percent, 100),
+                'percent' => $percent,
                 'over' => $spent->isGreaterThan($budgeted),
             ];
         }

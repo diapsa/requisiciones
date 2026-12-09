@@ -91,7 +91,7 @@ class GenerateDocumentPdfTest extends TestCase
             'Requiere atención',
             'Llanta trasera baja',
             'Gato',
-            '<span class="chip tone-warning">No</span>',
+            '<span class="box checked attention" title="No">',
             'data:image/png;base64,',
             '1/4',
             'Golpe en la defensa trasera',

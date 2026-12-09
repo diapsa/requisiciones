@@ -30,29 +30,6 @@ class ExpenseType extends Model
         ];
     }
 
-    /**
-     * Lucide icon that identifies the type in documents; types added later get a generic receipt.
-     */
-    public function icon(): string
-    {
-        return match ($this->code) {
-            'fuel' => 'fuel',
-            'tolls' => 'ticket',
-            'meals' => 'utensils',
-            'breakfast' => 'coffee',
-            'pantry' => 'shopping-basket',
-            'lodging' => 'bed-double',
-            'materials' => 'package',
-            'airfare' => 'plane',
-            'bus_fare' => 'bus',
-            'taxi' => 'car-taxi-front',
-            'parking' => 'square-parking',
-            'office_supplies' => 'paperclip',
-            'courier' => 'truck',
-            default => 'receipt',
-        };
-    }
-
     /** @return HasMany<ExpenseRate, $this> */
     public function expenseRates(): HasMany
     {

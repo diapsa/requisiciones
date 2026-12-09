@@ -7,11 +7,13 @@ use App\Http\Controllers\BusinessUnitController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\DepositProofController;
+use App\Http\Controllers\DocumentExportController;
 use App\Http\Controllers\ExpenseRateController;
 use App\Http\Controllers\ExpenseReports\ExpenseController;
 use App\Http\Controllers\ExpenseReports\ExpenseFileController;
 use App\Http\Controllers\ExpenseReports\ExpenseReportController;
 use App\Http\Controllers\ExpenseReports\ExpenseReportDecisionController;
+use App\Http\Controllers\ExpenseReports\ExpenseReportPdfController;
 use App\Http\Controllers\ExpenseReports\ExpenseReportSubmissionController;
 use App\Http\Controllers\ExpenseReports\RequisitionExpenseReportController;
 use App\Http\Controllers\ExpenseTypeController;
@@ -21,6 +23,7 @@ use App\Http\Controllers\RequisitionController;
 use App\Http\Controllers\RequisitionDecisionController;
 use App\Http\Controllers\RequisitionDepositController;
 use App\Http\Controllers\RequisitionItemController;
+use App\Http\Controllers\RequisitionPdfController;
 use App\Http\Controllers\RequisitionSettlementController;
 use App\Http\Controllers\RequisitionSubmissionController;
 use App\Http\Controllers\ScheduledServiceController;
@@ -65,6 +68,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('requisitions/{requisition}/vehicle-inspections/{vehicleInspection}/arrival/photo', [VehicleArrivalPhotoController::class, 'show'])->scopeBindings()->name('requisitions.vehicle-inspections.arrival.photo');
         Route::get('requisitions/{requisition}/vehicle-inspections/{vehicleInspection}/items/{item}/photo', [VehicleInspectionPhotoController::class, 'show'])->scopeBindings()->name('requisitions.vehicle-inspections.items.photo');
         Route::post('requisitions/{requisition}/settlement', [RequisitionSettlementController::class, 'store'])->name('requisitions.settlement.store');
+        Route::post('requisitions/{requisition}/pdf', [RequisitionPdfController::class, 'store'])->middleware('throttle:10,1')->name('requisitions.pdf.store');
         Route::get('authorizations', [AuthorizationController::class, 'index'])->name('authorizations.index');
     });
 
@@ -75,6 +79,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('expense-reports/{expenseReport}/expenses/{expense}/{file}', [ExpenseFileController::class, 'show'])->whereIn('file', ['receipt', 'xml'])->scopeBindings()->name('expense-reports.expenses.file');
         Route::post('expense-reports/{expenseReport}/submission', [ExpenseReportSubmissionController::class, 'store'])->name('expense-reports.submission.store');
         Route::post('expense-reports/{expenseReport}/decision', [ExpenseReportDecisionController::class, 'store'])->name('expense-reports.decision.store');
+        Route::post('expense-reports/{expenseReport}/pdf', [ExpenseReportPdfController::class, 'store'])->middleware('throttle:10,1')->name('expense-reports.pdf.store');
     });
 
     Route::middleware('can:manage catalogs')->group(function () {
@@ -98,6 +103,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('balances', [BalanceController::class, 'index'])
         ->middleware('can:close settlements')
         ->name('balances.index');
+
+    Route::get('document-exports/{documentExport}', [DocumentExportController::class, 'show'])->name('document-exports.show');
+    Route::get('document-exports/{documentExport}/download', [DocumentExportController::class, 'download'])->name('document-exports.download');
 });
 
 require __DIR__.'/settings.php';

@@ -130,6 +130,7 @@ export default function RequisitionsIndex({
                         label={texts.title}
                         requisitions={requisitions.data}
                         showsRequester={scope !== 'own'}
+                        showsPdf
                     />
                 )}
 

@@ -6,68 +6,48 @@
         str_starts_with($pendingBalance, '-') => 'A favor del solicitante',
         default => 'Por devolver a la empresa',
     };
+    $details = ['Fecha de solicitud' => $requisition->requested_on->format('d/m/Y')];
+    if ($requisition->closed_at) {
+        $details['Cierre'] = $requisition->closed_at->format('d/m/Y').' por '.$requisition->closedBy?->name;
+    }
 @endphp
 
 <x-pdf.layout
     kind="Requisición de viáticos"
-    icon="briefcase"
     :folio="$requisition->number"
-    :date="'Solicitada el '.$requisition->requested_on->format('d/m/Y')"
-    :subtitle="$requisition->closed_at
-        ? 'Cerrada el '.$requisition->closed_at->format('d/m/Y').' por '.$requisition->closedBy?->name
-        : $requisition->project?->name"
+    :details="$details"
     :status="$requisition->status->label()"
     :tone="$tone"
 >
-    <div class="stats">
-        <x-pdf.stat label="Total solicitado" icon="layers" :amount="$requisition->approved_amount ?? '0.00'" :hint="$requisition->items->count().' conceptos'" />
-        <x-pdf.stat label="Anticipo depositado" icon="wallet" tone="teal" :amount="$settlement['advances']" />
-        <x-pdf.stat label="Comprobado autorizado" icon="file-check" tone="indigo" :amount="$settlement['approved_expenses']" />
-        <x-pdf.stat label="Saldo pendiente" icon="banknote" :tone="$isSettled ? 'success' : 'warning'" :amount="$pendingBalance" :hint="$pendingHint" />
-    </div>
-
-    <x-pdf.card title="Datos de la solicitud" icon="clipboard-list">
-        <div class="columns">
-            <dl class="fields">
-                <div><x-lucide-user class="icon" /><dt>Solicitante</dt><dd>{{ $requisition->requester?->name }}</dd></div>
-                <div><x-lucide-users class="icon" /><dt>Área</dt><dd>{{ $requisition->department?->name }}</dd></div>
-                <div><x-lucide-credit-card class="icon" /><dt>Cuenta de depósito</dt><dd>{{ $requisition->bankAccount?->label() }}</dd></div>
-                <div><x-lucide-send class="icon" /><dt>Enviada</dt><dd>{{ $requisition->submitted_at?->format('d/m/Y H:i') ?? 'Sin enviar' }}</dd></div>
-            </dl>
-            <dl class="fields">
-                <div><x-lucide-folder class="icon" /><dt>Proyecto</dt><dd>{{ collect([$requisition->project?->code, $requisition->project?->name])->filter()->implode(' · ') }}</dd></div>
-                <div><x-lucide-building-2 class="icon" /><dt>Unidad de negocio</dt><dd>{{ collect([$requisition->businessUnit?->code, $requisition->businessUnit?->name])->filter()->implode(' · ') }}</dd></div>
-                <div><x-lucide-calendar-range class="icon" /><dt>Servicio</dt><dd>{{ $requisition->starts_on->format('d/m/Y') }} al {{ $requisition->ends_on->format('d/m/Y') }}</dd></div>
-                <div><x-lucide-map-pin class="icon" /><dt>Ciudad</dt><dd>{{ $requisition->service_location }}</dd></div>
-            </dl>
-        </div>
+    <x-pdf.card title="Datos de la solicitud">
+        <dl class="form-grid" style="grid-template-columns: repeat(4, 1fr);">
+            <div><dt>Solicitante</dt><dd>{{ $requisition->requester?->name }}</dd></div>
+            <div><dt>Área</dt><dd>{{ $requisition->department?->name }}</dd></div>
+            <div><dt>Proyecto</dt><dd>{{ collect([$requisition->project?->code, $requisition->project?->name])->filter()->implode(' · ') }}</dd></div>
+            <div><dt>Unidad de negocio</dt><dd>{{ collect([$requisition->businessUnit?->code, $requisition->businessUnit?->name])->filter()->implode(' · ') }}</dd></div>
+            <div><dt>Periodo del servicio</dt><dd>{{ $requisition->starts_on->format('d/m/Y') }} al {{ $requisition->ends_on->format('d/m/Y') }}</dd></div>
+            <div><dt>Ciudad</dt><dd>{{ $requisition->service_location }}</dd></div>
+            <div><dt>Cuenta de depósito</dt><dd>{{ $requisition->bankAccount?->label() }}</dd></div>
+            <div><dt>Enviada</dt><dd>{{ $requisition->submitted_at?->format('d/m/Y H:i') }}</dd></div>
+            <div class="wide"><dt>Descripción del servicio</dt><dd style="font-weight: 400;">{{ $requisition->service_description }}</dd></div>
+        </dl>
     </x-pdf.card>
 
-    <div class="callout">
-        <x-lucide-info class="icon" />
-        {{ $requisition->service_description }}
-    </div>
-
-    <x-pdf.card title="Conceptos solicitados" icon="list-checks">
+    <x-pdf.card title="Conceptos solicitados">
         <table>
             <thead>
                 <tr>
-                    <th>Concepto</th>
+                    <th style="width: 20%;">Concepto</th>
                     <th>Detalle</th>
-                    <th class="num">Cantidad</th>
-                    <th class="num">Precio unitario</th>
-                    <th class="num">Importe</th>
+                    <th class="num" style="width: 12%;">Cantidad</th>
+                    <th class="num" style="width: 15%;">Precio unitario</th>
+                    <th class="num" style="width: 14%;">Importe</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach ($requisition->items as $item)
                     <tr>
-                        <td>
-                            <div class="type">
-                                <x-pdf.expense-type-icon :expense-type="$item->expenseType" />
-                                <span class="strong">{{ $item->expenseType?->name }}</span>
-                            </div>
-                        </td>
+                        <td class="strong">{{ $item->expenseType?->name }}</td>
                         <td>
                             {{ $item->description }}
                             @if ($item->origin || $item->destination)
@@ -79,132 +59,182 @@
                         </td>
                         <td class="num">{{ $item->quantity }} <span class="muted">{{ mb_strtolower($item->unit) }}</span></td>
                         <td class="num"><x-pdf.money :amount="$item->unit_price" /></td>
-                        <td class="num strong"><x-pdf.money :amount="$item->amount" /></td>
+                        <td class="num"><x-pdf.money :amount="$item->amount" /></td>
                     </tr>
                 @endforeach
             </tbody>
         </table>
-        <div class="total-pill">
-            <span>Total solicitado</span>
-            <strong><x-pdf.money :amount="$requisition->approved_amount ?? '0.00'" /></strong>
-        </div>
+        <table class="totals">
+            <tr>
+                <th>Total solicitado</th>
+                <td class="num"><x-pdf.money :amount="$requisition->approved_amount ?? '0.00'" /></td>
+            </tr>
+        </table>
+    </x-pdf.card>
+
+    <x-pdf.card title="Resumen del anticipo">
+        <dl class="form-grid" style="grid-template-columns: repeat(4, 1fr);">
+            <x-pdf.stat label="Total solicitado" :amount="$requisition->approved_amount ?? '0.00'" :hint="$requisition->items->count().' conceptos'" />
+            <x-pdf.stat label="Anticipo depositado" :amount="$settlement['advances']" />
+            <x-pdf.stat label="Comprobado autorizado" :amount="$settlement['approved_expenses']" />
+            <x-pdf.stat label="Saldo pendiente" :tone="$isSettled ? 'success' : 'warning'" :amount="$pendingBalance" :hint="$pendingHint" />
+        </dl>
     </x-pdf.card>
 
     @if ($requisition->payments->isNotEmpty() || $expenseReports->isNotEmpty())
         <div class="columns">
-            <x-pdf.card title="Movimientos" icon="arrow-left-right" tone="teal">
-                @forelse ($requisition->payments as $payment)
-                    <div style="display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; {{ $loop->last ? '' : 'border-bottom: 1px solid #eef2f6;' }}">
-                        <div>
-                            <span class="strong">{{ $payment->type->label() }}</span>
-                            <div class="muted">{{ $payment->paid_on->format('d/m/Y') }} · {{ $payment->payment_method->label() }}@if ($payment->reference) · Ref. {{ $payment->reference }}@endif</div>
-                        </div>
-                        <div class="num strong"><x-pdf.money :amount="$payment->amount" /></div>
-                    </div>
-                @empty
-                    <p class="muted">Sin depósitos registrados.</p>
-                @endforelse
+            <x-pdf.card title="Movimientos">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Movimiento</th>
+                                <th class="num">Importe</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($requisition->payments as $payment)
+                                <tr>
+                                    <td style="white-space: nowrap;">{{ $payment->paid_on->format('d/m/Y') }}</td>
+                                    <td>
+                                        {{ $payment->type->label() }}
+                                        <div class="muted">{{ $payment->payment_method->label() }}@if ($payment->reference) · Ref. {{ $payment->reference }}@endif</div>
+                                    </td>
+                                    <td class="num"><x-pdf.money :amount="$payment->amount" /></td>
+                                </tr>
+                            @empty
+                                <tr><td>&nbsp;</td><td></td><td></td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
             </x-pdf.card>
-            <x-pdf.card title="Comprobaciones" icon="receipt-text" tone="indigo">
-                @forelse ($expenseReports as $expenseReport)
-                    <div style="display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; {{ $loop->last ? '' : 'border-bottom: 1px solid #eef2f6;' }}">
-                        <div>
-                            <span class="strong">Comprobación {{ $expenseReport['sequence'] }}</span>
-                            <div class="muted">{{ $expenseReport['status'] }} · {{ $expenseReport['submitted_at'] ? 'enviada el '.$expenseReport['submitted_at']->format('d/m/Y') : 'sin enviar' }}</div>
-                        </div>
-                        <div class="num strong"><x-pdf.money :amount="$expenseReport['total']" /></div>
-                    </div>
-                @empty
-                    <p class="muted">Sin comprobaciones registradas.</p>
-                @endforelse
+            <x-pdf.card title="Comprobaciones">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Comprobación</th>
+                                <th>Estatus</th>
+                                <th class="num">Importe</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($expenseReports as $expenseReport)
+                                <tr>
+                                    <td>
+                                        Comprobación {{ $expenseReport['sequence'] }}
+                                        @if ($expenseReport['submitted_at'])
+                                            <div class="muted">Enviada el {{ $expenseReport['submitted_at']->format('d/m/Y') }}</div>
+                                        @endif
+                                    </td>
+                                    <td>{{ $expenseReport['status'] }}</td>
+                                    <td class="num"><x-pdf.money :amount="$expenseReport['total']" /></td>
+                                </tr>
+                            @empty
+                                <tr><td>&nbsp;</td><td></td><td></td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
             </x-pdf.card>
         </div>
     @endif
 
-    <x-pdf.card title="Firmas" icon="pen-line" tone="indigo">
+    <x-pdf.card title="Firmas">
         <x-pdf.signatures :signatures="$signatures" />
     </x-pdf.card>
 
     @if ($showHistory)
-        <x-pdf.card title="Historial de autorizaciones" icon="history">
+        <x-pdf.card title="Historial de autorizaciones">
             <x-pdf.timeline :approvals="$requisition->approvals" />
         </x-pdf.card>
     @endif
 
     @foreach ($vehicleInspections as $inspection)
-        <x-pdf.card :title="'Revisión del vehículo · '.$inspection['vehicle']" icon="clipboard-check" :tone="$inspection['attention_count'] > 0 || $inspection['arrival_damage'] !== null ? 'warning' : 'teal'">
+        <section class="section annex">
+            <h2>Revisión del vehículo · {{ $inspection['vehicle'] }}</h2>
             @if ($inspection['inspected_at'] === null)
-                <div class="callout">
-                    <x-lucide-clock class="icon" />
+                <p class="muted">
                     @if ($inspection['inspector'])
                         Revisión pendiente: a cargo de {{ $inspection['inspector'] }}.
                     @else
                         Revisión pendiente: todavía no se asigna un responsable.
                     @endif
-                </div>
+                </p>
             @else
-                @php($km = fn (?int $value): string => $value === null ? 'Sin registrar' : number_format($value).' km')
+                @php($km = fn (?int $value): string => $value === null ? '' : number_format($value).' km')
                 @php($distances = collect(['Ida' => $inspection['outbound_km'], 'En el destino' => $inspection['local_km'], 'Regreso' => $inspection['return_km']])->reject(fn (?int $value): bool => $value === null)->map(fn (int $value, string $label): string => $label.': '.number_format($value).' km')->implode(' · '))
-                <div class="columns">
-                    <dl class="fields">
-                        <div><x-lucide-user-round-check class="icon" /><dt>Revisó</dt><dd>{{ $inspection['inspector'] }}</dd></div>
-                        <div><x-lucide-calendar-check class="icon" /><dt>Fecha</dt><dd>{{ $inspection['inspected_at']->format('d/m/Y H:i') }}</dd></div>
-                        <div><x-lucide-triangle-alert class="icon" /><dt>Requieren atención</dt><dd>{{ $inspection['attention_count'] === 0 ? 'Ninguno' : $inspection['attention_count'].' de '.count($inspection['points']) }}</dd></div>
-                        <div><x-lucide-fuel class="icon" /><dt>Combustible al salir</dt><dd>{{ $inspection['fuel_level'] ?? '—' }}</dd></div>
-                        <div><x-lucide-fuel class="icon" /><dt>Combustible al regresar</dt><dd>{{ $inspection['arrival_fuel_level'] ?? 'Sin registrar' }}</dd></div>
-                    </dl>
-                    <dl class="fields">
-                        <div><x-lucide-gauge class="icon" /><dt>Km de salida</dt><dd>{{ $km($inspection['departure_km']) }}</dd></div>
-                        <div><x-lucide-map-pin class="icon" /><dt>Km al llegar al destino</dt><dd>{{ $km($inspection['destination_arrival_km']) }}</dd></div>
-                        <div><x-lucide-map-pin class="icon" /><dt>Km al salir del destino</dt><dd>{{ $km($inspection['destination_departure_km']) }}</dd></div>
-                        <div><x-lucide-flag class="icon" /><dt>Km de regreso</dt><dd>{{ $km($inspection['arrival_km']) }}</dd></div>
-                        <div><x-lucide-route class="icon" /><dt>Recorrido total</dt><dd>{{ $inspection['distance_km'] === null ? '—' : $km($inspection['distance_km']) }}</dd></div>
-                    </dl>
-                </div>
-                <dl class="fields" style="margin: 4px 0 8px;">
+                <dl class="form-grid" style="grid-template-columns: repeat(5, 1fr);">
+                    <div><dt>Revisó</dt><dd>{{ $inspection['inspector'] }}</dd></div>
+                    <div><dt>Fecha</dt><dd>{{ $inspection['inspected_at']->format('d/m/Y H:i') }}</dd></div>
+                    <div><dt>Requieren atención</dt><dd>{{ $inspection['attention_count'] === 0 ? 'Ninguno' : $inspection['attention_count'].' de '.count($inspection['points']) }}</dd></div>
+                    <div><dt>Combustible al salir</dt><dd>{{ $inspection['fuel_level'] }}</dd></div>
+                    <div><dt>Combustible al regresar</dt><dd>{{ $inspection['arrival_fuel_level'] }}</dd></div>
+                    <div><dt>Km de salida</dt><dd>{{ $km($inspection['departure_km']) }}</dd></div>
+                    <div><dt>Km al llegar al destino</dt><dd>{{ $km($inspection['destination_arrival_km']) }}</dd></div>
+                    <div><dt>Km al salir del destino</dt><dd>{{ $km($inspection['destination_departure_km']) }}</dd></div>
+                    <div><dt>Km de regreso</dt><dd>{{ $km($inspection['arrival_km']) }}</dd></div>
+                    <div><dt>Recorrido total</dt><dd>{{ $km($inspection['distance_km']) }}</dd></div>
                     @if ($distances !== '')
-                        <div style="grid-template-columns: 16px 17% 1fr;"><x-lucide-route class="icon" /><dt>Por tramo</dt><dd>{{ $distances }}</dd></div>
+                        <div class="wide"><dt>Por tramo</dt><dd>{{ $distances }}</dd></div>
                     @endif
-                    <div style="grid-template-columns: 16px 17% 1fr;"><x-lucide-car-front class="icon" /><dt>Daños al regresar</dt><dd>{{ $inspection['arrival_damage'] ?? ($inspection['arrival_fuel_level'] === null ? 'Sin registrar' : 'Ninguno') }}</dd></div>
+                    <div class="wide"><dt>Daños al regresar</dt><dd>{{ $inspection['arrival_damage'] ?? ($inspection['arrival_fuel_level'] === null ? '' : 'Ninguno') }}</dd></div>
                 </dl>
-                <table class="compact">
+                @php($options = \App\Enums\InspectionResult::cases())
+                @php($number = 0)
+                <table class="checklist" style="margin-top: 8px;">
                     <thead>
                         <tr>
                             <th style="width: 4%;">#</th>
-                            <th>Punto</th>
-                            <th style="width: 16%;">Resultado</th>
-                            <th>Comentario</th>
+                            <th>Punto revisado</th>
+                            <th colspan="{{ count($options) }}" style="text-align: center;">Resultado</th>
+                            <th style="width: 30%;">Comentario</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach ($inspection['points'] as $point)
-                            <tr>
-                                <td class="muted">{{ $loop->iteration }}</td>
-                                <td class="strong">{{ $point['label'] }}</td>
-                                <td><span class="chip tone-{{ $point['tone'] }}">{{ $point['result'] }}</span></td>
-                                <td>{{ $point['comment'] }}</td>
+                        @foreach (collect($inspection['points'])->groupBy('group') as $group => $points)
+                            <tr class="group">
+                                <td colspan="2">{{ $group }}</td>
+                                @foreach ($options as $option)
+                                    <td class="check option">{{ $points->first()['is_carried'] ? $option->carriedLabel() : $option->label() }}</td>
+                                @endforeach
+                                <td></td>
                             </tr>
+                            @foreach ($points as $point)
+                                <tr>
+                                    <td class="muted">{{ ++$number }}</td>
+                                    <td>{{ $point['label'] }}</td>
+                                    @foreach ($options as $option)
+                                        <td class="check">
+                                            @if ($point['result'] === $option)
+                                                <span @class(['box checked', 'attention' => $option === \App\Enums\InspectionResult::NeedsAttention]) title="{{ $point['is_carried'] ? $option->carriedLabel() : $option->label() }}"><svg viewBox="0 0 12 12"><path d="M2.5 6.5l2.5 2.5 4.5-5.5" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+                                            @else
+                                                <span class="box"></span>
+                                            @endif
+                                        </td>
+                                    @endforeach
+                                    <td>{{ $point['comment'] }}</td>
+                                </tr>
+                            @endforeach
                         @endforeach
                     </tbody>
                 </table>
                 @if ($inspection['notes'])
-                    <div class="callout" style="margin-top: 8px;">
-                        <x-lucide-info class="icon" />
-                        {{ $inspection['notes'] }}
-                    </div>
+                    <dl class="note">
+                        <dt>Observaciones</dt>
+                        <dd>{{ $inspection['notes'] }}</dd>
+                    </dl>
                 @endif
                 @php($photos = array_values(array_filter([...$inspection['points'], ['label' => 'Daño al regresar', 'photo' => $inspection['arrival_photo']]], fn (array $point): bool => $point['photo'] !== null)))
                 @if ($photos !== [])
-                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px;">
+                    <div class="photos">
                         @foreach ($photos as $point)
-                            <figure style="margin: 0; page-break-inside: avoid; border: 1px solid var(--line); border-radius: 6px; overflow: hidden;">
-                                <img src="{{ $point['photo'] }}" alt="{{ $point['label'] }}" style="display: block; width: 100%; height: 130px; object-fit: cover;">
-                                <figcaption class="muted" style="padding: 4px 6px; font-size: 8px;">{{ $point['label'] }}</figcaption>
+                            <figure>
+                                <img src="{{ $point['photo'] }}" alt="{{ $point['label'] }}">
+                                <figcaption>{{ $point['label'] }}</figcaption>
                             </figure>
                         @endforeach
                     </div>
                 @endif
             @endif
-        </x-pdf.card>
+        </section>
     @endforeach
 </x-pdf.layout>
