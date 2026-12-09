@@ -1,0 +1,153 @@
+<?php
+
+namespace Tests\Feature\Jobs;
+
+use App\Enums\DocumentExportStatus;
+use App\Enums\DocumentType;
+use App\Enums\InspectionResult;
+use App\Enums\VehicleCheckPoint;
+use App\Jobs\GenerateDocumentPdf;
+use App\Models\DocumentExport;
+use App\Models\Expense;
+use App\Models\Requisition;
+use App\Models\RequisitionItem;
+use App\Models\User;
+use App\Models\Vehicle;
+use App\Models\VehicleInspection;
+use App\Services\Documents\BuildDocumentPdf;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
+use LogicException;
+use RuntimeException;
+use Spatie\LaravelPdf\Facades\Pdf;
+use Tests\TestCase;
+
+class GenerateDocumentPdfTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_generates_the_requisition_pdf_and_leaves_it_ready(): void
+    {
+        Pdf::fake();
+        $requisition = Requisition::factory()->create();
+        RequisitionItem::factory()->for($requisition)->create(['description' => 'Hotel en Saltillo']);
+        $export = DocumentExport::factory()->for($requisition, 'exportable')->create();
+
+        GenerateDocumentPdf::dispatchSync($export);
+
+        $export->refresh();
+        $this->assertSame(DocumentExportStatus::Completed, $export->status);
+        $this->assertSame("requisicion-{$requisition->number}.pdf", $export->file_name);
+        $this->assertNotNull($export->completed_at);
+        Pdf::assertViewIs('pdf.requisition');
+        Pdf::assertSee([$requisition->number, 'Hotel en Saltillo']);
+        Pdf::assertSaved((string) $export->path);
+    }
+
+    public function test_the_requisition_pdf_ends_with_the_vehicle_checklist_and_its_photos(): void
+    {
+        Pdf::fake();
+        Storage::fake('local');
+        $requisition = Requisition::factory()->create();
+        $vehicle = Vehicle::factory()->create(['model' => 'Nissan NP300', 'plate_number' => 'ABC-123']);
+        RequisitionItem::factory()->for($requisition)->create(['vehicle_id' => $vehicle->id]);
+        $inspection = VehicleInspection::factory()
+            ->for($requisition)
+            ->for($vehicle)
+            ->for(User::factory()->create(['name' => 'Raúl Ortega']), 'inspector')
+            ->withAllPoints()
+            ->create(['arrival_km' => 45550]);
+        $inspection->items()->where('check_point', VehicleCheckPoint::Tires)->update([
+            'result' => InspectionResult::NeedsAttention,
+            'comment' => 'Llanta trasera baja',
+            'photo_path' => UploadedFile::fake()->image('llanta.png')->store("vehicle-inspections/{$requisition->id}", 'local'),
+        ]);
+        $export = DocumentExport::factory()->for($requisition, 'exportable')->create();
+
+        GenerateDocumentPdf::dispatchSync($export);
+
+        Pdf::assertSee([
+            'Revisión del vehículo · Nissan NP300 · ABC-123',
+            'Raúl Ortega',
+            '45,200 km',
+            'Lleno',
+            '45,550 km',
+            '350 km',
+            'Presión y desgaste de los neumáticos',
+            'Requiere atención',
+            'Llanta trasera baja',
+            'data:image/png;base64,',
+        ]);
+    }
+
+    public function test_the_requisition_pdf_says_when_the_vehicle_check_is_still_pending(): void
+    {
+        Pdf::fake();
+        $requisition = Requisition::factory()->create();
+        $assigned = Vehicle::factory()->create();
+        $unassigned = Vehicle::factory()->create();
+        RequisitionItem::factory()->for($requisition)->create(['vehicle_id' => $assigned->id]);
+        RequisitionItem::factory()->for($requisition)->create(['vehicle_id' => $unassigned->id]);
+        VehicleInspection::factory()
+            ->for($requisition)
+            ->for($assigned)
+            ->for(User::factory()->create(['name' => 'Raúl Ortega']), 'inspector')
+            ->create();
+        $export = DocumentExport::factory()->for($requisition, 'exportable')->create();
+
+        GenerateDocumentPdf::dispatchSync($export);
+
+        Pdf::assertSee([
+            'Revisión pendiente: a cargo de Raúl Ortega.',
+            'Revisión pendiente: todavía no se asigna un responsable.',
+        ]);
+    }
+
+    public function test_generates_the_expense_report_pdf_with_its_expenses(): void
+    {
+        Pdf::fake();
+        $expense = Expense::factory()->create(['vendor_name' => 'Gasolinera del Norte']);
+        $expenseReport = $expense->expenseReport;
+        $export = DocumentExport::factory()->for($expenseReport, 'exportable')->create(['type' => DocumentType::ExpenseReport]);
+
+        GenerateDocumentPdf::dispatchSync($export);
+
+        $this->assertSame(
+            "comprobacion-{$expenseReport->requisition->number}-{$expenseReport->sequence}.pdf",
+            $export->refresh()->file_name,
+        );
+        Pdf::assertViewIs('pdf.expense-report');
+        Pdf::assertSee('Gasolinera del Norte');
+    }
+
+    public function test_cannot_print_a_requisition_deleted_after_the_request_and_marks_it_failed(): void
+    {
+        Pdf::fake();
+        $requisition = Requisition::factory()->create();
+        $export = DocumentExport::factory()->for($requisition, 'exportable')->create();
+        $requisition->delete();
+
+        try {
+            app(BuildDocumentPdf::class)->handle($export->refresh());
+            $this->fail('A deleted requisition should not be printed.');
+        } catch (LogicException) {
+            (new GenerateDocumentPdf($export))->failed(new RuntimeException('Chrome crashed'));
+        }
+
+        $export->refresh();
+        $this->assertSame(DocumentExportStatus::Failed, $export->status);
+        $this->assertSame('No se pudo generar el PDF. Intenta de nuevo.', $export->error);
+    }
+
+    public function test_goes_to_the_configured_queue(): void
+    {
+        Queue::fake();
+        config(['documents.queue' => 'pdfs']);
+
+        GenerateDocumentPdf::dispatch(DocumentExport::factory()->create());
+
+        Queue::assertPushedOn('pdfs', GenerateDocumentPdf::class);
+    }
+}

@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
+import { AssignedVehicleInspections } from '@/components/requisitions/assigned-vehicle-inspections';
 import { MissingBankAccountNotice } from '@/components/requisitions/missing-bank-account-notice';
 import { RequisitionFormDialog } from '@/components/requisitions/requisition-form-dialog';
 import { RequisitionStatusBadge } from '@/components/requisitions/requisition-status-badge';
@@ -9,6 +10,7 @@ import { formatCurrency, formatDate } from '@/lib/catalogs';
 import { cn } from '@/lib/utils';
 import { index, show } from '@/routes/requisitions';
 import type {
+    AssignedVehicleInspection,
     RequisitionFormOptions,
     RequisitionListItem,
     RequisitionScope,
@@ -39,11 +41,13 @@ export default function RequisitionsIndex({
     scope,
     scopes,
     formOptions,
+    assignedInspections,
 }: {
     requisitions: RequisitionListItem[];
     scope: RequisitionScope;
     scopes: RequisitionScopeOption[];
     formOptions: RequisitionFormOptions;
+    assignedInspections: AssignedVehicleInspection[];
 }) {
     const [isFormOpen, setIsFormOpen] = useState(false);
     const hasBankAccount = formOptions.bankAccounts.length > 0;
@@ -98,6 +102,12 @@ export default function RequisitionsIndex({
                             </Link>
                         ))}
                     </nav>
+                )}
+
+                {assignedInspections.length > 0 && (
+                    <AssignedVehicleInspections
+                        inspections={assignedInspections}
+                    />
                 )}
 
                 {!hasBankAccount && <MissingBankAccountNotice />}

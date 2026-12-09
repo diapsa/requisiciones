@@ -228,3 +228,73 @@ export type AuthorizationListItem = {
     stage: string | null;
     total: string;
 };
+
+export type InspectionResult = 'ok' | 'needs_attention' | 'not_applicable';
+
+export type FuelLevel =
+    | 'reserve'
+    | 'quarter'
+    | 'half'
+    | 'three_quarters'
+    | 'full';
+
+/**
+ * One of the 17 points of the vehicle checklist, as the server sends it.
+ */
+export type VehicleInspectionItem = {
+    id: number;
+    check_point: string;
+    result: InspectionResult;
+    comment: string | null;
+    has_photo: boolean;
+};
+
+/**
+ * An inspection exists once the requester names who checks the vehicle; it is pending while inspected_at is null.
+ */
+export type VehicleInspectionDetail = {
+    id: number;
+    inspector_id: number;
+    inspector: string | null;
+    inspected_at: string | null;
+    can_fill: boolean;
+    can_reassign: boolean;
+    /** The requester or the person responsible records the odometer once the vehicle is back. */
+    can_record_arrival: boolean;
+    departure_km: number | null;
+    departure_fuel_level: FuelLevel | null;
+    arrival_km: number | null;
+    /** Arrival minus departure; null until both are recorded. */
+    distance_km: number | null;
+    notes: string | null;
+    attention_count: number;
+    items: VehicleInspectionItem[];
+};
+
+/**
+ * A vehicle the trip uses and its inspection, null while nobody has checked it.
+ */
+export type RequisitionVehicleInspection = {
+    vehicle: { id: number; model: string; plate_number: string | null };
+    inspection: VehicleInspectionDetail | null;
+};
+
+export type VehicleInspectionOptions = {
+    checkPoints: { value: string; label: string; group: string }[];
+    results: { value: InspectionResult; label: string }[];
+    fuelLevels: { value: FuelLevel; label: string }[];
+    /** Active users the requester can make responsible; empty for whoever cannot assign. */
+    inspectors: NamedOption[];
+};
+
+/**
+ * A vehicle inspection the signed-in user still has to fill in.
+ */
+export type AssignedVehicleInspection = {
+    id: number;
+    requisition_id: number;
+    number: string;
+    service_description: string;
+    starts_on: string;
+    vehicle: { id: number; model: string; plate_number: string | null };
+};

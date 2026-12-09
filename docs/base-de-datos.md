@@ -20,7 +20,9 @@ erDiagram
     users ||--o{ bank_accounts : "has"
     users |o--o{ users : "coordinates"
     users ||--o{ requisitions : "requests"
+    users |o--o{ requisitions : "closes"
     users ||--o{ approvals : "approves"
+    users ||--o{ document_exports : "requests"
     bank_accounts ||--o{ requisitions : "receives advance"
     departments ||--o{ requisitions : "classifies"
     business_units ||--o{ requisitions : "issues"
@@ -37,6 +39,11 @@ erDiagram
     expense_types ||--o{ expenses : "classifies"
     expense_types ||--o{ expense_rates : "has"
     vehicles |o--o{ requisition_items : "used in"
+    requisitions ||--o{ vehicle_inspections : "checks"
+    vehicles ||--o{ vehicle_inspections : "inspected in"
+    users ||--o{ vehicle_inspections : "inspects"
+    users ||--o{ vehicle_inspections : "assigns"
+    vehicle_inspections ||--|{ vehicle_inspection_items : "contains"
 
     users {
         bigint id PK
@@ -114,6 +121,8 @@ erDiagram
         decimal approved_amount
         timestamp submitted_at
         timestamp terms_accepted_at
+        timestamp closed_at
+        bigint closed_by FK
     }
     requisition_items {
         bigint id PK
@@ -182,9 +191,45 @@ erDiagram
         text comments
         timestamp decided_at
     }
+    document_exports {
+        bigint id PK
+        bigint user_id FK
+        varchar type
+        varchar exportable_type
+        bigint exportable_id
+        json filters
+        varchar status
+        varchar file_name
+        varchar path
+        text error
+        timestamp completed_at
+    }
+    vehicle_inspections {
+        bigint id PK
+        bigint requisition_id FK
+        bigint vehicle_id FK
+        bigint inspector_id FK
+        bigint assigned_by FK
+        int departure_km
+        varchar departure_fuel_level
+        int arrival_km
+        text notes
+        timestamp inspected_at
+        timestamp arrived_at
+    }
+    vehicle_inspection_items {
+        bigint id PK
+        bigint vehicle_inspection_id FK
+        varchar check_point
+        varchar result
+        text comment
+        varchar photo_path
+    }
 ```
 
 `approvals` es una relación polimórfica: `approvable_type` indica si el registro es de una requisición (`requisition`), de una comprobación (`expense_report`) o de un pago (`payment`, el depósito que registra el solicitante), y `approvable_id` cuál. Los alias están en el morph map de `AppServiceProvider`.
+
+`document_exports` también es polimórfica: `exportable_type` es `requisition` o `expense_report` y queda vacío en el reporte general, que se arma con `filters`. Por eso no aparece en el diagrama su relación con requisiciones ni comprobaciones.
 
 Los roles y permisos usan las tablas de `spatie/laravel-permission` (`roles`, `permissions`, `model_has_roles`, `model_has_permissions` y `role_has_permissions`), que no aparecen en el diagrama.
 
@@ -302,6 +347,8 @@ Tarifas con vigencia, para que un cambio no altere requisiciones anteriores.
 | approved_amount     | decimal(12,2), nulo                      | Total autorizado; nulo hasta que se aprueba                    | Total depósito aprobado                |
 | submitted_at        | timestamp, nulo                          | Cuándo el solicitante la envió                                 | Firma del solicitante                  |
 | terms_accepted_at   | timestamp, nulo                          | Cuándo aceptó los compromisos                                  | Compromisos                            |
+| closed_at           | timestamp, nulo                          | Cuándo se cerró el saldo                                       |                                        |
+| closed_by           | bigint unsigned, FK → users, nulo        | Quién cerró el saldo (gerente o administrador)                 |                                        |
 
 ### requisition_items
 
@@ -390,6 +437,79 @@ Cada factura o ticket es un renglón, con su tipo de gasto. Sustituye a las colu
 | comments        | text, nulo                  | Comentario                                                                                         |                                                                               |
 | decided_at      | timestamp                   | Cuándo se registró                                                                                 |                                                                               |
 
+### document_exports
+
+PDF que alguien pidió. Se genera en la cola y solo lo descarga quien lo pidió. El archivo se borra al descargarse y el registro a las 24 horas (`PDF_TTL_HOURS`). No viene de los formatos de Excel.
+
+| Campo           | Tipo                        | Descripción                                                   | Origen |
+| --------------- | --------------------------- | ------------------------------------------------------------- | ------ |
+| id              | bigint unsigned, PK         |                                                               |        |
+| user_id         | bigint unsigned, FK → users | Quién lo pidió y el único que lo descarga                     |        |
+| type            | varchar(30)                 | `requisition`, `expense_report` o `requisitions_report`       |        |
+| exportable_type | varchar(50), nulo           | `requisition` o `expense_report`; vacío en el reporte general |        |
+| exportable_id   | bigint unsigned, nulo       | Id de la requisición o comprobación                           |        |
+| filters         | json, nulo                  | Periodo y proyecto del reporte general                        |        |
+| status          | varchar(20)                 | `pending`, `processing`, `completed` o `failed`               |        |
+| file_name       | varchar(255), nulo          | Nombre con el que se descarga                                 |        |
+| path            | varchar(255), nulo          | Ruta en el disco privado; vacía cuando ya se descargó         |        |
+| error           | text, nulo                  | Por qué falló                                                 |        |
+| completed_at    | timestamp, nulo             | Cuándo quedó listo                                            |        |
+
+### vehicle_inspections
+
+Revisión del vehículo antes de un viaje en auto: una por cada vehículo que usa la requisición en sus partidas de traslado (ver [reglas](reglas-de-negocio.md#revisión-del-vehículo)). Se crea cuando el solicitante asigna al responsable y queda pendiente mientras `inspected_at` está vacío. Índice único en `(requisition_id, vehicle_id)`.
+
+| Campo                | Tipo                               | Descripción                                                                                      | Origen |
+| -------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------ | ------ |
+| id                   | bigint unsigned, PK                |                                                                                                  |        |
+| requisition_id       | bigint unsigned, FK → requisitions | Requisición del viaje                                                                            |        |
+| vehicle_id           | bigint unsigned, FK → vehicles     | Vehículo revisado                                                                                |        |
+| inspector_id         | bigint unsigned, FK → users        | Responsable de la revisión: llena el checklist y sube las fotos                                  |        |
+| assigned_by          | bigint unsigned, FK → users        | Quién asignó al responsable (el solicitante)                                                     |        |
+| departure_km         | int unsigned, nulo                 | Kilometraje al salir; obligatorio al llenar la revisión                                          |        |
+| departure_fuel_level | varchar(20), nulo                  | Combustible al salir: `reserve`, `quarter`, `half`, `three_quarters` o `full` (enum `FuelLevel`) |        |
+| arrival_km           | int unsigned, nulo                 | Kilometraje al regresar; no puede ser menor que `departure_km`                                   |        |
+| notes                | text, nulo                         | Observaciones generales                                                                          |        |
+| inspected_at         | timestamp, nulo                    | Cuándo la guardó el responsable por última vez; vacío = pendiente                                |        |
+| arrived_at           | timestamp, nulo                    | Cuándo se registró el kilometraje de llegada                                                     |        |
+
+El recorrido (`arrival_km − departure_km`) no se guarda: se calcula al mostrarlo.
+
+### vehicle_inspection_items
+
+Un renglón por cada uno de los 17 puntos de la revisión. Índice único en `(vehicle_inspection_id, check_point)`.
+
+| Campo                 | Tipo                                      | Descripción                                                            | Origen |
+| --------------------- | ----------------------------------------- | ---------------------------------------------------------------------- | ------ |
+| id                    | bigint unsigned, PK                       |                                                                        |        |
+| vehicle_inspection_id | bigint unsigned, FK → vehicle_inspections | Revisión                                                               |        |
+| check_point           | varchar(40)                               | Punto revisado; valores del enum `VehicleCheckPoint` (ver tabla abajo) |        |
+| result                | varchar(20)                               | `ok` (bien), `needs_attention` (requiere atención) o `not_applicable`  |        |
+| comment               | text, nulo                                | Comentario; obligatorio cuando el resultado es `needs_attention`       |        |
+| photo_path            | varchar(255), nulo                        | Foto opcional (JPG, PNG o WEBP de hasta 10 MB), en el disco privado    |        |
+
+Los puntos son un enum y no un catálogo: la lista es fija y viene de la política de DIAPSA, el orden en pantalla es el del enum y agregar uno no requiere migración. En pantalla se agrupan para llenarlos más rápido en el celular.
+
+| Grupo               | `check_point`         | En pantalla                                          |
+| ------------------- | --------------------- | ---------------------------------------------------- |
+| Seguridad           | `brakes`              | Frenos y nivel de líquido de frenos                  |
+| Seguridad           | `lights`              | Luces delanteras, traseras, direccionales y de freno |
+| Seguridad           | `tires`               | Presión y desgaste de los neumáticos                 |
+| Seguridad           | `spare_tire`          | Llanta de refacción                                  |
+| Seguridad           | `suspension`          | Suspensión y amortiguadores                          |
+| Motor y fluidos     | `engine_oil`          | Nivel y estado del aceite del motor                  |
+| Motor y fluidos     | `coolant`             | Nivel de líquido refrigerante                        |
+| Motor y fluidos     | `transmission_fluid`  | Nivel de líquido de transmisión                      |
+| Motor y fluidos     | `fluid_leaks`         | Posibles fugas de líquidos                           |
+| Motor y fluidos     | `engine_belts`        | Estado de las bandas del motor                       |
+| Motor y fluidos     | `hoses_clamps`        | Mangueras y abrazaderas                              |
+| Motor y fluidos     | `spark_plugs_filters` | Bujías, cables y filtros                             |
+| Eléctrico y confort | `battery`             | Batería y estado de los bornes                       |
+| Eléctrico y confort | `wipers`              | Limpiaparabrisas y líquido limpiaparabrisas          |
+| Eléctrico y confort | `air_conditioning`    | Aire acondicionado y climatización                   |
+| Equipo y ruta       | `jack_lug_wrench`     | Gato hidráulico y llave de cruz                      |
+| Equipo y ruta       | `emergency_kit_route` | Kit de emergencia y planificación de ruta            |
+
 ## Campos calculados
 
 No se guardan; el sistema los calcula al mostrarlos.
@@ -404,21 +524,25 @@ No se guardan; el sistema los calcula al mostrarlos.
 | Gastado por categoría                          | Suma de `expenses.total_amount` por `expense_type_id`                     |
 | Disponible                                     | Presupuesto − gastado                                                     |
 | Total a pagar                                  | Ver [saldo](reglas-de-negocio.md#saldo-y-cierre)                          |
+| Recorrido del vehículo                         | `vehicle_inspections.arrival_km − departure_km`                           |
 
 ## Equivalencias español → inglés
 
-| Excel / español                      | Tabla               |
-| ------------------------------------ | ------------------- |
-| Requisición                          | `requisitions`      |
-| Partida / concepto de la requisición | `requisition_items` |
-| Concepto y categoría de gasto        | `expense_types`     |
-| Tarifa                               | `expense_rates`     |
-| Depósito, reembolso, sobrante        | `payments`          |
-| Comprobación de gastos               | `expense_reports`   |
-| Gasto (factura o ticket)             | `expenses`          |
-| Autorización / firma / pago recibido | `approvals`         |
-| Área                                 | `departments`       |
-| Unidad de negocio                    | `business_units`    |
-| Proyecto                             | `projects`          |
-| Vehículo                             | `vehicles`          |
-| Datos bancarios                      | `bank_accounts`     |
+| Excel / español                            | Tabla                      |
+| ------------------------------------------ | -------------------------- |
+| Requisición                                | `requisitions`             |
+| Partida / concepto de la requisición       | `requisition_items`        |
+| Concepto y categoría de gasto              | `expense_types`            |
+| Tarifa                                     | `expense_rates`            |
+| Depósito, reembolso, sobrante              | `payments`                 |
+| Comprobación de gastos                     | `expense_reports`          |
+| Gasto (factura o ticket)                   | `expenses`                 |
+| Autorización / firma / pago recibido       | `approvals`                |
+| Área                                       | `departments`              |
+| Unidad de negocio                          | `business_units`           |
+| Proyecto                                   | `projects`                 |
+| Vehículo                                   | `vehicles`                 |
+| Datos bancarios                            | `bank_accounts`            |
+| PDF de requisición, comprobación o reporte | `document_exports`         |
+| Revisión del vehículo                      | `vehicle_inspections`      |
+| Punto de la revisión del vehículo          | `vehicle_inspection_items` |

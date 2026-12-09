@@ -14,6 +14,7 @@ use Carbon\CarbonInterface;
 use Database\Factories\RequisitionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -36,6 +37,18 @@ use Illuminate\Validation\ValidationException;
 #[Fillable(['number', 'sequence', 'suffix', 'parent_id', 'requester_id', 'bank_account_id', 'department_id', 'business_unit_id', 'project_id', 'service_description', 'service_location', 'requested_on', 'starts_on', 'ends_on', 'status', 'approved_amount', 'submitted_at', 'terms_accepted_at', 'closed_at', 'closed_by'])]
 class Requisition extends Model
 {
+    /**
+     * Until the requisition is finished, the vehicle can be assigned and checked (see acceptsVehicleInspections()).
+     *
+     * @var list<RequisitionStatus>
+     */
+    public const array StatusesAcceptingVehicleInspections = [
+        RequisitionStatus::Draft,
+        RequisitionStatus::Submitted,
+        RequisitionStatus::Approved,
+        RequisitionStatus::AdvanceReceived,
+    ];
+
     /** @use HasFactory<RequisitionFactory> */
     use HasFactory, SoftDeletes;
 
@@ -150,6 +163,29 @@ class Requisition extends Model
     public function acceptsExpenseReports(): bool
     {
         return $this->acceptsDeposits();
+    }
+
+    /**
+     * The vehicle is checked any time before the requisition is closed; it never blocks the flow
+     * (docs/reglas-de-negocio.md#revisión-del-vehículo).
+     */
+    public function acceptsVehicleInspections(): bool
+    {
+        return in_array($this->status, self::StatusesAcceptingVehicleInspections, true);
+    }
+
+    /**
+     * The vehicles the trip uses, taken from its items, sorted by model.
+     *
+     * @return Collection<int, Vehicle>
+     */
+    public function inspectableVehicles(): Collection
+    {
+        return Vehicle::query()
+            ->whereIn('id', $this->items()->whereNotNull('vehicle_id')->select('vehicle_id'))
+            ->orderBy('model')
+            ->orderBy('id')
+            ->get();
     }
 
     public function settlementBlocker(): ?string
@@ -291,6 +327,12 @@ class Requisition extends Model
     public function expenseReports(): HasMany
     {
         return $this->hasMany(ExpenseReport::class);
+    }
+
+    /** @return HasMany<VehicleInspection, $this> */
+    public function vehicleInspections(): HasMany
+    {
+        return $this->hasMany(VehicleInspection::class);
     }
 
     /** @return MorphMany<Approval, $this> */
