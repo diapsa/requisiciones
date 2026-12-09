@@ -38,6 +38,7 @@ class StoreExpenseTypeRequest extends FormRequest
             'name' => ['required', 'string', 'max:100'],
             'calculation_method' => ['required', Rule::enum(CalculationMethod::class)],
             'default_unit' => ['required', 'string', 'max:20'],
+            'cap_per_person' => ['nullable', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999'],
             'is_requestable' => ['required', 'boolean'],
             'sort_order' => ['required', 'integer', 'min:0', 'max:65535'],
         ];
@@ -61,6 +62,7 @@ class StoreExpenseTypeRequest extends FormRequest
             'calculation_method.enum' => 'Elige un método de cálculo de la lista.',
             'default_unit.required' => 'Escribe la unidad.',
             'default_unit.max' => 'La unidad no puede tener más de 20 caracteres.',
+            'cap_per_person.*' => 'Escribe un tope mayor a cero, con hasta dos decimales, o déjalo vacío.',
             'sort_order.required' => 'Escribe el orden.',
             'sort_order.integer' => 'El orden debe ser un número entero.',
             'sort_order.min' => 'El orden no puede ser negativo.',

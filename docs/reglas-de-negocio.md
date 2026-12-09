@@ -44,9 +44,9 @@ Mientras está en `submitted`, la etapa en la que va (coordinador o gerente) se 
 | ---------------------- | --------------------- | ------------------------------------- | ----------------------------------- |
 | `coordinator`          | Cualquier coordinador | Al enviarse la requisición            | `approved`, `rejected` o `returned` |
 | `manager`              | Cualquier gerente     | Después del coordinador               | `approved`, `rejected` o `returned` |
-| `deposit_confirmation` | **El solicitante**    | Cuando recibe un depósito del gerente | `confirmed` o `not_received`        |
+| `deposit_confirmation` | **El solicitante**    | Cuando recibe un depósito del gerente | `confirmed`                         |
 
-La confirmación del depósito equivale al "Pago recibido" del Excel. El solicitante registra el depósito en `payments` (`type` = `advance`, con su comprobante) y su confirmación en `approvals` (`approvable_type` = `payment`). Se hace por cada depósito, porque una requisición puede tener más de uno. Al registrar el primero, la requisición pasa a `advance_received`; si marca `not_received`, el gerente debe revisarlo antes de continuar.
+La confirmación del depósito equivale al "Pago recibido" del Excel. El solicitante registra el depósito en `payments` (`type` = `advance`, con su comprobante) y su confirmación en `approvals` (`approvable_type` = `payment`). Se hace por cada depósito, porque una requisición puede tener más de uno. Al registrar el primero, la requisición pasa a `advance_received`. No hay opción de «no recibí»: en la práctica siempre se deposita el monto completo, y si llegara a hacer falta otro depósito, se registra aparte.
 
 - Solo se registran depósitos de requisiciones `approved` o `advance_received`, y solo los registra el solicitante.
 - El comprobante (PDF o imagen de hasta 10 MB) es obligatorio en transferencias y depósitos a tarjeta; en efectivo es opcional, porque puede no haber recibo. Se guarda en el disco privado y solo lo abre quien puede ver la requisición.
@@ -58,21 +58,22 @@ En `approvable_type` se guardan alias cortos (`requisition`, `expense_report`, `
 
 Catálogo inicial de `expense_types`. Cada concepto de la requisición corresponde a una columna de la comprobación, por eso es un solo catálogo.
 
-| `code`            | Nombre                     | Concepto en la requisición | Columna en la comprobación | `calculation_method`  | Unidad   |
-| ----------------- | -------------------------- | -------------------------- | -------------------------- | --------------------- | -------- |
-| `fuel`            | Combustibles y lubricantes | Traslado                   | Combustibles y lubricantes | `fuel_by_distance`    | CARGA    |
-| `tolls`           | Casetas                    | Peajes                     | Caseta                     | `fixed`               | TICKET   |
-| `meals`           | Comida                     | Alimentos (comida y cena)  | Comida                     | `per_person_meals`    | CONSUMO  |
-| `breakfast`       | Desayuno (despensa)        | Desayunos / despensa       | Desayuno (despensa)        | `breakfast_reference` | DESAYUNO |
-| `lodging`         | Hospedaje                  | Hospedaje / Airbnb         | Hospedaje                  | `per_night`           | NOCHE    |
-| `materials`       | Materiales                 | Materiales                 | Materiales                 | `fixed`               | ÚNICO    |
-| `airfare`         | Boletos de avión           | —                          | Boletos de avión           | `fixed`               | ÚNICO    |
-| `bus_fare`        | Boletos de autobús         | —                          | Boleto de autobús          | `fixed`               | ÚNICO    |
-| `taxi`            | Taxis                      | —                          | Taxis                      | `fixed`               | ÚNICO    |
-| `parking`         | Estacionamiento            | —                          | Estacionamiento            | `fixed`               | ÚNICO    |
-| `office_supplies` | Papelería                  | —                          | Papelería                  | `fixed`               | ÚNICO    |
-| `courier`         | Mensajería                 | —                          | Mensajería                 | `fixed`               | ÚNICO    |
-| `other`           | Otros                      | Renglones libres           | Otros                      | `fixed`               | ÚNICO    |
+| `code`            | Nombre                     | Concepto en la requisición | Columna en la comprobación | `calculation_method` | Unidad   |
+| ----------------- | -------------------------- | -------------------------- | -------------------------- | -------------------- | -------- |
+| `fuel`            | Combustibles y lubricantes | Traslado                   | Combustibles y lubricantes | `fuel_by_distance`   | CARGA    |
+| `tolls`           | Casetas                    | Peajes                     | Caseta                     | `fixed`              | TICKET   |
+| `meals`           | Comida                     | Alimentos (comida y cena)  | Comida                     | `per_person_meals`   | CONSUMO  |
+| `breakfast`       | Desayuno                   | Desayunos                  | Desayuno (despensa)        | `per_person_daily`   | DESAYUNO |
+| `pantry`          | Despensa                   | Despensa (Airbnb)          | Desayuno (despensa)        | `per_person_daily`   | DÍA      |
+| `lodging`         | Hospedaje                  | Hospedaje / Airbnb         | Hospedaje                  | `per_night`          | NOCHE    |
+| `materials`       | Materiales                 | Materiales                 | Materiales                 | `fixed`              | ÚNICO    |
+| `airfare`         | Boletos de avión           | —                          | Boletos de avión           | `fixed`              | ÚNICO    |
+| `bus_fare`        | Boletos de autobús         | —                          | Boleto de autobús          | `fixed`              | ÚNICO    |
+| `taxi`            | Taxis                      | —                          | Taxis                      | `fixed`              | ÚNICO    |
+| `parking`         | Estacionamiento            | —                          | Estacionamiento            | `fixed`              | ÚNICO    |
+| `office_supplies` | Papelería                  | —                          | Papelería                  | `fixed`              | ÚNICO    |
+| `courier`         | Mensajería                 | —                          | Mensajería                 | `fixed`              | ÚNICO    |
+| `other`           | Otros                      | Renglones libres           | Otros                      | `fixed`              | ÚNICO    |
 
 ## Cálculo de cada partida
 
@@ -97,16 +98,16 @@ amount   = people_count × unit_price × quantity
 
 Ejemplo: 2 personas, 3 días, 2 comidas al día, $170 → 2 × $170 × 6 = $2,040.
 
-### `breakfast_reference` (desayunos y despensa) — por confirmar
+### `per_person_daily` (desayuno y despensa)
 
-El Excel trae una tabla de referencia:
+```
+quantity = days
+amount   = people_count × unit_price × days
+```
 
-| Días | 2 personas | 4 personas |
-| ---- | ---------- | ---------- |
-| 7    | $660.20    | $1,320.40  |
-| 9    | $990.30    | $1,980.60  |
+Son dos tipos de gasto, y en cada requisición se pide el que aplique: desayuno si se hospedan en hotel y despensa si es Airbnb. Las tarifas están en el catálogo de tarifas: $80 por persona al día para el desayuno y $47.16 para la despensa.
 
-Los archivos usan fórmulas distintas: una toma la referencia de 7 días ÷ 7 × días del viaje; otra toma la de 9 días × días ÷ 7. Además, los montos de 9 días no son proporcionales a los de 7 ($47.16 contra $55.02 por persona al día). Falta definir la regla correcta.
+Ejemplo: 4 personas, 7 días de despensa a $47.16 → 4 × $47.16 × 7 = $1,320.48. El Excel daba $1,320.40 porque su tabla de referencia redondeaba distinto; además siempre usaba la columna de 4 personas.
 
 ### `per_night` (hospedaje)
 
@@ -150,10 +151,12 @@ saldo = anticipos (payments.type = advance) − total comprobado
 
 ### Topes por comida
 
-| Caso                                       | Tope                                                                            |
-| ------------------------------------------ | ------------------------------------------------------------------------------- |
-| Comida o cena **con factura**, por persona | **Por confirmar**: $150 en un archivo, $170 en otro. Si se excede, se justifica |
-| Comida o cena **sin factura**, por persona | $80, presentando ticket o nota y justificando                                   |
+| Caso                                       | Tope                                          |
+| ------------------------------------------ | --------------------------------------------- |
+| Comida o cena **con factura**, por persona | $170. Si se excede, se justifica              |
+| Comida o cena **sin factura**, por persona | $80, presentando ticket o nota y justificando |
+
+El tope con factura se puede cambiar en el catálogo de tipos de gasto (`cap_per_person`). Al comprobar un gasto de un tipo con tope, se pide para cuántas personas fue; si la factura pasa del tope por el número de personas, se pide justificación. No bloquea.
 
 ### Gastos sin factura permitidos
 
@@ -165,13 +168,11 @@ saldo = anticipos (payments.type = advance) − total comprobado
 
 Excepción: lugares donde no es posible obtener factura ni ticket, avisando antes a administración.
 
-### Plazos para entregar la comprobación
+### Plazo para comprobar
 
-| Regreso del viaje    | Plazo                      |
-| -------------------- | -------------------------- |
-| Del 1 al 15 del mes  | 5 días después del regreso |
-| Del 16 al 22 del mes | 3 días después del regreso |
-| Del 23 al fin de mes | Comprobación diaria        |
+La comprobación se entrega durante el mes en que termina el viaje, a más tardar su último día. Por ejemplo, un viaje que termina el 27 de noviembre se comprueba a más tardar el 30 de noviembre. La requisición muestra el plazo y avisa cuando ya venció, pero no bloquea: una comprobación tarde se sigue aceptando.
+
+Este plazo sustituye a la tabla del Excel (5 días, 3 días o comprobación diaria según el día del regreso).
 
 El Excel dice "del 23 al 30"; falta confirmar qué pasa con el día 31.
 
@@ -226,11 +227,7 @@ Cada vehículo del catálogo lleva sus servicios programados y su historial de m
 
 1. ¿El sufijo `_B` es siempre una requisición complementaria de la original?
 2. ¿Qué debe sumar exactamente "Total sin Airbnb"?
-3. Regla de cálculo de desayunos y despensa.
-4. Tope de comida con factura: $150 o $170.
-5. ¿"Proyecto" es el cliente (por ejemplo, la empresa visitada) o el servicio?
-6. ¿La ciudad sin etiqueta de la comprobación es la ciudad del servicio?
-7. ¿Se siguen necesitando plaza y sucursal bancaria, o basta con la CLABE?
-8. Plazo de comprobación para regresos el día 31.
-9. ¿El comprobante es opcional cuando el anticipo se entrega en efectivo?
-10. ¿Cuándo marca el solicitante `not_received`? Si el gerente no registra sus depósitos, no hay un depósito que el solicitante pueda rechazar.
+3. ¿"Proyecto" es el cliente (por ejemplo, la empresa visitada) o el servicio?
+4. ¿La ciudad sin etiqueta de la comprobación es la ciudad del servicio?
+5. ¿Se siguen necesitando plaza y sucursal bancaria, o basta con la CLABE?
+6. ¿El comprobante es opcional cuando el anticipo se entrega en efectivo?

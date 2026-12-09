@@ -182,6 +182,15 @@ class Requisition extends Model
     }
 
     /**
+     * Last day to report the expenses: the end of the month the trip ends in
+     * (docs/reglas-de-negocio.md#plazo-para-comprobar). It only warns; a late report is still accepted.
+     */
+    public function expenseReportDueOn(): CarbonImmutable
+    {
+        return $this->ends_on->endOfMonth()->startOfDay();
+    }
+
+    /**
      * The vehicle is checked any time before the requisition is closed; it never blocks the flow
      * (docs/reglas-de-negocio.md#revisión-del-vehículo).
      */

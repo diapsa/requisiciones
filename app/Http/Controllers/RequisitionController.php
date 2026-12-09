@@ -156,6 +156,8 @@ class RequisitionController extends Controller
                 'ends_on' => $requisition->ends_on->toDateString(),
                 'total' => $requisition->approved_amount,
                 'deposited' => $requisition->depositedAmount(),
+                'expense_report_due_on' => $requisition->acceptsExpenseReports() ? $requisition->expenseReportDueOn()->toDateString() : null,
+                'is_expense_report_late' => $requisition->acceptsExpenseReports() && today()->greaterThan($requisition->expenseReportDueOn()),
             ],
             'items' => $requisition->items()
                 ->with(['expenseType:id,code,name,calculation_method', 'vehicle:id,model,plate_number'])

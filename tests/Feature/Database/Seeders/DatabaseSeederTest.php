@@ -87,7 +87,7 @@ class DatabaseSeederTest extends TestCase
         );
         $this->assertSame(ApprovalDecision::Rejected, $requisitions[1]->approvals()->sole()->decision);
         $this->assertNull($requisitions[3]->submitted_at);
-        $this->assertDatabaseCount('expense_rates', 3);
+        $this->assertDatabaseCount('expense_rates', 5);
     }
 
     public function test_does_not_create_test_data_outside_the_local_environment(): void

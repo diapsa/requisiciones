@@ -24,7 +24,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
-import { today } from '@/lib/catalogs';
+import { formatCurrency, today } from '@/lib/catalogs';
 import { readCfdi } from '@/lib/cfdi';
 import { cn } from '@/lib/utils';
 import type { Expense, ExpenseFormOptions, ReceiptType } from '@/types';
@@ -109,6 +109,12 @@ function ExpenseForm({
     onCancel: () => void;
     onSaved: () => void;
 }) {
+    const [expenseTypeId, setExpenseTypeId] = useState(
+        expense ? String(expense.expense_type_id) : '',
+    );
+    const [peopleCount, setPeopleCount] = useState(
+        String(expense?.people_count ?? 1),
+    );
     const [receiptType, setReceiptType] = useState<ReceiptType>(
         expense?.receipt_type ?? 'cfdi_invoice',
     );
@@ -128,7 +134,15 @@ function ExpenseForm({
     const [xmlStatus, setXmlStatus] = useState<string | null>(null);
 
     const isInvoice = receiptType === 'cfdi_invoice';
-    const needsJustification = receiptType !== 'cfdi_invoice';
+    const capPerPerson =
+        options.expenseTypes.find((type) => String(type.id) === expenseTypeId)
+            ?.cap_per_person ?? null;
+    const exceedsCap =
+        isInvoice &&
+        capPerPerson !== null &&
+        Number(peopleCount) >= 1 &&
+        Number(totalAmount) > Number(capPerPerson) * Number(peopleCount);
+    const needsJustification = !isInvoice || exceedsCap;
     const hasReceiptFile = receiptType !== 'no_receipt';
 
     async function fillFromXml(file: File | undefined) {
@@ -177,11 +191,8 @@ function ExpenseForm({
                                 </Label>
                                 <Select
                                     name="expense_type_id"
-                                    defaultValue={
-                                        expense
-                                            ? String(expense.expense_type_id)
-                                            : undefined
-                                    }
+                                    value={expenseTypeId || undefined}
+                                    onValueChange={setExpenseTypeId}
                                     required
                                     disabled={processing}
                                 >
@@ -309,6 +320,43 @@ function ExpenseForm({
                                 disabled={processing}
                             />
 
+                            {capPerPerson !== null && (
+                                <div className="grid content-start gap-2 sm:col-span-2">
+                                    <Label htmlFor="expense-people-count">
+                                        Personas
+                                    </Label>
+                                    <Input
+                                        id="expense-people-count"
+                                        name="people_count"
+                                        type="number"
+                                        inputMode="numeric"
+                                        min="1"
+                                        max="50"
+                                        step="1"
+                                        value={peopleCount}
+                                        onChange={(event) =>
+                                            setPeopleCount(event.target.value)
+                                        }
+                                        required
+                                        disabled={processing}
+                                        className="sm:max-w-40"
+                                        aria-invalid={Boolean(
+                                            errors.people_count,
+                                        )}
+                                        aria-describedby="expense-people-count-hint"
+                                    />
+                                    <p
+                                        id="expense-people-count-hint"
+                                        className="text-xs text-muted-foreground"
+                                    >
+                                        Con factura, el tope es de{' '}
+                                        {formatCurrency(capPerPerson)} por
+                                        persona; si se pasa, explica por qué.
+                                    </p>
+                                    <InputError message={errors.people_count} />
+                                </div>
+                            )}
+
                             {isInvoice && (
                                 <>
                                     <TextInput
@@ -362,7 +410,11 @@ function ExpenseForm({
                                         }
                                         maxLength={1000}
                                         required
-                                        placeholder="Por qué no hay factura"
+                                        placeholder={
+                                            isInvoice
+                                                ? 'Por qué pasó del tope por persona'
+                                                : 'Por qué no hay factura'
+                                        }
                                         disabled={processing}
                                         aria-invalid={Boolean(
                                             errors.justification,

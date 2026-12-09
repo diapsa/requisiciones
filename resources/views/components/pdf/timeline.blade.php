@@ -6,7 +6,6 @@
         'confirmed' => ['circle-check', 'var(--success)'],
         'returned' => ['circle-arrow-left', 'var(--warning)'],
         'rejected' => ['circle-x', 'var(--danger)'],
-        'not_received' => ['circle-x', 'var(--danger)'],
     ];
 @endphp
 

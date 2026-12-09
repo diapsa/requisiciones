@@ -50,12 +50,17 @@ class SaveRequisitionItemRequest extends FormRequest
                     'meals_per_day' => ['required', 'integer', 'min:1', 'max:2'],
                     'unit_price' => $money,
                 ],
+                CalculationMethod::PerPersonDaily => [
+                    'people_count' => ['required', 'integer', 'min:1', 'max:50'],
+                    'days' => ['required', 'integer', 'min:1', 'max:365'],
+                    'unit_price' => $money,
+                ],
                 CalculationMethod::PerNight => [
                     'description' => ['nullable', 'string', 'max:255'],
                     'unit_price' => $money,
                     'quantity' => ['required', 'integer', 'min:1', 'max:365'],
                 ],
-                CalculationMethod::BreakfastReference, CalculationMethod::Fixed => [
+                CalculationMethod::Fixed => [
                     'description' => ['required', 'string', 'max:255'],
                     'unit_price' => $money,
                     'quantity' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:99999'],
@@ -113,20 +118,21 @@ class SaveRequisitionItemRequest extends FormRequest
         $method = $this->expenseType()?->calculation_method;
         $isFuel = $method === CalculationMethod::FuelByDistance;
         $isMeals = $method === CalculationMethod::PerPersonMeals;
+        $isPerPerson = $isMeals || $method === CalculationMethod::PerPersonDaily;
 
         return [
             'expense_type_id' => $this->integer('expense_type_id'),
             'vehicle_id' => $isFuel ? $this->integer('vehicle_id') : null,
-            'description' => $isFuel || $isMeals ? null : $this->text('description'),
+            'description' => $isFuel || $isPerPerson ? null : $this->text('description'),
             'origin' => $isFuel ? $this->text('origin') : null,
             'destination' => $isFuel ? $this->text('destination') : null,
             'distance_km' => $isFuel ? $this->text('distance_km') : null,
             'fuel_price_per_liter' => $isFuel ? $this->text('fuel_price_per_liter') : null,
-            'people_count' => $isMeals ? $this->integer('people_count') : null,
-            'days' => $isMeals ? $this->integer('days') : null,
+            'people_count' => $isPerPerson ? $this->integer('people_count') : null,
+            'days' => $isPerPerson ? $this->integer('days') : null,
             'meals_per_day' => $isMeals ? $this->integer('meals_per_day') : null,
             'unit_price' => $isFuel ? null : $this->text('unit_price'),
-            'quantity' => $isMeals ? null : $this->text('quantity'),
+            'quantity' => $isPerPerson ? null : $this->text('quantity'),
         ];
     }
 

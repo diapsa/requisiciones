@@ -36,7 +36,7 @@ class ApprovalController extends Controller
             'approvable_id' => ['required', 'integer', 'min:0'],
             'approver_id' => ['required', 'integer', 'exists:users,id'],
             'stage' => ['required', 'in:coordinator,manager,deposit_confirmation'],
-            'decision' => ['required', 'in:approved,rejected,returned,confirmed,not_received'],
+            'decision' => ['required', 'in:approved,rejected,returned,confirmed'],
             'comments' => ['nullable', 'string'],
             'decided_at' => ['required', 'date'],
         ];

@@ -360,6 +360,34 @@ class RequisitionControllerTest extends TestCase
         }
     }
 
+    public function test_the_expense_report_is_due_at_the_end_of_the_month_the_trip_ends(): void
+    {
+        $requester = $this->userWithRole(Role::Requester);
+        $requisition = Requisition::factory()->for($requester, 'requester')->create([
+            'status' => RequisitionStatus::AdvanceReceived,
+            'starts_on' => '2026-11-24',
+            'ends_on' => '2026-11-27',
+        ]);
+
+        $this->travelTo('2026-11-30 18:00:00');
+        $this->actingAs($requester)->get(route('requisitions.show', $requisition))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('requisition.expense_report_due_on', '2026-11-30')
+                ->where('requisition.is_expense_report_late', false)
+            );
+
+        $this->travelTo('2026-12-01 08:00:00');
+        $this->actingAs($requester)->get(route('requisitions.show', $requisition))
+            ->assertInertia(fn (Assert $page) => $page->where('requisition.is_expense_report_late', true));
+
+        $requisition->update(['status' => RequisitionStatus::Closed]);
+        $this->actingAs($requester)->get(route('requisitions.show', $requisition))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('requisition.expense_report_due_on', null)
+                ->where('requisition.is_expense_report_late', false)
+            );
+    }
+
     public function test_an_authorized_requisition_shows_its_deposits_and_only_the_requester_can_register_one(): void
     {
         $coordinator = $this->userWithRole(Role::Coordinator);

@@ -36,6 +36,13 @@ function itemDetail(item: RequisitionItem): string {
                     ? '1 comida al día'
                     : `${item.meals_per_day} comidas al día`,
             ].join(' · ');
+        case 'per_person_daily':
+            return [
+                item.people_count === 1
+                    ? '1 persona'
+                    : `${item.people_count} personas`,
+                item.days === 1 ? '1 día' : `${item.days} días`,
+            ].join(' · ');
         default:
             return item.description ?? '';
     }

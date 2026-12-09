@@ -308,15 +308,16 @@ Cuentas del empleado para depósitos y reembolsos. No se editan: si cambia la cu
 
 Un solo catálogo para los conceptos de la requisición y las categorías de la comprobación (ver el catálogo inicial en [reglas de negocio](reglas-de-negocio.md#tipos-de-gasto)).
 
-| Campo              | Tipo                      | Descripción                                           | Origen                          |
-| ------------------ | ------------------------- | ----------------------------------------------------- | ------------------------------- |
-| id                 | bigint unsigned, PK       |                                                       |                                 |
-| code               | varchar(30), único        | Clave interna (`fuel`, `meals`…)                      |                                 |
-| name               | varchar(100)              | Nombre que se muestra                                 | Concepto / columna de categoría |
-| calculation_method | varchar(30)               | Cómo se calcula el importe en la requisición          | Fórmulas del Excel              |
-| default_unit       | varchar(20)               | Unidad por defecto                                    | Unidad                          |
-| is_requestable     | boolean, por defecto true | Si se puede pedir en una requisición                  |                                 |
-| sort_order         | smallint unsigned         | Orden en pantalla, igual al de las columnas del Excel |                                 |
+| Campo              | Tipo                      | Descripción                                                         | Origen                          |
+| ------------------ | ------------------------- | ------------------------------------------------------------------- | ------------------------------- |
+| id                 | bigint unsigned, PK       |                                                                     |                                 |
+| code               | varchar(30), único        | Clave interna (`fuel`, `meals`…)                                    |                                 |
+| name               | varchar(100)              | Nombre que se muestra                                               | Concepto / columna de categoría |
+| calculation_method | varchar(30)               | Cómo se calcula el importe en la requisición                        | Fórmulas del Excel              |
+| default_unit       | varchar(20)               | Unidad por defecto                                                  | Unidad                          |
+| cap_per_person     | decimal(12,2), nulo       | Tope por persona con factura al comprobar; si se pasa, se justifica | Compromisos                     |
+| is_requestable     | boolean, por defecto true | Si se puede pedir en una requisición                                |                                 |
+| sort_order         | smallint unsigned         | Orden en pantalla, igual al de las columnas del Excel               |                                 |
 
 ### expense_rates
 
@@ -411,37 +412,38 @@ Movimientos de dinero entre DIAPSA y el empleado.
 
 Cada factura o ticket es un renglón, con su tipo de gasto. Sustituye a las columnas por categoría del Excel.
 
-| Campo             | Tipo                                  | Descripción                                               | Origen                     |
-| ----------------- | ------------------------------------- | --------------------------------------------------------- | -------------------------- |
-| id                | bigint unsigned, PK                   |                                                           |                            |
-| expense_report_id | bigint unsigned, FK → expense_reports | Comprobación                                              |                            |
-| expense_type_id   | bigint unsigned, FK → expense_types   | Categoría                                                 | Columna de categoría       |
-| line_number       | smallint unsigned                     | Número de renglón                                         | Consecutivo                |
-| receipt_type      | varchar(30)                           | `cfdi_invoice`, `non_fiscal_receipt` o `no_receipt`       |                            |
-| invoice_number    | varchar(100), nulo                    | Serie y folio de la factura                               | No. de factura             |
-| cfdi_uuid         | char(36), único, nulo                 | UUID del CFDI; evita comprobar dos veces la misma factura |                            |
-| issuer_rfc        | varchar(13), nulo                     | RFC del emisor                                            |                            |
-| vendor_name       | varchar(200)                          | Establecimiento                                           | Nombre del establecimiento |
-| incurred_on       | date                                  | Fecha del gasto                                           |                            |
-| subtotal          | decimal(12,2)                         | Subtotal                                                  |                            |
-| tax_amount        | decimal(12,2)                         | IVA                                                       | IVA                        |
-| total_amount      | decimal(12,2)                         | Total                                                     | Total                      |
-| justification     | text, nulo                            | Justificación (excesos o gastos sin factura)              | Compromisos                |
-| xml_path          | varchar(255), nulo                    | Archivo XML del CFDI                                      |                            |
-| receipt_path      | varchar(255), nulo                    | PDF o foto del comprobante                                |                            |
+| Campo             | Tipo                                  | Descripción                                                   | Origen                     |
+| ----------------- | ------------------------------------- | ------------------------------------------------------------- | -------------------------- |
+| id                | bigint unsigned, PK                   |                                                               |                            |
+| expense_report_id | bigint unsigned, FK → expense_reports | Comprobación                                                  |                            |
+| expense_type_id   | bigint unsigned, FK → expense_types   | Categoría                                                     | Columna de categoría       |
+| people_count      | tinyint unsigned, nulo                | Para cuántas personas fue; solo en tipos con tope por persona | Compromisos                |
+| line_number       | smallint unsigned                     | Número de renglón                                             | Consecutivo                |
+| receipt_type      | varchar(30)                           | `cfdi_invoice`, `non_fiscal_receipt` o `no_receipt`           |                            |
+| invoice_number    | varchar(100), nulo                    | Serie y folio de la factura                                   | No. de factura             |
+| cfdi_uuid         | char(36), único, nulo                 | UUID del CFDI; evita comprobar dos veces la misma factura     |                            |
+| issuer_rfc        | varchar(13), nulo                     | RFC del emisor                                                |                            |
+| vendor_name       | varchar(200)                          | Establecimiento                                               | Nombre del establecimiento |
+| incurred_on       | date                                  | Fecha del gasto                                               |                            |
+| subtotal          | decimal(12,2)                         | Subtotal                                                      |                            |
+| tax_amount        | decimal(12,2)                         | IVA                                                           | IVA                        |
+| total_amount      | decimal(12,2)                         | Total                                                         | Total                      |
+| justification     | text, nulo                            | Justificación (excesos o gastos sin factura)                  | Compromisos                |
+| xml_path          | varchar(255), nulo                    | Archivo XML del CFDI                                          |                            |
+| receipt_path      | varchar(255), nulo                    | PDF o foto del comprobante                                    |                            |
 
 ### approvals
 
-| Campo           | Tipo                        | Descripción                                                                                        | Origen                                                                        |
-| --------------- | --------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| id              | bigint unsigned, PK         |                                                                                                    |                                                                               |
-| approvable_type | varchar(50)                 | `requisition`, `expense_report` o `payment`                                                        |                                                                               |
-| approvable_id   | bigint unsigned             | Id de la requisición, comprobación o pago                                                          |                                                                               |
-| approver_id     | bigint unsigned, FK → users | Quién autoriza o confirma; en la confirmación del depósito es el solicitante                       | Autoriza coordinador / administración / firma de autorización / pago recibido |
-| stage           | varchar(30)                 | `coordinator`, `manager` o `deposit_confirmation`                                                  |                                                                               |
-| decision        | varchar(20)                 | `approved`, `rejected` o `returned`; en la confirmación del depósito, `confirmed` o `not_received` |                                                                               |
-| comments        | text, nulo                  | Comentario                                                                                         |                                                                               |
-| decided_at      | timestamp                   | Cuándo se registró                                                                                 |                                                                               |
+| Campo           | Tipo                        | Descripción                                                                       | Origen                                                                        |
+| --------------- | --------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| id              | bigint unsigned, PK         |                                                                                   |                                                                               |
+| approvable_type | varchar(50)                 | `requisition`, `expense_report` o `payment`                                       |                                                                               |
+| approvable_id   | bigint unsigned             | Id de la requisición, comprobación o pago                                         |                                                                               |
+| approver_id     | bigint unsigned, FK → users | Quién autoriza o confirma; en la confirmación del depósito es el solicitante      | Autoriza coordinador / administración / firma de autorización / pago recibido |
+| stage           | varchar(30)                 | `coordinator`, `manager` o `deposit_confirmation`                                 |                                                                               |
+| decision        | varchar(20)                 | `approved`, `rejected` o `returned`; en la confirmación del depósito, `confirmed` |                                                                               |
+| comments        | text, nulo                  | Comentario                                                                        |                                                                               |
+| decided_at      | timestamp                   | Cuándo se registró                                                                |                                                                               |
 
 ### document_exports
 

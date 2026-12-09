@@ -111,6 +111,9 @@ export type RequisitionDetail = {
     total: string;
     /** Sum of the advances the requester registered as received. */
     deposited: string;
+    /** End of the month the trip ends in, while the requisition still takes expense reports. */
+    expense_report_due_on: string | null;
+    is_expense_report_late: boolean;
 };
 
 export type PaymentMethod = 'transfer' | 'cash' | 'card';
@@ -219,12 +222,7 @@ export type RequisitionItemFormOptions = {
 export type RequisitionApproval = {
     id: number;
     stage: string;
-    decision:
-        | 'approved'
-        | 'rejected'
-        | 'returned'
-        | 'confirmed'
-        | 'not_received';
+    decision: 'approved' | 'rejected' | 'returned' | 'confirmed';
     decision_label: string;
     approver: string | null;
     comments: string | null;

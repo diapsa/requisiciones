@@ -217,6 +217,47 @@ class ExpenseReportControllerTest extends TestCase
         ];
     }
 
+    public function test_an_invoice_within_the_cap_per_person_needs_no_reason(): void
+    {
+        Storage::fake('local');
+        $this->meals->update(['cap_per_person' => '170.00']);
+        $report = ExpenseReport::factory()->for($this->requisition)->create();
+
+        $this->actingAs($this->requester)
+            ->post(route('expense-reports.expenses.store', $report), $this->invoicePayload([
+                'people_count' => '3',
+                'total_amount' => '510.00',
+                'justification' => 'No hace falta.',
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $expense = $report->expenses()->sole();
+        $this->assertSame(3, $expense->people_count);
+        $this->assertNull($expense->justification);
+    }
+
+    public function test_an_invoice_over_the_cap_per_person_needs_a_reason(): void
+    {
+        Storage::fake('local');
+        $this->meals->update(['cap_per_person' => '170.00']);
+        $report = ExpenseReport::factory()->for($this->requisition)->create();
+        $overTheCap = $this->invoicePayload(['people_count' => '2', 'total_amount' => '340.01']);
+
+        $this->actingAs($this->requester)
+            ->post(route('expense-reports.expenses.store', $report), $overTheCap)
+            ->assertSessionHasErrors(['justification' => 'Pasa del tope de $170.00 por persona; explica por qué.']);
+
+        $this->actingAs($this->requester)
+            ->post(route('expense-reports.expenses.store', $report), $this->invoicePayload(['total_amount' => '170.00']))
+            ->assertSessionHasErrors(['people_count' => 'Escribe para cuántas personas fue.']);
+
+        $this->actingAs($this->requester)
+            ->post(route('expense-reports.expenses.store', $report), [...$overTheCap, 'justification' => 'Cena con el cliente.'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('Cena con el cliente.', $report->expenses()->sole()->justification);
+    }
+
     public function test_an_expense_without_receipt_needs_only_a_reason(): void
     {
         $report = ExpenseReport::factory()->for($this->requisition)->create();
