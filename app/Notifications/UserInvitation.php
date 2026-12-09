@@ -42,10 +42,14 @@ class UserInvitation extends Notification
     {
         $role = Role::tryFrom((string) $notifiable->getRoleNames()->first());
 
+        $title = 'Activa tu cuenta de '.config('app.name');
+
         return (new MailMessage)
-            ->subject('Activa tu cuenta de '.config('app.name'))
-            ->markdown('mail.user-invitation', [
+            ->subject($title)
+            ->view(['mail.user-invitation', 'mail.user-invitation-text'], [
+                'title' => $title,
                 'name' => $notifiable->name,
+                'email' => $notifiable->email,
                 'role' => $role?->label(),
                 'url' => route('invitation.show', [
                     'token' => $this->token,

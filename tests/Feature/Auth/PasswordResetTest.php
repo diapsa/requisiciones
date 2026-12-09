@@ -35,7 +35,20 @@ class PasswordResetTest extends TestCase
 
         $this->post(route('password.email'), ['email' => $user->email]);
 
-        Notification::assertSentTo($user, ResetPassword::class);
+        Notification::assertSentTo($user, function (ResetPassword $notification) use ($user): bool {
+            $mail = $notification->toMail($user);
+            $url = route('password.reset', ['token' => $notification->token, 'email' => $user->email]);
+
+            $this->assertSame('Cambia tu contraseña de '.config('app.name'), $mail->subject);
+
+            foreach ([(string) $mail->render(), view('mail.reset-password-text', $mail->data())->render()] as $content) {
+                $this->assertStringContainsString('Cambiar mi contraseña', $content);
+                $this->assertStringContainsString('vence en 60 minutos', $content);
+                $this->assertStringContainsString($url, $content);
+            }
+
+            return true;
+        });
     }
 
     public function test_reset_password_screen_can_be_rendered()
