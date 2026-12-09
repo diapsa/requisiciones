@@ -219,12 +219,7 @@ export type RequisitionItemFormOptions = {
 export type RequisitionApproval = {
     id: number;
     stage: string;
-    decision:
-        | 'approved'
-        | 'rejected'
-        | 'returned'
-        | 'confirmed'
-        | 'not_received';
+    decision: 'approved' | 'rejected' | 'returned' | 'confirmed';
     decision_label: string;
     approver: string | null;
     comments: string | null;
