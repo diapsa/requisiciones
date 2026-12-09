@@ -3,8 +3,10 @@ import { Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { destroy } from '@/actions/App/Http/Controllers/RequisitionController';
 import { store as decide } from '@/actions/App/Http/Controllers/RequisitionDecisionController';
+import { store as requestPdf } from '@/actions/App/Http/Controllers/RequisitionPdfController';
 import { DecisionBar } from '@/components/authorizations/decision-bar';
 import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog';
+import { DocumentPdfButton } from '@/components/document-pdf-button';
 import { RequisitionApprovalsCard } from '@/components/requisitions/requisition-approvals-card';
 import { RequisitionDepositsCard } from '@/components/requisitions/requisition-deposits-card';
 import { RequisitionExpenseReportsCard } from '@/components/requisitions/requisition-expense-reports-card';
@@ -151,36 +153,37 @@ export default function RequisitionsShow({
                         </p>
                     </div>
 
-                    {(can.update || can.delete) && (
-                        <div className="flex flex-wrap items-center gap-2">
-                            {can.update && (
-                                <SubmitRequisitionDialog
-                                    requisitionId={requisition.id}
-                                    number={requisition.number}
-                                    total={requisition.total}
-                                    itemsCount={items.length}
-                                />
-                            )}
-                            {editForm && (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={() => setIsFormOpen(true)}
-                                    aria-haspopup="dialog"
-                                >
-                                    <Pencil />
-                                    Editar datos
-                                </Button>
-                            )}
-                            {can.delete && (
-                                <DeleteCatalogItemDialog
-                                    itemName={requisition.number}
-                                    description="El borrador se eliminará con sus partidas. Su folio no se volverá a usar."
-                                    form={destroy.form(requisition)}
-                                />
-                            )}
-                        </div>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                        <DocumentPdfButton
+                            request={requestPdf(requisition.id)}
+                        />
+                        {can.update && (
+                            <SubmitRequisitionDialog
+                                requisitionId={requisition.id}
+                                number={requisition.number}
+                                total={requisition.total}
+                                itemsCount={items.length}
+                            />
+                        )}
+                        {editForm && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setIsFormOpen(true)}
+                                aria-haspopup="dialog"
+                            >
+                                <Pencil />
+                                Editar datos
+                            </Button>
+                        )}
+                        {can.delete && (
+                            <DeleteCatalogItemDialog
+                                itemName={requisition.number}
+                                description="El borrador se eliminará con sus partidas. Su folio no se volverá a usar."
+                                form={destroy.form(requisition)}
+                            />
+                        )}
+                    </div>
                 </header>
 
                 <Card className="gap-5 py-5">

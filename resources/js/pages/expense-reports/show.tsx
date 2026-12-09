@@ -4,8 +4,10 @@ import { useState } from 'react';
 import { destroy } from '@/actions/App/Http/Controllers/ExpenseReports/ExpenseReportController';
 import { store as submit } from '@/actions/App/Http/Controllers/ExpenseReports/ExpenseReportSubmissionController';
 import { store as decide } from '@/actions/App/Http/Controllers/ExpenseReports/ExpenseReportDecisionController';
+import { store as requestPdf } from '@/actions/App/Http/Controllers/ExpenseReports/ExpenseReportPdfController';
 import { DecisionBar } from '@/components/authorizations/decision-bar';
 import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog';
+import { DocumentPdfButton } from '@/components/document-pdf-button';
 import { BudgetCard } from '@/components/expense-reports/budget-card';
 import { ExpenseReportStatusBadge } from '@/components/expense-reports/expense-report-status-badge';
 import { ExpensesCard } from '@/components/expense-reports/expenses-card';
@@ -100,25 +102,26 @@ export default function ExpenseReportsShow({
                         </p>
                     </div>
 
-                    {(can.update || can.delete) && (
-                        <div className="flex flex-wrap items-center gap-2">
-                            {can.update && (
-                                <SubmitExpenseReportDialog
-                                    expenseReportId={expenseReport.id}
-                                    title={title}
-                                    total={expenseReport.total}
-                                    expensesCount={expenses.length}
-                                />
-                            )}
-                            {can.delete && (
-                                <DeleteCatalogItemDialog
-                                    itemName={title}
-                                    description="La comprobación se eliminará con sus gastos y archivos."
-                                    form={destroy.form(expenseReport.id)}
-                                />
-                            )}
-                        </div>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                        <DocumentPdfButton
+                            request={requestPdf(expenseReport.id)}
+                        />
+                        {can.update && (
+                            <SubmitExpenseReportDialog
+                                expenseReportId={expenseReport.id}
+                                title={title}
+                                total={expenseReport.total}
+                                expensesCount={expenses.length}
+                            />
+                        )}
+                        {can.delete && (
+                            <DeleteCatalogItemDialog
+                                itemName={title}
+                                description="La comprobación se eliminará con sus gastos y archivos."
+                                form={destroy.form(expenseReport.id)}
+                            />
+                        )}
+                    </div>
                 </header>
 
                 <ExpensesCard
