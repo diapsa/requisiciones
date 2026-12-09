@@ -6,12 +6,12 @@ Reglas tomadas de los formatos de Excel actuales. Las marcadas como **por confir
 
 Se manejan con `spatie/laravel-permission`. No hay registro público: el administrador da de alta a los usuarios.
 
-| Rol           | En pantalla   | Qué hace                                                                                                            |
-| ------------- | ------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `requester`   | Solicitante   | Rol base. Captura requisiciones, registra el depósito que recibió y captura sus comprobaciones                      |
-| `coordinator` | Coordinador   | Lo del solicitante, más la primera autorización de las requisiciones y comprobaciones y ver todas las requisiciones |
-| `manager`     | Gerente       | Lo del solicitante, más la autorización final, revisar comprobaciones, cerrar saldos y ver todas las requisiciones  |
-| `admin`       | Administrador | Todo, incluidos usuarios y catálogos                                                                                |
+| Rol           | En pantalla   | Qué hace                                                                                                                                                         |
+| ------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `requester`   | Solicitante   | Rol base. Captura requisiciones, registra el depósito que recibió y captura sus comprobaciones                                                                   |
+| `coordinator` | Coordinador   | Lo del solicitante, más la primera autorización de las requisiciones y comprobaciones, ver todas las requisiciones y atender los mantenimientos de los vehículos |
+| `manager`     | Gerente       | Lo del solicitante, más la autorización final, revisar comprobaciones, cerrar saldos, ver todas las requisiciones y atender los mantenimientos de los vehículos  |
+| `admin`       | Administrador | Todo, incluidos usuarios y catálogos                                                                                                                             |
 
 - Basta con el rol: no se asigna un coordinador a cada solicitante. Cualquier coordinador puede dar la primera autorización y cualquier gerente la final.
 - Nadie autoriza sus propias requisiciones ni comprobaciones.
@@ -195,6 +195,7 @@ El Excel dice "del 23 al 30"; falta confirmar qué pasa con el día 31.
 Cuando una requisición sale en auto (tiene partidas de traslado con vehículo), se registra una revisión de 25 puntos por cada vehículo que usa. Tablas: `vehicle_inspections` y `vehicle_inspection_items` (ver [base de datos](base-de-datos.md#vehicle_inspections)).
 
 - **Flujo**: el solicitante asigna, por cada vehículo, a un **responsable de la revisión**, que elige de la lista de usuarios activos (cualquiera que ya activó su cuenta, él mismo incluido). El responsable llena los 25 puntos y sube las fotos. Mientras no lo haga, la revisión queda **pendiente**.
+- **Correo al responsable**: al asignarlo o cambiarlo, el responsable recibe un correo con el vehículo, el folio, el servicio y la fecha de salida, con un botón a la requisición. No se envía si el solicitante se asigna a sí mismo ni si el responsable no cambió. Si el correo falla, la asignación se queda igual.
 - **Quién ve y quién cambia**: solo el responsable llena el checklist y puede volver a revisar el vehículo. El responsable ve la requisición aunque no sea suya, y en «Mis requisiciones» le aparecen los vehículos que tiene por revisar. El solicitante puede cambiar de responsable mientras la revisión siga pendiente. Coordinadores, gerentes y administrador la consultan. Las reglas están en `VehicleInspectionPolicy`.
 - **Cuándo**: en cualquier momento desde el borrador hasta antes de cerrar: requisiciones `draft`, `submitted`, `approved` o `advance_received`. No se asigna ni se cambia en `rejected`, `cancelled` ni `closed`, ni siquiera el administrador.
 - **Qué vehículos**: solo los que aparecen en alguna partida de la requisición. Hay una revisión por vehículo; si se vuelve a revisar, se edita la misma.
@@ -209,18 +210,19 @@ Cuando una requisición sale en auto (tiene partidas de traslado con vehículo),
 - **Todos los puntos** son obligatorios. Cada punto admite una foto opcional (JPG, PNG o WEBP de hasta 10 MB) que se guarda en el disco privado y solo la abre quien puede ver la requisición. Al cambiar la foto se borra la anterior.
 - **No bloquea nada**: la requisición se envía, se autoriza y se comprueba con o sin revisión, y aunque falte algo o haya puntos que requieren atención. Esos puntos se resaltan en la requisición para que el coordinador y el gerente los vean al autorizar.
 - **Un solo documento**: el PDF de la requisición agrega al final la revisión de cada vehículo, con los cuatro kilometrajes, el combustible de salida y de regreso, los daños al regresar, el recorrido de cada tramo y el total, los 25 puntos, sus comentarios y las fotos. Si todavía está pendiente o sin responsable, el PDF lo indica.
+- **Historial por vehículo**: en «Vehículos», cada vehículo tiene la pestaña «Revisiones» con las revisiones ya llenas de todos sus viajes, la más reciente primero: fecha, folio con enlace a la requisición, quién revisó, kilometrajes de salida y regreso, recorrido, puntos que requirieron atención y daños al regresar. La ven quienes atienden los mantenimientos.
 
 ## Mantenimientos
 
 Cada vehículo del catálogo lleva sus servicios programados y su historial de mantenimientos. Tablas: `scheduled_services`, `vehicle_maintenances` y `maintenance_services` (ver [base de datos](base-de-datos.md#scheduled_services)).
 
-- **Quién**: los programa, registra, corrige y borra quien administra los catálogos (el administrador), desde la columna «Mantenimiento» del catálogo de vehículos.
+- **Quién**: los programan, registran, corrigen y borran el administrador, los gerentes y los coordinadores (permiso `manage vehicle maintenances`), desde «Vehículos» en el menú de Operación. Dar de alta, editar, desactivar o borrar vehículos sigue siendo solo del administrador.
 - **Servicios programados**: cada uno dice qué es (cambio de aceite, frenos, llantas…), cada cuántos kilómetros, cada cuántos meses o ambos, y cuándo se hizo por última vez. Cada servicio lleva su propia cuenta.
 - **Mantenimiento**: tipo (preventivo o correctivo), fecha, kilometraje y qué se le hizo, obligatorios; taller, costo y una factura o foto, opcionales. El archivo se guarda en el disco privado y uno nuevo reemplaza al anterior.
 - **Cuándo toca**: se calcula desde el mantenimiento más reciente en el que se marcó el servicio; si no hay, o si es anterior, desde la última vez que se anotó al programarlo. Corregir o borrar un mantenimiento vuelve a calcularlo.
 - **Kilometraje actual**: el mayor entre la última lectura de un viaje (la más reciente de los cuatro kilometrajes), el del último mantenimiento y el que se anotó al programar los servicios.
-- **Avisos**: cuando faltan 15 días o 500 km, y cuando ya venció: se llegó al kilometraje o pasó la fecha, lo que se cumpla primero. Se ven en el panel del administrador, en el catálogo, en la pantalla de mantenimientos y al elegir el vehículo de una partida de traslado. No bloquean nada. En el panel y en el catálogo no se avisa de los vehículos inactivos.
-- **Correo**: cada día a las 8:00 se revisan los vehículos activos y se escribe a quienes administran los catálogos y ya activaron su cuenta. Cada servicio se avisa una vez cuando está por vencer y otra cuando vence; al registrarlo, vuelve a empezar. Si el correo no se pudo enviar a nadie, se intenta al día siguiente. Lo envía `php artisan vehicles:notify-due-services`, que necesita el programador de tareas de Laravel (`php artisan schedule:run` cada minuto) y un servidor de correo configurado.
+- **Avisos**: cuando faltan 15 días o 500 km, y cuando ya venció: se llegó al kilometraje o pasó la fecha, lo que se cumpla primero. Se ven en el panel de quienes atienden los mantenimientos, en «Vehículos», en la pantalla de mantenimientos y al elegir el vehículo de una partida de traslado. No bloquean nada. En el panel y en «Vehículos» no se avisa de los vehículos inactivos.
+- **Correo**: cada día a las 8:00 se revisan los vehículos activos y se escribe a quienes atienden los mantenimientos (administrador, gerentes y coordinadores) y ya activaron su cuenta. Cada servicio se avisa una vez cuando está por vencer y otra cuando vence; al registrarlo, vuelve a empezar. Si el correo no se pudo enviar a nadie, se intenta al día siguiente. Lo envía `php artisan vehicles:notify-due-services`, que necesita el programador de tareas de Laravel (`php artisan schedule:run` cada minuto) y un servidor de correo configurado.
 - **Borrar**: al borrar un servicio programado, sus mantenimientos se quedan en el historial. Un vehículo con mantenimientos no se puede borrar; se desactiva.
 
 ## Por confirmar con administración
