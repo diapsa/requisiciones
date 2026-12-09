@@ -1,13 +1,4 @@
-@props(['kind', 'folio', 'icon' => 'file-text', 'subtitle' => null, 'date' => null, 'status' => null, 'tone' => 'neutral'])
-
-@php
-    $statusIcon = match ($tone) {
-        'success' => 'circle-check',
-        'warning' => 'clock',
-        'danger' => 'circle-x',
-        default => 'circle-dashed',
-    };
-@endphp
+@props(['kind', 'folio', 'status' => null, 'tone' => 'neutral', 'details' => []])
 
 <!DOCTYPE html>
 <html lang="es">
@@ -17,32 +8,17 @@
     <style>
         :root {
             --brand: #003349;
-            --brand-deep: #00243a;
             --accent: #0098e0;
-            --accent-soft: #e8f5fd;
-            --text: #1f2937;
-            --muted: #64748b;
-            --line: #dce5ee;
-            --success: #15803d;
-            --success-soft: #eaf8ef;
-            --warning: #b45309;
-            --warning-soft: #fef6e8;
-            --danger: #c62828;
-            --danger-soft: #fdeeee;
-            --indigo: #5b4fc4;
-            --indigo-soft: #f2f0fd;
-            --neutral: #475569;
-            --neutral-soft: #f1f5f9;
-            --teal: #0d8a8a;
-            --teal-soft: #e4f6f5;
-            --orange: #e0601b;
-            --orange-soft: #fff0e5;
-            --amber: #c98a06;
-            --amber-soft: #fff6dc;
-            --rose: #d03a6b;
-            --rose-soft: #fdebf1;
-            --violet: #8b3fc9;
-            --violet-soft: #f5ecfc;
+            --tint: #e9f1f7;
+            --tint-soft: #f5f8fb;
+            --text: #1f2933;
+            --muted: #5f6b7a;
+            --line: #c3cfda;
+            --line-soft: #e1e8ef;
+            --success: #1e7a3c;
+            --warning: #a35a00;
+            --danger: #b42318;
+            --neutral: #3f4b5b;
         }
 
         * {
@@ -63,333 +39,170 @@
             margin: 0;
         }
 
-        .icon {
-            width: 13px;
-            height: 13px;
-            flex-shrink: 0;
-        }
-
-        /* Letterhead: brand band with the logo, folio on a slanted accent block. */
+        /* Letterhead: the logo only exists in white, so it sits on a band in the company color with a thin accent line. */
         .letterhead {
             display: flex;
             justify-content: space-between;
-            height: 66px;
-            background: linear-gradient(100deg, var(--brand-deep) 0%, var(--brand) 55%, #004a6b 100%);
-            border-radius: 8px;
-            overflow: hidden;
-        }
-
-        .letterhead-logo {
-            display: flex;
             align-items: center;
-            padding-left: 18px;
-        }
-
-        .letterhead-logo img {
-            height: 42px;
-        }
-
-        .letterhead-folio {
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: flex-end;
-            min-width: 240px;
-            padding: 0 20px 0 52px;
+            height: 54px;
+            padding: 0 16px;
+            background: var(--brand);
+            border-bottom: 3px solid var(--accent);
             color: #ffffff;
-            background: linear-gradient(110deg, #0086c9 0%, var(--accent) 60%, #2bb0ee 100%);
-            clip-path: polygon(30px 0, 100% 0, 100% 100%, 0 100%);
         }
 
-        .letterhead-folio small {
-            font-size: 8px;
+        .letterhead img {
+            height: 34px;
+        }
+
+        .letterhead-title {
+            text-align: right;
+        }
+
+        .letterhead-title h1 {
+            margin: 0;
+            font-size: 14px;
             font-weight: 700;
-            letter-spacing: .14em;
+            letter-spacing: .03em;
             text-transform: uppercase;
-            opacity: .85;
         }
 
-        .letterhead-folio strong {
-            font-size: 17px;
+        /* Boxes of label and value, like the fields of a printed form. */
+        .form-grid {
+            display: grid;
+            margin: 0;
+            border-top: 1px solid var(--line);
+            border-left: 1px solid var(--line);
+        }
+
+        .form-grid > div {
+            min-height: 30px;
+            padding: 4px 7px;
+            border-right: 1px solid var(--line);
+            border-bottom: 1px solid var(--line);
+        }
+
+        .form-grid dt {
+            font-size: 7.5px;
+            font-weight: 600;
+            color: var(--muted);
+            text-transform: uppercase;
             letter-spacing: .02em;
         }
 
-        .letterhead-folio span {
-            font-size: 8.5px;
-            opacity: .9;
+        .form-grid dd {
+            margin: 1px 0 0;
+            font-weight: 600;
         }
 
-        .title-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin: 12px 0 10px;
+        .form-grid .wide {
+            grid-column: 1 / -1;
         }
 
-        .title-main {
-            display: flex;
-            align-items: center;
-            gap: 12px;
+        .form-grid .amount {
+            background: var(--tint-soft);
         }
 
-        .title-icon {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            width: 40px;
-            height: 40px;
-            border-radius: 10px;
-            background: var(--accent-soft);
-            border: 1px solid #cbe8f9;
-            color: var(--accent);
-        }
-
-        .title-icon .icon {
-            width: 21px;
-            height: 21px;
-        }
-
-        .title-row h1 {
-            margin: 0;
-            font-size: 20px;
-            font-weight: 700;
-            color: var(--brand);
-        }
-
-        .title-row .subtitle {
-            font-size: 10px;
-            color: var(--muted);
-        }
-
-        .status {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 5px 14px 5px 10px;
-            border: 1px solid currentColor;
-            border-radius: 9999px;
-            font-size: 10px;
-            font-weight: 700;
-            letter-spacing: .04em;
-            text-transform: uppercase;
-        }
-
-        .status .icon {
-            width: 15px;
-            height: 15px;
-        }
-
-        .tone-success { color: var(--success); background: var(--success-soft); }
-        .tone-warning { color: var(--warning); background: var(--warning-soft); }
-        .tone-danger { color: var(--danger); background: var(--danger-soft); }
-        .tone-neutral { color: var(--neutral); background: var(--neutral-soft); }
-
-        .stats {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 8px;
-        }
-
-        /* KPI card: solid icon tile and a top stripe in the card's own color. */
-        .stat {
-            display: flex;
-            gap: 9px;
-            padding: 10px;
-            border: 1px solid var(--line);
-            border-top: 3px solid var(--tone);
-            border-radius: 8px;
-            background: linear-gradient(160deg, #ffffff 0%, var(--tone-soft) 100%);
-        }
-
-        .stat-icon {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            width: 26px;
-            height: 26px;
-            flex-shrink: 0;
-            border-radius: 7px;
-            background: var(--tone);
-            color: #ffffff;
-        }
-
-        .stat-icon .icon {
-            width: 15px;
-            height: 15px;
-        }
-
-        .stat-label {
-            font-size: 7.5px;
-            font-weight: 700;
-            letter-spacing: .06em;
-            text-transform: uppercase;
-            color: var(--tone);
-        }
-
-        .stat-amount {
-            margin-top: 2px;
-            font-size: 15px;
+        .form-grid .amount dd {
+            font-size: 13px;
             font-weight: 700;
             font-variant-numeric: tabular-nums;
             color: var(--brand);
         }
 
-        .stat-hint {
-            font-size: 8px;
+        .form-grid .hint {
+            font-size: 7.5px;
             color: var(--muted);
         }
 
-        /* Sections as soft cards with a tinted header strip. */
-        .card {
-            margin-top: 9px;
-            border: 1px solid var(--line);
-            border-radius: 8px;
-            overflow: hidden;
-            page-break-inside: avoid;
+        .document-details {
+            margin-top: 10px;
         }
 
-        .card-header {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            padding: 5px 12px;
-            background: linear-gradient(90deg, var(--tone-soft) 0%, #ffffff 100%);
-            border-bottom: 1px solid var(--line);
-            border-left: 3px solid var(--tone);
-            font-size: 10px;
+        .document-details dd {
+            font-size: 10.5px;
+        }
+
+        .document-details .folio {
+            background: var(--tint);
+        }
+
+        .document-details .folio dd {
+            font-size: 13px;
             font-weight: 700;
-            letter-spacing: .06em;
-            text-transform: uppercase;
             color: var(--brand);
         }
 
-        .card-icon {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            width: 20px;
-            height: 20px;
-            border-radius: 6px;
-            background: var(--tone);
+        /* The status as a stamp, in the color of how the document stands. */
+        .stamp {
+            display: inline-block;
+            margin-top: 2px;
+            padding: 1px 7px;
+            border: 1.5px solid currentColor;
+            border-radius: 3px;
+            font-size: 8.5px;
+            font-weight: 700;
+            letter-spacing: .04em;
+            text-transform: uppercase;
+        }
+
+        .section {
+            margin-top: 14px;
+        }
+
+        /* Section bar of a printed form. */
+        .section h2 {
+            margin: 0 0 6px;
+            padding: 3px 8px;
+            background: var(--brand);
+            border-left: 4px solid var(--accent);
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: .05em;
+            text-transform: uppercase;
             color: #ffffff;
-        }
-
-        .card-icon .icon {
-            width: 12px;
-            height: 12px;
-        }
-
-        .card-body {
-            padding: 10px 12px;
         }
 
         .muted {
             color: var(--muted);
         }
 
+        .strong {
+            font-weight: 700;
+        }
+
         .columns {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 20px;
-        }
-
-        .fields {
-            margin: 0;
-        }
-
-        .fields div {
-            display: grid;
-            grid-template-columns: 16px 36% 1fr;
-            align-items: center;
-            padding: 4px 0;
-            border-bottom: 1px solid #eef2f6;
-        }
-
-        .fields div:last-child {
-            border-bottom: 0;
-        }
-
-        .fields .icon {
-            width: 11px;
-            height: 11px;
-            color: var(--accent);
-        }
-
-        .fields dt {
-            color: var(--muted);
-        }
-
-        .fields dd {
-            margin: 0;
-            font-weight: 600;
-            color: var(--brand);
-        }
-
-        .callout {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            margin-top: 9px;
-            padding: 8px 12px;
-            background: linear-gradient(90deg, var(--accent-soft) 0%, #f5fbff 100%);
-            border: 1px solid #cbe8f9;
-            border-radius: 8px;
-            font-size: 10px;
-            color: var(--brand);
-        }
-
-        .callout .icon {
-            width: 15px;
-            height: 15px;
-            color: var(--accent);
+            gap: 16px;
         }
 
         table {
             width: 100%;
-            border-collapse: separate;
-            border-spacing: 0;
+            border-collapse: collapse;
         }
 
         th,
         td {
-            padding: 6px 8px;
+            padding: 4px 6px;
             text-align: left;
-            vertical-align: middle;
+            vertical-align: top;
         }
 
         th {
-            background: var(--brand);
-            color: #ffffff;
+            background: var(--tint);
+            border-bottom: 1.5px solid var(--brand);
             font-size: 8px;
             font-weight: 700;
-            letter-spacing: .06em;
-            text-transform: uppercase;
-            box-shadow: 1px 0 0 0 var(--brand);
-        }
-
-        th:first-child {
-            border-top-left-radius: 6px;
-        }
-
-        th:last-child {
-            border-top-right-radius: 6px;
+            color: var(--brand);
         }
 
         tbody td {
-            border-bottom: 1px solid #eef2f6;
-        }
-
-        /* The vehicle checklist: its 25 rows and the trip data fit on one page. */
-        table.compact tbody td {
-            padding-block: 4px;
+            border-bottom: 1px solid var(--line-soft);
         }
 
         tbody tr:nth-child(even) td {
-            background: #f6fafd;
-        }
-
-        tbody tr:last-child td {
-            border-bottom: 0;
+            background: var(--tint-soft);
         }
 
         thead {
@@ -406,98 +219,79 @@
             font-variant-numeric: tabular-nums;
         }
 
-        .strong {
-            font-weight: 700;
-            color: var(--brand);
+        /* Totals under a table, right-aligned as on an invoice. */
+        .totals {
+            width: 42%;
+            margin: 6px 0 0 auto;
         }
 
-        .type {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .type-icon {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            width: 24px;
-            height: 24px;
-            flex-shrink: 0;
-            border-radius: 6px;
-            background: var(--tone-soft);
-            color: var(--tone);
-        }
-
-        .type-icon .icon {
-            width: 13px;
-            height: 13px;
-        }
-
-        .total-pill {
-            display: flex;
-            justify-content: flex-end;
-            margin-top: 10px;
-        }
-
-        .total-pill span,
-        .total-pill strong {
-            padding: 7px 16px;
-            font-variant-numeric: tabular-nums;
-        }
-
-        .total-pill span {
-            background: var(--accent-soft);
-            border-radius: 6px 0 0 6px;
-            font-size: 9px;
-            font-weight: 700;
-            letter-spacing: .08em;
-            text-transform: uppercase;
-            color: var(--brand);
-        }
-
-        .total-pill strong {
+        .totals th,
+        .totals td {
+            padding: 5px 8px;
             background: var(--brand);
-            border-radius: 0 6px 6px 0;
-            font-size: 14px;
+            border: 0;
+            font-size: 10px;
             color: #ffffff;
         }
 
-        .chip {
-            display: inline-block;
-            padding: 2px 8px;
-            border-radius: 9999px;
-            font-size: 8px;
+        .totals td {
             font-weight: 700;
+        }
+
+        .tone-success { color: var(--success); }
+        .tone-warning { color: var(--warning); }
+        .tone-danger { color: var(--danger); }
+        .tone-neutral { color: var(--neutral); }
+
+        .form-grid .amount dd.tone-success { color: var(--success); }
+        .form-grid .amount dd.tone-warning { color: var(--warning); }
+        .form-grid .amount dd.tone-danger { color: var(--danger); }
+
+        .note {
+            margin: 6px 0 0;
+            padding: 5px 7px;
+            border: 1px solid var(--line);
+            border-left: 3px solid var(--accent);
+        }
+
+        .note dt {
+            font-size: 7.5px;
+            font-weight: 600;
+            color: var(--muted);
+            text-transform: uppercase;
+        }
+
+        .note dd {
+            margin: 1px 0 0;
+        }
+
+        /* Room to sign by hand over the line, with who authorized in the system underneath. */
+        .signatures {
+            display: grid;
+            gap: 24px;
+            margin-top: 6px;
+            page-break-inside: avoid;
         }
 
         .signature {
-            padding: 8px 10px 10px;
-            border: 1px solid var(--line);
-            border-top: 3px solid var(--tone);
-            border-radius: 8px;
             text-align: center;
-            background: linear-gradient(180deg, var(--tone-soft) 0%, #ffffff 45%);
         }
 
-        .signature-date {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            gap: 4px;
-            height: 16px;
-            font-size: 8px;
-            color: var(--muted);
+        .signature-space {
+            height: 46px;
+            border-bottom: 1px solid var(--text);
         }
 
         .signature-name {
-            min-height: 22px;
-            margin-top: 6px;
-            padding-top: 6px;
-            border-top: 1px dashed var(--tone);
-            font-size: 10.5px;
+            min-height: 14px;
+            margin-top: 4px;
             font-weight: 700;
             color: var(--brand);
+        }
+
+        .signature-detail {
+            font-size: 8px;
+            color: var(--muted);
         }
 
         .code {
@@ -505,39 +299,121 @@
             font-size: 7.5px;
             color: var(--muted);
         }
+
+        /* The vehicle check starts on its own page, as an annex of the requisition. */
+        .annex {
+            page-break-before: always;
+        }
+
+        .annex > h2 {
+            margin-top: 0;
+        }
+
+        /* The checklist as on paper: a box per option, ticked on the one that applies. */
+        table.checklist td,
+        table.checklist th {
+            padding-block: 2.5px;
+            border: 1px solid var(--line);
+            vertical-align: middle;
+        }
+
+        table.checklist th {
+            border-bottom: 1.5px solid var(--brand);
+        }
+
+        table.checklist .group td {
+            padding-top: 3px;
+            background: var(--tint);
+            font-size: 8px;
+            font-weight: 700;
+            color: var(--brand);
+            text-transform: uppercase;
+        }
+
+        table.checklist .group .option {
+            font-size: 7.5px;
+            text-transform: none;
+            text-align: center;
+            color: var(--muted);
+        }
+
+        table.checklist .check {
+            width: 11%;
+            white-space: nowrap;
+            text-align: center;
+        }
+
+        .box {
+            display: inline-flex;
+            justify-content: center;
+            align-items: center;
+            width: 11px;
+            height: 11px;
+            border: 1px solid #8a99a8;
+            border-radius: 2px;
+            background: #ffffff;
+            vertical-align: middle;
+        }
+
+        .box svg {
+            width: 9px;
+            height: 9px;
+        }
+
+        .box.checked {
+            border-color: var(--brand);
+            background: var(--brand);
+        }
+
+        .box.checked.attention {
+            border-color: var(--warning);
+            background: var(--warning);
+        }
+
+        .photos {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .photos figure {
+            margin: 0;
+            border: 1px solid var(--line);
+            page-break-inside: avoid;
+        }
+
+        .photos img {
+            display: block;
+            width: 100%;
+            height: 130px;
+            object-fit: cover;
+        }
+
+        .photos figcaption {
+            padding: 3px 5px;
+            font-size: 8px;
+            color: var(--muted);
+        }
     </style>
 </head>
 <body>
     <div class="letterhead">
-        <div class="letterhead-logo">
-            @inlinedImage(public_path('images/brand/diapsa/logo-osc.png'))
-        </div>
-        <div class="letterhead-folio">
-            <small>Folio</small>
-            <strong>{{ $folio }}</strong>
-            @if ($date)
-                <span>{{ $date }}</span>
-            @endif
+        @inlinedImage(public_path('images/brand/diapsa/logo-osc.png'))
+        <div class="letterhead-title">
+            <h1>{{ $kind }}</h1>
         </div>
     </div>
 
-    <div class="title-row">
-        <div class="title-main">
-            <div class="title-icon"><x-dynamic-component :component="'lucide-'.$icon" class="icon" /></div>
-            <div>
-                <h1>{{ $kind }}</h1>
-                @if ($subtitle)
-                    <div class="subtitle">{{ $subtitle }}</div>
-                @endif
-            </div>
-        </div>
+    <dl class="form-grid document-details" style="grid-template-columns: 1.2fr repeat({{ count($details) + ($status ? 1 : 0) }}, 1fr);">
+        <div class="folio"><dt>Folio</dt><dd>{{ $folio }}</dd></div>
+        @foreach ($details as $label => $value)
+            <div><dt>{{ $label }}</dt><dd>{{ $value }}</dd></div>
+        @endforeach
         @if ($status)
-            <div class="status tone-{{ $tone }}">
-                <x-dynamic-component :component="'lucide-'.$statusIcon" class="icon" />
-                {{ $status }}
-            </div>
+            <div><dt>Estatus</dt><dd><span class="stamp tone-{{ $tone }}">{{ $status }}</span></dd></div>
         @endif
-    </div>
+    </dl>
 
     {{ $slot }}
 </body>

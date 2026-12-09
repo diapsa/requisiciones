@@ -10,67 +10,42 @@
 @endphp
 
 <x-pdf.layout
-    icon="receipt-text"
     :kind="'Comprobación de gastos '.$expenseReport->sequence"
     :folio="$expenseReport->requisition->number"
-    :date="$expenseReport->submitted_at ? 'Enviada el '.$expenseReport->submitted_at->format('d/m/Y') : 'Sin enviar'"
-    :subtitle="collect([$expenseReport->requisition->requester?->name, $expenseReport->requisition->project?->name])->filter()->implode(' · ')"
+    :details="[
+        'Solicitante' => $expenseReport->requisition->requester?->name,
+        'Proyecto' => $expenseReport->requisition->project?->name,
+        'Fecha de envío' => $expenseReport->submitted_at?->format('d/m/Y'),
+    ]"
     :status="$expenseReport->status->label()"
     :tone="$tone"
 >
-    <div class="stats">
-        <x-pdf.stat label="Esta comprobación" icon="receipt" :amount="$total" :hint="$expenseReport->expenses->count().' gastos'" />
-        <x-pdf.stat label="Anticipo depositado" icon="wallet" tone="teal" :amount="$budget['deposited']" />
-        <x-pdf.stat label="Comprobado en total" icon="circle-check" tone="indigo" :amount="$budget['spent']" hint="Sin comprobaciones rechazadas" />
-        <x-pdf.stat
-            label="Diferencia vs. anticipo"
-            :icon="$overspent ? 'trending-up' : 'trending-down'"
-            :tone="$isEven ? 'success' : ($overspent ? 'danger' : 'warning')"
-            :amount="$balance"
-            :hint="$balanceHint"
-        />
-    </div>
-
-    @if ($expenseReport->notes)
-        <div class="callout">
-            <x-lucide-info class="icon" />
-            {{ $expenseReport->notes }}
-        </div>
-    @endif
-
-    <x-pdf.card title="Presupuesto por concepto" icon="chart-column" tone="teal">
-        @foreach ($budget['rows'] as $row)
-            @php($use = $usage[$row['expense_type_id']])
-            @php($expenseType = $expenseTypes->get($row['expense_type_id']))
-            <div style="display: grid; grid-template-columns: 30% 1fr 22%; gap: 14px; align-items: center; padding: 5px 0; {{ $loop->last ? '' : 'border-bottom: 1px solid #eef2f6;' }}">
-                <div class="type">
-                    <x-pdf.expense-type-icon :expense-type="$expenseType" />
-                    <span class="strong">{{ $row['expense_type'] }}</span>
-                </div>
-                <div>
-                    <div style="margin-bottom: 3px; text-align: center; font-variant-numeric: tabular-nums;">
-                        <span class="strong"><x-pdf.money :amount="$row['spent']" /></span>
-                        <span class="muted">de <x-pdf.money :amount="$row['budgeted']" /></span>
-                    </div>
-                    <div style="height: 7px; border-radius: 9999px; background: #e8edf2; overflow: hidden;">
-                        <div style="width: {{ $use['percent'] }}%; height: 100%; border-radius: 9999px; background: {{ $use['over'] ? 'var(--danger)' : 'var(--success)' }};"></div>
-                    </div>
-                </div>
-                <div style="text-align: right;">
-                    <span class="chip" style="{{ $use['over'] ? 'background: var(--danger-soft); color: var(--danger);' : 'background: var(--success-soft); color: var(--success);' }}">
-                        {{ $use['over'] ? 'Excedido' : 'Disponible' }} <x-pdf.money :amount="ltrim($row['available'], '-')" />
-                    </span>
-                </div>
-            </div>
-        @endforeach
+    <x-pdf.card title="Resumen">
+        <dl class="form-grid" style="grid-template-columns: repeat(4, 1fr);">
+            <x-pdf.stat label="Esta comprobación" :amount="$total" :hint="$expenseReport->expenses->count().' gastos'" />
+            <x-pdf.stat label="Anticipo depositado" :amount="$budget['deposited']" />
+            <x-pdf.stat label="Comprobado en total" :amount="$budget['spent']" hint="Sin comprobaciones rechazadas" />
+            <x-pdf.stat
+                label="Diferencia vs. anticipo"
+                :tone="$isEven ? 'success' : ($overspent ? 'danger' : 'warning')"
+                :amount="$balance"
+                :hint="$balanceHint"
+            />
+        </dl>
+        @if ($expenseReport->notes)
+            <dl class="note">
+                <dt>Observaciones</dt>
+                <dd>{{ $expenseReport->notes }}</dd>
+            </dl>
+        @endif
     </x-pdf.card>
 
-    <x-pdf.card title="Gastos comprobados" icon="list-checks">
+    <x-pdf.card title="Gastos comprobados">
         <table>
             <thead>
                 <tr>
-                    <th>#</th>
-                    <th>Fecha</th>
+                    <th style="width: 4%;">#</th>
+                    <th style="width: 10%;">Fecha</th>
                     <th>Establecimiento</th>
                     <th>Concepto</th>
                     <th>Comprobante</th>
@@ -82,43 +57,77 @@
             <tbody>
                 @foreach ($expenseReport->expenses as $expense)
                     <tr>
-                        <td class="strong">{{ $expense->line_number }}</td>
+                        <td class="muted">{{ $expense->line_number }}</td>
                         <td style="white-space: nowrap;">{{ $expense->incurred_on->format('d/m/Y') }}</td>
                         <td>
-                            <span class="strong">{{ $expense->vendor_name }}</span>
+                            {{ $expense->vendor_name }}
                             @if ($expense->issuer_rfc)
                                 <div class="code">RFC {{ $expense->issuer_rfc }}</div>
                             @endif
                         </td>
                         <td>{{ $expense->expenseType?->name }}</td>
                         <td>
-                            <span class="strong">{{ $expense->receipt_type->label() }}</span>
+                            {{ $expense->receipt_type->label() }}
                             @if ($expense->cfdi_uuid)
                                 <div class="code">{{ $expense->cfdi_uuid }}</div>
                             @endif
                             @if ($expense->justification)
-                                <div class="muted" style="font-style: italic;">{{ $expense->justification }}</div>
+                                <div class="muted">{{ $expense->justification }}</div>
                             @endif
                         </td>
                         <td class="num"><x-pdf.money :amount="$expense->subtotal" /></td>
                         <td class="num"><x-pdf.money :amount="$expense->tax_amount" /></td>
-                        <td class="num strong"><x-pdf.money :amount="$expense->total_amount" /></td>
+                        <td class="num"><x-pdf.money :amount="$expense->total_amount" /></td>
                     </tr>
                 @endforeach
             </tbody>
         </table>
-        <div class="total-pill">
-            <span>Total de esta comprobación</span>
-            <strong><x-pdf.money :amount="$total" /></strong>
-        </div>
+        <table class="totals">
+            <tr>
+                <th>Total de esta comprobación</th>
+                <td class="num"><x-pdf.money :amount="$total" /></td>
+            </tr>
+        </table>
     </x-pdf.card>
 
-    <x-pdf.card title="Firmas" icon="pen-line" tone="indigo">
+    <x-pdf.card title="Presupuesto por concepto">
+        <table>
+            <thead>
+                <tr>
+                    <th>Concepto</th>
+                    <th class="num">Presupuesto</th>
+                    <th class="num">Comprobado</th>
+                    <th class="num">Usado</th>
+                    <th class="num">Disponible</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($budget['rows'] as $row)
+                    @php($use = $usage[$row['expense_type_id']])
+                    <tr>
+                        <td>{{ $row['expense_type'] }}</td>
+                        <td class="num"><x-pdf.money :amount="$row['budgeted']" /></td>
+                        <td class="num"><x-pdf.money :amount="$row['spent']" /></td>
+                        <td class="num">{{ $use['percent'] }}%</td>
+                        <td @class(['num', 'strong tone-danger' => $use['over']])>
+                            @if ($use['over'])
+                                Excedido <x-pdf.money :amount="ltrim($row['available'], '-')" />
+                            @else
+                                <x-pdf.money :amount="$row['available']" />
+                            @endif
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </x-pdf.card>
+
+    <x-pdf.card title="Firmas">
         <x-pdf.signatures :signatures="$signatures" />
     </x-pdf.card>
 
     @if ($showHistory)
-        <x-pdf.card title="Historial de revisión" icon="history">
+        <x-pdf.card title="Historial de revisión">
             <x-pdf.timeline :approvals="$expenseReport->approvals" />
         </x-pdf.card>
     @endif

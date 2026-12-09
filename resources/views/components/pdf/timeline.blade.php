@@ -1,29 +1,31 @@
 @props(['approvals'])
 
 @php
-    $styleByDecision = [
-        'approved' => ['circle-check', 'var(--success)'],
-        'confirmed' => ['circle-check', 'var(--success)'],
-        'returned' => ['circle-arrow-left', 'var(--warning)'],
-        'rejected' => ['circle-x', 'var(--danger)'],
+    $toneByDecision = [
+        'returned' => 'warning',
+        'rejected' => 'danger',
     ];
 @endphp
 
-@foreach ($approvals as $approval)
-    @php([$icon, $color] = $styleByDecision[$approval->decision->value] ?? ['circle', 'var(--neutral)'])
-    <div style="display: flex; align-items: center; gap: 10px; padding: 5px 0; {{ $loop->last ? '' : 'border-bottom: 1px solid #eef2f6;' }} page-break-inside: avoid;">
-        <x-dynamic-component :component="'lucide-'.$icon" class="icon" style="width: 16px; height: 16px; color: {{ $color }};" />
-        <div style="flex: 1;">
-            <span class="strong">{{ $approval->approver?->name }}</span>
-            <span class="muted">· {{ $approval->stage->label() }}</span>
-            <div>{{ $approval->decision->label() }}</div>
-            @if ($approval->comments)
-                <div class="muted" style="font-style: italic;">“{{ $approval->comments }}”</div>
-            @endif
-        </div>
-        <span style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); white-space: nowrap;">
-            <x-lucide-calendar class="icon" style="width: 10px; height: 10px;" />
-            {{ $approval->decided_at->format('d/m/Y H:i') }}
-        </span>
-    </div>
-@endforeach
+<table>
+    <thead>
+        <tr>
+            <th style="width: 15%;">Fecha</th>
+            <th style="width: 22%;">Persona</th>
+            <th style="width: 15%;">Etapa</th>
+            <th style="width: 14%;">Decisión</th>
+            <th>Comentarios</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach ($approvals as $approval)
+            <tr>
+                <td style="white-space: nowrap;">{{ $approval->decided_at->format('d/m/Y H:i') }}</td>
+                <td class="strong">{{ $approval->approver?->name }}</td>
+                <td>{{ $approval->stage->label() }}</td>
+                <td @class(['strong', 'tone-'.($toneByDecision[$approval->decision->value] ?? '') => isset($toneByDecision[$approval->decision->value])])>{{ $approval->decision->label() }}</td>
+                <td>{{ $approval->comments }}</td>
+            </tr>
+        @endforeach
+    </tbody>
+</table>

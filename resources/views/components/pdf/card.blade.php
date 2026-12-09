@@ -1,11 +1,8 @@
-@props(['title', 'icon', 'tone' => 'accent'])
+@props(['title'])
 
-<div class="card" style="--tone: var(--{{ $tone }}); --tone-soft: var(--{{ $tone }}-soft);">
-    <div class="card-header">
-        <span class="card-icon"><x-dynamic-component :component="'lucide-'.$icon" class="icon" /></span>
-        {{ $title }}
-    </div>
-    <div {{ $attributes->merge(['class' => 'card-body']) }}>
+<section class="section">
+    <h2>{{ $title }}</h2>
+    <div {{ $attributes }}>
         {{ $slot }}
     </div>
-</div>
+</section>
