@@ -247,6 +247,8 @@ export default function RequisitionsShow({
                                 requisitionId={requisition.id}
                                 expenseReports={expenseReports}
                                 canCreate={can.createExpenseReport}
+                                dueOn={requisition.expense_report_due_on}
+                                isLate={requisition.is_expense_report_late}
                             />
                         )}
 

@@ -111,6 +111,9 @@ export type RequisitionDetail = {
     total: string;
     /** Sum of the advances the requester registered as received. */
     deposited: string;
+    /** End of the month the trip ends in, while the requisition still takes expense reports. */
+    expense_report_due_on: string | null;
+    is_expense_report_late: boolean;
 };
 
 export type PaymentMethod = 'transfer' | 'cash' | 'card';
