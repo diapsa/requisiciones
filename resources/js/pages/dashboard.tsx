@@ -17,6 +17,7 @@ import { PendingVehicleArrivals } from '@/components/requisitions/pending-vehicl
 import { RequisitionList } from '@/components/requisitions/requisition-list';
 import { SectionHeading } from '@/components/section-heading';
 import { Button } from '@/components/ui/button';
+import { DueServices } from '@/components/vehicles/due-services';
 import { formatCurrency } from '@/lib/catalogs';
 import { dashboard } from '@/routes';
 import { index as authorizationsIndex } from '@/routes/authorizations';
@@ -30,6 +31,7 @@ import type {
     DashboardCounts,
     PendingVehicleArrival,
     RequisitionListItem,
+    VehicleWithDueServices,
 } from '@/types';
 
 const todayFormatter = new Intl.DateTimeFormat('es-MX', {
@@ -148,6 +150,7 @@ export default function Dashboard({
     attentionTotal,
     assignedInspections,
     pendingArrivals,
+    dueServices,
     recentRequisitions,
     approvals,
     balances,
@@ -157,6 +160,7 @@ export default function Dashboard({
     attentionTotal: number;
     assignedInspections: AssignedVehicleInspection[];
     pendingArrivals: PendingVehicleArrival[];
+    dueServices: VehicleWithDueServices[];
     recentRequisitions: RequisitionListItem[];
     approvals: DashboardApprovals | null;
     balances: DashboardBalances | null;
@@ -200,6 +204,10 @@ export default function Dashboard({
 
                 {pendingArrivals.length > 0 && (
                     <PendingVehicleArrivals arrivals={pendingArrivals} />
+                )}
+
+                {dueServices.length > 0 && (
+                    <DueServices vehicles={dueServices} />
                 )}
 
                 {balances && balances.ready_to_settle > 0 && (

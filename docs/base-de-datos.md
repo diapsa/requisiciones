@@ -41,6 +41,9 @@ erDiagram
     vehicles |o--o{ requisition_items : "used in"
     requisitions ||--o{ vehicle_inspections : "checks"
     vehicles ||--o{ vehicle_inspections : "inspected in"
+    vehicles ||--o{ vehicle_maintenances : "serviced in"
+    vehicles ||--o{ scheduled_services : "needs"
+    vehicle_maintenances }o--o{ scheduled_services : "includes"
     users ||--o{ vehicle_inspections : "inspects"
     users ||--o{ vehicle_inspections : "assigns"
     vehicle_inspections ||--|{ vehicle_inspection_items : "contains"
@@ -487,6 +490,51 @@ Cada kilometraje es igual o mayor que el anterior del viaje, sin contar los que 
 - **En el destino**: `destination_departure_km − destination_arrival_km`.
 - **Regreso**: `arrival_km − destination_departure_km`.
 - **Total**: `arrival_km − departure_km`.
+
+### vehicle_maintenances
+
+Historial de mantenimientos de cada vehículo (ver [reglas](reglas-de-negocio.md#mantenimientos)). Índice en `(vehicle_id, performed_on)`.
+
+| Campo         | Tipo                           | Descripción                                                               |
+| ------------- | ------------------------------ | ------------------------------------------------------------------------- |
+| id            | bigint unsigned, PK            |                                                                           |
+| vehicle_id    | bigint unsigned, FK → vehicles | Vehículo                                                                  |
+| registered_by | bigint unsigned, FK → users    | Quién lo registró                                                         |
+| type          | varchar(20)                    | `preventive` o `corrective` (enum `MaintenanceType`)                      |
+| performed_on  | date                           | Fecha del servicio; no puede ser posterior a hoy                          |
+| odometer_km   | int unsigned                   | Kilometraje del vehículo en el servicio                                   |
+| description   | text                           | Qué se le hizo                                                            |
+| workshop      | varchar(150), nulo             | Taller                                                                    |
+| cost          | decimal(12,2), nulo            | Costo                                                                     |
+| receipt_path  | varchar(255), nulo             | Factura o foto (PDF, JPG, PNG o WEBP de hasta 10 MB), en el disco privado |
+| created_at    | timestamp                      |                                                                           |
+| updated_at    | timestamp                      |                                                                           |
+
+### scheduled_services
+
+Servicios que le tocan a cada vehículo cada cierto tiempo (ver [reglas](reglas-de-negocio.md#mantenimientos)). Único por `(vehicle_id, name)`. Se borran con el vehículo. Cuándo toca cada uno no se guarda: se calcula.
+
+| Campo           | Tipo                           | Descripción                                                                               |
+| --------------- | ------------------------------ | ----------------------------------------------------------------------------------------- |
+| id              | bigint unsigned, PK            |                                                                                           |
+| vehicle_id      | bigint unsigned, FK → vehicles | Vehículo                                                                                  |
+| name            | varchar(100)                   | Servicio, por ejemplo «Cambio de aceite»                                                  |
+| interval_km     | int unsigned, nulo             | Cada cuántos kilómetros toca; obligatorio si no hay meses                                 |
+| interval_months | smallint unsigned, nulo        | Cada cuántos meses toca                                                                   |
+| baseline_on     | date                           | Cuándo se hizo por última vez antes de llevar el historial aquí                           |
+| baseline_km     | int unsigned                   | Con qué kilometraje se hizo esa vez                                                       |
+| last_notice     | varchar(50), nulo              | Último aviso enviado por correo: estado, fecha y kilometraje de la última vez que se hizo |
+| created_at      | timestamp                      |                                                                                           |
+| updated_at      | timestamp                      |                                                                                           |
+
+### maintenance_services
+
+Qué servicios programados se hicieron en cada mantenimiento. Llave primaria: las dos columnas. Se borra con cualquiera de los dos.
+
+| Campo                  | Tipo                                       | Descripción         |
+| ---------------------- | ------------------------------------------ | ------------------- |
+| vehicle_maintenance_id | bigint unsigned, FK → vehicle_maintenances | Mantenimiento       |
+| scheduled_service_id   | bigint unsigned, FK → scheduled_services   | Servicio programado |
 
 ### vehicle_inspection_items
 

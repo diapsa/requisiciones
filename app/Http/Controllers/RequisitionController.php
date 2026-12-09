@@ -428,7 +428,12 @@ class RequisitionController extends Controller
             'vehicles' => Vehicle::query()
                 ->where('is_active', true)
                 ->orderBy('model')
-                ->get(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter']),
+                ->with(Vehicle::ServiceRelations)
+                ->get(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter'])
+                ->map(fn (Vehicle $vehicle): array => [
+                    ...$vehicle->only(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter']),
+                    'service_warnings' => $vehicle->serviceWarnings(),
+                ]),
             'tripDays' => (int) $requisition->starts_on->diffInDays($requisition->ends_on) + 1,
         ];
     }

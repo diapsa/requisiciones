@@ -151,7 +151,15 @@ class VehicleInspection extends Model
             ->latest('inspected_at')
             ->first();
 
-        return $previous->arrival_km ?? $previous->destination_departure_km ?? $previous->destination_arrival_km ?? $previous?->departure_km;
+        return $previous?->lastKm();
+    }
+
+    /**
+     * The last odometer reading anyone recorded on this trip.
+     */
+    public function lastKm(): ?int
+    {
+        return $this->arrival_km ?? $this->destination_departure_km ?? $this->destination_arrival_km ?? $this->departure_km;
     }
 
     /**

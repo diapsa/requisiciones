@@ -14,17 +14,23 @@ use Inertia\Response;
 class VehicleController extends Controller
 {
     /**
-     * Show the vehicles catalog, active vehicles first, with how many requisitions use each one.
+     * Show the vehicles catalog, active vehicles first, with how many requisitions use each one and the services that are close or overdue.
      */
     public function index(): Response
     {
         return Inertia::render('vehicles/index', [
             'vehicles' => Vehicle::query()
                 ->select(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter', 'is_active'])
+                ->with(Vehicle::ServiceRelations)
+                ->withCount(['maintenances', 'scheduledServices'])
                 ->withCount(['requisitionItems as requisitions_count' => fn (Builder $query) => $query->select(DB::raw('count(distinct requisition_id)'))])
                 ->orderByDesc('is_active')
                 ->orderBy('model')
-                ->get(),
+                ->get()
+                ->map(fn (Vehicle $vehicle): array => [
+                    ...$vehicle->only(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter', 'is_active', 'requisitions_count', 'maintenances_count', 'scheduled_services_count']),
+                    'service_warnings' => $vehicle->is_active ? $vehicle->serviceWarnings() : [],
+                ]),
         ]);
     }
 
@@ -53,12 +59,12 @@ class VehicleController extends Controller
     }
 
     /**
-     * Delete a vehicle that no requisition item or inspection uses; a used one can only be deactivated.
+     * Delete a vehicle without requisition items, inspections or maintenances; a used one can only be deactivated.
      */
     public function destroy(Vehicle $vehicle): RedirectResponse
     {
-        if ($vehicle->requisitionItems()->exists() || $vehicle->inspections()->exists()) {
-            Inertia::flash('toast', ['type' => 'error', 'message' => 'No se puede eliminar: hay requisiciones con este vehículo. Desactívalo en su lugar.']);
+        if ($vehicle->requisitionItems()->exists() || $vehicle->inspections()->exists() || $vehicle->maintenances()->exists()) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => 'No se puede eliminar: el vehículo ya tiene requisiciones, revisiones o mantenimientos. Desactívalo en su lugar.']);
 
             return to_route('vehicles.index');
         }

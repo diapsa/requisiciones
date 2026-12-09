@@ -16,3 +16,11 @@ Schedule::command('model:prune', ['--model' => [DocumentExport::class]])
     ->withoutOverlapping()
     ->onOneServer()
     ->runInBackground();
+
+Schedule::command('vehicles:notify-due-services')
+    ->daily()
+    ->at('08:00')
+    ->timezone('America/Monterrey')
+    ->withoutOverlapping()
+    ->onOneServer()
+    ->runInBackground();

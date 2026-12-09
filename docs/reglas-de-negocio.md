@@ -209,6 +209,19 @@ Cuando una requisición sale en auto (tiene partidas de traslado con vehículo),
 - **No bloquea nada**: la requisición se envía, se autoriza y se comprueba con o sin revisión, y aunque falte algo o haya puntos que requieren atención. Esos puntos se resaltan en la requisición para que el coordinador y el gerente los vean al autorizar.
 - **Un solo documento**: el PDF de la requisición agrega al final la revisión de cada vehículo, con los cuatro kilometrajes, el combustible de salida y de regreso, los daños al regresar, el recorrido de cada tramo y el total, los 25 puntos, sus comentarios y las fotos. Si todavía está pendiente o sin responsable, el PDF lo indica.
 
+## Mantenimientos
+
+Cada vehículo del catálogo lleva sus servicios programados y su historial de mantenimientos. Tablas: `scheduled_services`, `vehicle_maintenances` y `maintenance_services` (ver [base de datos](base-de-datos.md#scheduled_services)).
+
+- **Quién**: los programa, registra, corrige y borra quien administra los catálogos (el administrador), desde la columna «Mantenimiento» del catálogo de vehículos.
+- **Servicios programados**: cada uno dice qué es (cambio de aceite, frenos, llantas…), cada cuántos kilómetros, cada cuántos meses o ambos, y cuándo se hizo por última vez. Cada servicio lleva su propia cuenta.
+- **Mantenimiento**: tipo (preventivo o correctivo), fecha, kilometraje y qué se le hizo, obligatorios; taller, costo y una factura o foto, opcionales. El archivo se guarda en el disco privado y uno nuevo reemplaza al anterior.
+- **Cuándo toca**: se calcula desde el mantenimiento más reciente en el que se marcó el servicio; si no hay, o si es anterior, desde la última vez que se anotó al programarlo. Corregir o borrar un mantenimiento vuelve a calcularlo.
+- **Kilometraje actual**: el mayor entre la última lectura de un viaje (la más reciente de los cuatro kilometrajes), el del último mantenimiento y el que se anotó al programar los servicios.
+- **Avisos**: cuando faltan 15 días o 500 km, y cuando ya venció: se llegó al kilometraje o pasó la fecha, lo que se cumpla primero. Se ven en el panel del administrador, en el catálogo, en la pantalla de mantenimientos y al elegir el vehículo de una partida de traslado. No bloquean nada. En el panel y en el catálogo no se avisa de los vehículos inactivos.
+- **Correo**: cada día a las 8:00 se revisan los vehículos activos y se escribe a quienes administran los catálogos y ya activaron su cuenta. Cada servicio se avisa una vez cuando está por vencer y otra cuando vence; al registrarlo, vuelve a empezar. Si el correo no se pudo enviar a nadie, se intenta al día siguiente. Lo envía `php artisan vehicles:notify-due-services`, que necesita el programador de tareas de Laravel (`php artisan schedule:run` cada minuto) y un servidor de correo configurado.
+- **Borrar**: al borrar un servicio programado, sus mantenimientos se quedan en el historial. Un vehículo con mantenimientos no se puede borrar; se desactiva.
+
 ## Por confirmar con administración
 
 1. ¿El sufijo `_B` es siempre una requisición complementaria de la original?

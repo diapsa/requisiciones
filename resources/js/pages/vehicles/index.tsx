@@ -1,5 +1,5 @@
-import { Form, Head } from '@inertiajs/react';
-import { Pencil } from 'lucide-react';
+import { Form, Head, Link } from '@inertiajs/react';
+import { ChevronRight, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import {
     destroy,
@@ -15,8 +15,10 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { ServiceWarnings } from '@/components/vehicles/service-warnings';
 import { formatNumber, formatRequisitionCount } from '@/lib/catalogs';
 import { index } from '@/routes/vehicles';
+import { index as maintenances } from '@/routes/vehicles/maintenances';
 import type { Vehicle } from '@/types';
 
 export default function VehiclesIndex({ vehicles }: { vehicles: Vehicle[] }) {
@@ -61,6 +63,45 @@ export default function VehiclesIndex({ vehicles }: { vehicles: Vehicle[] }) {
     );
 }
 
+/**
+ * What the vehicle needs, as the link to its scheduled services and its maintenance history.
+ */
+function MaintenanceLink({ vehicle }: { vehicle: Vehicle }) {
+    return (
+        <Link
+            href={maintenances(vehicle.id)}
+            className="group inline-flex items-center gap-1.5 rounded-sm py-1 text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        >
+            <span className="sr-only">Mantenimiento de {vehicle.model}: </span>
+            {vehicle.service_warnings.length > 0 ? (
+                <ServiceWarnings
+                    services={vehicle.service_warnings}
+                    className="min-w-26 sm:min-w-36"
+                />
+            ) : (
+                <span className="whitespace-nowrap">
+                    {maintenanceSummary(vehicle)}
+                </span>
+            )}
+            <ChevronRight
+                aria-hidden="true"
+                className="size-4 shrink-0 opacity-60 transition-opacity group-hover:opacity-100"
+            />
+        </Link>
+    );
+}
+
+/**
+ * An inactive vehicle does not warn, so it cannot say it is up to date.
+ */
+function maintenanceSummary(vehicle: Vehicle): string {
+    if (!vehicle.is_active) {
+        return 'Sin avisos';
+    }
+
+    return vehicle.scheduled_services_count > 0 ? 'Al día' : 'Sin programar';
+}
+
 function VehicleList({
     vehicles,
     editingVehicleId,
@@ -85,6 +126,9 @@ function VehicleList({
                         <tr>
                             <th scope="col" className="px-4 py-3 font-medium">
                                 Vehículo
+                            </th>
+                            <th scope="col" className="px-4 py-3 font-medium">
+                                Mantenimiento
                             </th>
                             <th
                                 scope="col"
@@ -126,6 +170,9 @@ function VehicleList({
                                     <div className="font-mono text-xs whitespace-nowrap text-muted-foreground">
                                         {vehicle.plate_number ?? 'Sin placas'}
                                     </div>
+                                </td>
+                                <td className="px-4 py-3">
+                                    <MaintenanceLink vehicle={vehicle} />
                                 </td>
                                 <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
                                     {formatNumber(vehicle.tank_capacity_liters)}{' '}
@@ -171,7 +218,10 @@ function VehicleList({
                                             blockedReason={
                                                 vehicle.requisitions_count > 0
                                                     ? `No se puede eliminar: aparece en ${formatRequisitionCount(vehicle.requisitions_count)}. Desactívalo en su lugar.`
-                                                    : undefined
+                                                    : vehicle.maintenances_count >
+                                                        0
+                                                      ? 'No se puede eliminar: tiene mantenimientos registrados. Desactívalo en su lugar.'
+                                                      : undefined
                                             }
                                         />
                                     </div>

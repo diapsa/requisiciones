@@ -1,4 +1,4 @@
-import type { CalculationMethod } from './catalogs';
+import type { CalculationMethod, ScheduledService } from './catalogs';
 
 export type RequisitionStatus =
     | 'draft'
@@ -201,6 +201,7 @@ export type VehicleOption = {
     plate_number: string | null;
     tank_capacity_liters: string;
     km_per_liter: string;
+    service_warnings: ScheduledService[];
 };
 
 /**

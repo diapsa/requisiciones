@@ -24,6 +24,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { ServiceWarnings } from '@/components/vehicles/service-warnings';
 import { formatCurrency, formatNumber, formatUnit } from '@/lib/catalogs';
 import { cn } from '@/lib/utils';
 import type {
@@ -427,6 +428,9 @@ function FuelFields({
                         ))}
                     </SelectContent>
                 </Select>
+                {vehicle && (
+                    <ServiceWarnings services={vehicle.service_warnings} />
+                )}
                 {vehicle && (
                     <p className="text-xs text-muted-foreground">
                         Tanque de {formatNumber(vehicle.tank_capacity_liters)} L

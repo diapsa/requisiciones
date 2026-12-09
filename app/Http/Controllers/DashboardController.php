@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Balances\ListPendingBalances;
 use App\Services\VehicleInspections\ListAssignedInspections;
 use App\Services\VehicleInspections\ListPendingArrivals;
+use App\Services\Vehicles\ListDueServices;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Container\Attributes\CurrentUser;
@@ -34,14 +35,15 @@ class DashboardController extends Controller
     private const LIST_LIMIT = 5;
 
     /**
-     * The panel of the signed-in user: their own pending work and vehicle checks for everyone, plus the authorizations
-     * and the money to move for the roles that handle them.
+     * The panel of the signed-in user: their own pending work and vehicle checks for everyone, plus the authorizations,
+     * the money to move and the vehicle services for the roles that handle them.
      */
     public function index(
         #[CurrentUser] User $user,
         ListPendingBalances $listPendingBalances,
         ListAssignedInspections $listAssignedInspections,
         ListPendingArrivals $listPendingArrivals,
+        ListDueServices $listDueServices,
     ): Response {
         $attention = $this->attention($user);
 
@@ -55,6 +57,7 @@ class DashboardController extends Controller
             'attentionTotal' => $attention->count(),
             'assignedInspections' => $listAssignedInspections->handle($user),
             'pendingArrivals' => $listPendingArrivals->handle($user),
+            'dueServices' => $user->can('manage catalogs') ? $listDueServices->handle() : [],
             'recentRequisitions' => $this->recentRequisitions($user),
             'approvals' => Gate::any(['approve team requisitions', 'approve requisitions'])
                 ? $this->approvals($user)
