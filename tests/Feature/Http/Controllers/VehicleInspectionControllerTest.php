@@ -12,12 +12,16 @@ use App\Models\RequisitionItem;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleInspection;
+use App\Notifications\VehicleInspectionAssigned;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
 
 class VehicleInspectionControllerTest extends TestCase
@@ -45,6 +49,7 @@ class VehicleInspectionControllerTest extends TestCase
 
     public function test_the_requester_assigns_who_checks_the_vehicle_and_it_stays_pending(): void
     {
+        Notification::fake();
         $requisition = $this->tripByCar();
 
         $this->actingAs($this->requester)
@@ -62,6 +67,59 @@ class VehicleInspectionControllerTest extends TestCase
         $this->assertTrue($inspection->assignedBy->is($this->requester));
         $this->assertTrue($inspection->isPending());
         $this->assertSame(0, $inspection->items()->count());
+        Notification::assertSentTo($this->inspector, VehicleInspectionAssigned::class);
+    }
+
+    public function test_the_email_to_the_responsible_person_says_which_vehicle_and_trip_and_links_to_it(): void
+    {
+        $this->requester->update(['name' => 'Marta Salas']);
+        $requisition = $this->tripByCar(['service_description' => 'Visita a planta', 'starts_on' => '2026-12-14']);
+        $mail = (new VehicleInspectionAssigned($this->inspection($requisition), $this->requester))->toMail($this->inspector);
+        $html = (string) $mail->render();
+        $text = view('mail.vehicle-inspection-assigned-text', $mail->data())->render();
+
+        $this->assertSame('Te toca revisar Nissan NP300', $mail->subject);
+
+        foreach ([$html, $text] as $content) {
+            $this->assertStringContainsString('Hola, Raúl Ortega. Marta Salas te dejó a cargo de revisar el vehículo de su viaje.', $content);
+            $this->assertStringContainsString('Nissan NP300 · ABC-123', $content);
+            $this->assertStringContainsString((string) $requisition->number, $content);
+            $this->assertStringContainsString('Visita a planta', $content);
+            $this->assertStringContainsString('14/12/2026', $content);
+            $this->assertStringContainsString(route('requisitions.show', $requisition), $content);
+        }
+    }
+
+    public function test_no_email_when_the_requester_checks_the_vehicle_or_the_responsible_person_stays_the_same(): void
+    {
+        Notification::fake();
+        $requisition = $this->tripByCar();
+
+        $this->actingAs($this->requester)
+            ->post(route('requisitions.vehicle-inspections.store', $requisition), ['vehicle_id' => $this->vehicle->id, 'inspector_id' => $this->requester->id])
+            ->assertSessionHasNoErrors();
+
+        $inspection = $requisition->vehicleInspections()->sole();
+        $inspection->update(['inspector_id' => $this->inspector->id]);
+
+        $this->actingAs($this->requester)
+            ->put(route('requisitions.vehicle-inspections.assignment.update', [$requisition, $inspection]), ['inspector_id' => $this->inspector->id])
+            ->assertSessionHasNoErrors();
+
+        Notification::assertNothingSent();
+    }
+
+    public function test_the_assignment_stays_when_the_email_cannot_be_sent(): void
+    {
+        $requisition = $this->tripByCar();
+        Mail::shouldReceive('mailer')->andThrow(new TransportException('Connection refused'));
+
+        $this->actingAs($this->requester)
+            ->post(route('requisitions.vehicle-inspections.store', $requisition), ['vehicle_id' => $this->vehicle->id, 'inspector_id' => $this->inspector->id])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('requisitions.show', $requisition));
+
+        $this->assertTrue($requisition->vehicleInspections()->sole()->inspector->is($this->inspector));
     }
 
     public function test_the_responsible_person_must_be_an_active_user(): void
@@ -110,6 +168,7 @@ class VehicleInspectionControllerTest extends TestCase
 
     public function test_the_requester_changes_the_responsible_person_while_the_check_is_pending(): void
     {
+        Notification::fake();
         $requisition = $this->tripByCar();
         $inspection = $this->inspection($requisition);
         $replacement = User::factory()->create(['name' => 'Sofía Ramos'])->assignRole(Role::Requester);
@@ -120,6 +179,7 @@ class VehicleInspectionControllerTest extends TestCase
             ->assertInertiaFlash('toast.message', 'Ahora Sofía Ramos está a cargo de la revisión del vehículo.');
 
         $this->assertTrue($inspection->refresh()->inspector->is($replacement));
+        Notification::assertSentTo($replacement, VehicleInspectionAssigned::class);
 
         $inspection->update(['inspected_at' => now()]);
 
