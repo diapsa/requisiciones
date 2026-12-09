@@ -68,13 +68,15 @@ class LocalDemoSeeder extends Seeder
 
     /**
      * Rates in force since the start of the year, offered as shortcuts when adding an item.
-     * The meal rate is the one in the company's Excel files.
+     * The meal, breakfast and pantry rates are the ones administration confirmed.
      */
     private function rates(): void
     {
         $rates = [
             ['fuel', 'Gasolina regular', self::FUEL_PRICE_PER_LITER],
             ['meals', 'Comida o cena', self::MEAL_PRICE],
+            ['breakfast', 'Desayuno', '80.00'],
+            ['pantry', 'Despensa por persona', '47.16'],
             ['lodging', 'Hotel estándar', '950.00'],
         ];
 

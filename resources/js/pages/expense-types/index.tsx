@@ -28,7 +28,7 @@ import type { CalculationMethod, ExpenseType } from '@/types';
 const calculationMethodLabels: Record<CalculationMethod, string> = {
     fuel_by_distance: 'Gasolina por distancia',
     per_person_meals: 'Alimentos por persona',
-    breakfast_reference: 'Desayuno / despensa',
+    per_person_daily: 'Por persona al día',
     per_night: 'Por noche',
     fixed: 'Monto fijo',
 };

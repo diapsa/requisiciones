@@ -44,8 +44,7 @@ const formulaHints: Record<CalculationMethod, string> = {
     fuel_by_distance:
         'Importe = km ÷ rendimiento del vehículo × precio del litro × viajes.',
     per_person_meals: 'Importe = personas × precio × días × comidas al día.',
-    breakfast_reference:
-        'Mientras administración confirma la regla de desayunos, captura el monto total.',
+    per_person_daily: 'Importe = personas × precio por día × días.',
     per_night: 'Importe = precio por noche × noches.',
     fixed: 'Importe = precio unitario × cantidad.',
 };
@@ -277,6 +276,35 @@ function MethodFields({
                     <PriceField
                         name="unit_price"
                         label="Precio por comida"
+                        defaultValue={item?.unit_price ?? rates[0]?.amount}
+                        rates={rates}
+                        error={errors.unit_price}
+                        disabled={disabled}
+                    />
+                </div>
+            );
+        case 'per_person_daily':
+            return (
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <NumberField
+                        name="people_count"
+                        label="Personas"
+                        defaultValue={String(item?.people_count ?? 1)}
+                        step="1"
+                        error={errors.people_count}
+                        disabled={disabled}
+                    />
+                    <NumberField
+                        name="days"
+                        label="Días"
+                        defaultValue={String(item?.days ?? options.tripDays)}
+                        step="1"
+                        error={errors.days}
+                        disabled={disabled}
+                    />
+                    <PriceField
+                        name="unit_price"
+                        label="Precio por persona al día"
                         defaultValue={item?.unit_price ?? rates[0]?.amount}
                         rates={rates}
                         error={errors.unit_price}

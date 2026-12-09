@@ -38,6 +38,7 @@ class ExpenseType extends Model
             'tolls' => 'ticket',
             'meals' => 'utensils',
             'breakfast' => 'coffee',
+            'pantry' => 'shopping-basket',
             'lodging' => 'bed-double',
             'materials' => 'package',
             'airfare' => 'plane',

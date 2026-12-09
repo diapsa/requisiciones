@@ -78,7 +78,7 @@ export type Vehicle = {
 export type CalculationMethod =
     | 'fuel_by_distance'
     | 'per_person_meals'
-    | 'breakfast_reference'
+    | 'per_person_daily'
     | 'per_night'
     | 'fixed';
 
