@@ -33,8 +33,6 @@ class BankAccountController extends Controller
                     'account_holder' => $bankAccount->account_holder,
                     'account_type' => $bankAccount->account_type,
                     'account_number_last_digits' => Str::substr($bankAccount->account_number, -4),
-                    'bank_city' => $bankAccount->bank_city,
-                    'branch_number' => $bankAccount->branch_number,
                     'is_active' => $bankAccount->is_active,
                     'requisitions_count' => $bankAccount->requisitions_count,
                 ]),

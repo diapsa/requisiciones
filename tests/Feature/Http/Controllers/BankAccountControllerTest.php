@@ -205,8 +205,6 @@ class BankAccountControllerTest extends TestCase
             'account_holder' => $employee->name,
             'account_type' => 'clabe',
             'account_number' => self::VALID_CLABE,
-            'bank_city' => 'Saltillo',
-            'branch_number' => '1234',
             ...$overrides,
         ];
     }
