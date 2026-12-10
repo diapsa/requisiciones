@@ -34,7 +34,7 @@ use Illuminate\Validation\ValidationException;
  * @property CarbonImmutable|null $closed_at
  * @property int|null $closed_by
  */
-#[Fillable(['number', 'sequence', 'suffix', 'parent_id', 'requester_id', 'bank_account_id', 'department_id', 'business_unit_id', 'project_id', 'service_description', 'service_location', 'requested_on', 'starts_on', 'ends_on', 'status', 'approved_amount', 'submitted_at', 'terms_accepted_at', 'closed_at', 'closed_by'])]
+#[Fillable(['number', 'sequence', 'requester_id', 'bank_account_id', 'department_id', 'business_unit_id', 'project_id', 'service_description', 'service_location', 'requested_on', 'starts_on', 'ends_on', 'status', 'approved_amount', 'submitted_at', 'terms_accepted_at', 'closed_at', 'closed_by'])]
 class Requisition extends Model
 {
     /**
@@ -270,34 +270,16 @@ class Requisition extends Model
     }
 
     /**
-     * Folio as in the Excel files: consecutive_UNIT_PROJECT[_suffix], for example 089_SALT_CLIENTE.
+     * Folio as in the Excel files: consecutive_UNIT_PROJECT, for example 089_SALT_CLIENTE.
      * Reads the codes by id, so it follows a business unit or project that was just changed.
      */
     public function folio(): string
     {
-        $parts = [
+        return implode('_', [
             str_pad((string) $this->sequence, 3, '0', STR_PAD_LEFT),
             BusinessUnit::query()->findOrFail($this->business_unit_id)->code,
             Project::query()->findOrFail($this->project_id)->code,
-        ];
-
-        if ($this->suffix !== null) {
-            $parts[] = $this->suffix;
-        }
-
-        return implode('_', $parts);
-    }
-
-    /** @return BelongsTo<Requisition, $this> */
-    public function parent(): BelongsTo
-    {
-        return $this->belongsTo(Requisition::class, 'parent_id');
-    }
-
-    /** @return HasMany<Requisition, $this> */
-    public function children(): HasMany
-    {
-        return $this->hasMany(Requisition::class, 'parent_id');
+        ]);
     }
 
     /** @return BelongsTo<User, $this> */
