@@ -1,4 +1,4 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import {
     Building2,
     CarFront,
@@ -16,7 +16,7 @@ import {
     Users,
     Wallet,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { SidebarLogo } from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain, NavMainItem } from '@/components/nav-main';
@@ -142,6 +142,22 @@ const footerNavItems: NavItem[] = [];
 
 export function AppSidebar() {
     const { auth } = usePage().props;
+    const { setOpenMobile } = useSidebar();
+
+    useEffect(() => {
+        const closeMobileSidebar = () => setOpenMobile(false);
+        const removeNavigateListener = router.on(
+            'navigate',
+            closeMobileSidebar,
+        );
+        const removeSuccessListener = router.on('success', closeMobileSidebar);
+
+        return () => {
+            removeNavigateListener();
+            removeSuccessListener();
+        };
+    }, [setOpenMobile]);
+
     const canManageCatalogs = auth.permissions.includes('manage catalogs');
     const canManageUsers = auth.permissions.includes('manage users');
     const canCreateRequisitions = auth.permissions.includes(
