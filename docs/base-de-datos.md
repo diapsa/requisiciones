@@ -27,7 +27,6 @@ erDiagram
     departments ||--o{ requisitions : "classifies"
     business_units ||--o{ requisitions : "issues"
     projects ||--o{ requisitions : "charged to"
-    requisitions |o--o{ requisitions : "parent of"
     requisitions ||--|{ requisition_items : "contains"
     requisitions ||--o{ payments : "has"
     requisitions ||--o{ expense_reports : "settled by"
@@ -61,8 +60,6 @@ erDiagram
         varchar account_holder
         varchar account_type
         text account_number
-        varchar bank_city
-        varchar branch_number
         boolean is_active
     }
     departments {
@@ -108,8 +105,6 @@ erDiagram
         bigint id PK
         varchar number UK
         int sequence
-        varchar suffix
-        bigint parent_id FK
         bigint requester_id FK
         bigint bank_account_id FK
         bigint department_id FK
@@ -266,8 +261,6 @@ Cuentas del empleado para depósitos y reembolsos. No se editan: si cambia la cu
 | account_holder | varchar(150)                | Titular                                  | Nombre (datos bancarios) |
 | account_type   | varchar(20)                 | `debit_card`, `account` o `clabe`        | "(No. de tarjeta)"       |
 | account_number | text, cifrado               | Número de tarjeta, cuenta o CLABE        | Cuenta / Cta. bancaria   |
-| bank_city      | varchar(100), nulo          | Plaza                                    | Plaza                    |
-| branch_number  | varchar(20), nulo           | Sucursal                                 | Sucursal                 |
 | is_active      | boolean, por defecto true   | Si se puede usar en nuevas requisiciones |                          |
 
 ### departments
@@ -339,8 +332,6 @@ Tarifas con vigencia, para que un cambio no altere requisiciones anteriores.
 | id                  | bigint unsigned, PK                      |                                                                |                                        |
 | number              | varchar(50), único                       | Folio completo, generado por el sistema                        | No. de requisición                     |
 | sequence            | int unsigned                             | Consecutivo del folio                                          | Folio                                  |
-| suffix              | varchar(5), nulo                         | Sufijo de requisición complementaria (`B`)                     | Folio                                  |
-| parent_id           | bigint unsigned, FK → requisitions, nulo | Requisición original de una complementaria                     |                                        |
 | requester_id        | bigint unsigned, FK → users              | Solicitante                                                    | Solicitante                            |
 | bank_account_id     | bigint unsigned, FK → bank_accounts      | Cuenta donde se deposita                                       | Datos bancarios                        |
 | department_id       | bigint unsigned, FK → departments        | Área                                                           | Área                                   |

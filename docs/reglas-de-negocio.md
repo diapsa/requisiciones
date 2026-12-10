@@ -49,8 +49,9 @@ Mientras está en `submitted`, la etapa en la que va (coordinador o gerente) se 
 La confirmación del depósito equivale al "Pago recibido" del Excel. El solicitante registra el depósito en `payments` (`type` = `advance`, con su comprobante) y su confirmación en `approvals` (`approvable_type` = `payment`). Se hace por cada depósito, porque una requisición puede tener más de uno. Al registrar el primero, la requisición pasa a `advance_received`. No hay opción de «no recibí»: en la práctica siempre se deposita el monto completo, y si llegara a hacer falta otro depósito, se registra aparte.
 
 - Solo se registran depósitos de requisiciones `approved` o `advance_received`, y solo los registra el solicitante.
-- El comprobante (PDF o imagen de hasta 10 MB) es obligatorio en transferencias y depósitos a tarjeta; en efectivo es opcional, porque puede no haber recibo. Se guarda en el disco privado y solo lo abre quien puede ver la requisición.
+- El anticipo nunca se entrega en efectivo: se registra como transferencia o depósito a tarjeta, siempre con su comprobante (PDF o imagen de hasta 10 MB). Se guarda en el disco privado y solo lo abre quien puede ver la requisición. El efectivo solo vale al liquidar el saldo, cuando el empleado regresa el sobrante o DIAPSA le reembolsa.
 - Se pueden registrar depósitos que sumen más de lo autorizado; la diferencia se aclara en la comprobación.
+- La cuenta de depósito lleva banco, titular y la CLABE o el número de tarjeta; no se piden plaza ni sucursal.
 
 En `approvable_type` se guardan alias cortos (`requisition`, `expense_report`, `payment`) y no el nombre de la clase; están definidos en el morph map de `AppServiceProvider`.
 
@@ -134,6 +135,8 @@ amount = unit_price × quantity
     - **Disponible**: presupuesto − gastado. Si es negativo, se excedió.
 - Una requisición puede comprobarse en varias partes (`expense_reports.sequence`).
 - Una factura con el mismo `cfdi_uuid` no puede registrarse dos veces.
+- **Proyecto**: el del catálogo «Proyectos» que se eligió en la requisición.
+- **Ciudad**: la ciudad del servicio de la requisición (`requisitions.service_location`); la comprobación no la pide de nuevo.
 
 ## Saldo y cierre
 
@@ -184,7 +187,7 @@ El Excel dice "del 23 al 30"; falta confirmar qué pasa con el día 31.
 - Prohibido comprar con viáticos cerveza, cigarros, artículos personales o comida fuera de lo permitido.
 - Si se excede lo entregado y no se comprueba, se descuenta del siguiente anticipo.
 - Si no se comprueba en el plazo, se descuenta del siguiente pago de nómina.
-- La cantidad autorizada no es limitativa: se puede pedir más justificando con facturas lo ya gastado (requisición complementaria).
+- La cantidad autorizada no es limitativa: se puede pedir más con una requisición nueva, justificando con facturas lo ya gastado. El sufijo `_B` de los folios del Excel no se usa.
 
 ### Avisos fijos (solo texto)
 
@@ -227,9 +230,4 @@ Cada vehículo del catálogo lleva sus servicios programados y su historial de m
 
 ## Por confirmar con administración
 
-1. ¿El sufijo `_B` es siempre una requisición complementaria de la original?
-2. ¿Qué debe sumar exactamente "Total sin Airbnb"?
-3. ¿"Proyecto" es el cliente (por ejemplo, la empresa visitada) o el servicio?
-4. ¿La ciudad sin etiqueta de la comprobación es la ciudad del servicio?
-5. ¿Se siguen necesitando plaza y sucursal bancaria, o basta con la CLABE?
-6. ¿El comprobante es opcional cuando el anticipo se entrega en efectivo?
+1. ¿Qué debe sumar exactamente "Total sin Airbnb"?

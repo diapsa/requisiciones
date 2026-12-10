@@ -15,6 +15,7 @@
     :details="[
         'Solicitante' => $expenseReport->requisition->requester?->name,
         'Proyecto' => $expenseReport->requisition->project?->name,
+        'Ciudad' => $expenseReport->requisition->service_location,
         'Fecha de envío' => $expenseReport->submitted_at?->format('d/m/Y'),
     ]"
     :status="$expenseReport->status->label()"
