@@ -19,6 +19,8 @@ use App\Http\Controllers\ExpenseReports\RequisitionExpenseReportController;
 use App\Http\Controllers\ExpenseTypeController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\Reports\PendingBalancesController;
+use App\Http\Controllers\Reports\ProjectSpendingController;
 use App\Http\Controllers\RequisitionController;
 use App\Http\Controllers\RequisitionDecisionController;
 use App\Http\Controllers\RequisitionDepositController;
@@ -109,6 +111,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('balances', [BalanceController::class, 'index'])
         ->middleware('can:close settlements')
         ->name('balances.index');
+
+    Route::middleware('can:view reports')->prefix('reports')->name('reports.')->group(function () {
+        Route::redirect('/', '/reports/project-spending')->name('index');
+        Route::get('project-spending', [ProjectSpendingController::class, 'index'])->name('project-spending.index');
+        Route::get('project-spending/export', [ProjectSpendingController::class, 'export'])->name('project-spending.export');
+        Route::get('pending-balances', [PendingBalancesController::class, 'index'])->name('pending-balances.index');
+        Route::get('pending-balances/export', [PendingBalancesController::class, 'export'])->name('pending-balances.export');
+    });
 
     Route::get('document-exports/{documentExport}', [DocumentExportController::class, 'show'])->name('document-exports.show');
     Route::get('document-exports/{documentExport}/download', [DocumentExportController::class, 'download'])->name('document-exports.download');
