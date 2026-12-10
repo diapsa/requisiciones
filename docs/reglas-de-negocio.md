@@ -228,6 +228,14 @@ Cada vehículo del catálogo lleva sus servicios programados y su historial de m
 - **Correo**: cada día a las 8:00 se revisan los vehículos activos y se escribe a quienes atienden los mantenimientos (administrador, gerentes y coordinadores) y ya activaron su cuenta. Cada servicio se avisa una vez cuando está por vencer y otra cuando vence; al registrarlo, vuelve a empezar. Si el correo no se pudo enviar a nadie, se intenta al día siguiente. Lo envía `php artisan vehicles:notify-due-services`, que necesita el programador de tareas de Laravel (`php artisan schedule:run` cada minuto) y un servidor de correo configurado.
 - **Borrar**: al borrar un servicio programado, sus mantenimientos se quedan en el historial. Un vehículo con mantenimientos no se puede borrar; se desactiva.
 
+## Reportes
+
+Desde «Reportes» en el menú de Operación. Se descargan en Excel (.xlsx) con los montos en pesos.
+
+- **Quién**: los gerentes y el administrador (permiso `view reports`).
+- **Gasto por proyecto**: por cada proyecto, cuántas requisiciones hubo y cuánto se autorizó, se depositó (solo anticipos) y se comprobó (solo gastos de comprobaciones aprobadas), y la diferencia entre lo autorizado y lo comprobado; también por tipo de gasto. El periodo es por la fecha en que se pidió la requisición (`requested_on`) y, si no se elige, es el mes en curso. Cuentan las requisiciones autorizadas, con depósito o cerradas; las borradores, enviadas, rechazadas y canceladas no.
+- **Saldos pendientes**: al día de hoy, las requisiciones sin cerrar que tienen el anticipo depositado o alguna comprobación, con lo depositado, lo comprobado y el saldo. Dice si están sin comprobar, en revisión o listas para cerrar, y marca como vencidas las que siguen sin comprobar después del [plazo](#plazo-para-comprobar). Las que solo esperan el depósito están en «Depósitos y saldos».
+
 ## Por confirmar con administración
 
 1. ¿Qué debe sumar exactamente "Total sin Airbnb"?

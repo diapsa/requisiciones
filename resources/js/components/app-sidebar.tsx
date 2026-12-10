@@ -49,6 +49,7 @@ import { index as expenseRatesIndex } from '@/routes/expense-rates';
 import { index as expenseReportsIndex } from '@/routes/expense-reports';
 import { index as expenseTypesIndex } from '@/routes/expense-types';
 import { index as projectsIndex } from '@/routes/projects';
+import { index as reportsIndex } from '@/routes/reports';
 import { index as requisitionsIndex } from '@/routes/requisitions';
 import { index as usersIndex } from '@/routes/users';
 import { index as vehiclesIndex } from '@/routes/vehicles';
@@ -86,7 +87,11 @@ const balancesNavItem: NavItem = {
     icon: Wallet,
 };
 
-const upcomingNavItems = [{ title: 'Reportes', icon: ChartColumn }];
+const reportsNavItem: NavItem = {
+    title: 'Reportes',
+    href: reportsIndex(),
+    icon: ChartColumn,
+};
 
 const catalogNavItems: NavItem[] = [
     {
@@ -190,20 +195,9 @@ export function AppSidebar() {
                         {auth.permissions.includes(
                             'manage vehicle maintenances',
                         ) && <NavMainItem item={vehiclesNavItem} />}
-                        {upcomingNavItems.map(({ title, icon: Icon }) => (
-                            <SidebarMenuItem key={title}>
-                                <SidebarMenuButton
-                                    asChild
-                                    tooltip={`${title} · Próximamente`}
-                                    className="cursor-default text-sidebar-foreground/60 hover:bg-transparent hover:text-sidebar-foreground/60"
-                                >
-                                    <span>
-                                        <Icon aria-hidden="true" />
-                                        <span>{title}</span>
-                                    </span>
-                                </SidebarMenuButton>
-                            </SidebarMenuItem>
-                        ))}
+                        {auth.permissions.includes('view reports') && (
+                            <NavMainItem item={reportsNavItem} />
+                        )}
                     </SidebarMenu>
                 </SidebarGroup>
                 {canManageCatalogs && <NavCatalogs />}
