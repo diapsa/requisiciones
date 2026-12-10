@@ -68,6 +68,15 @@ class RequisitionPolicy
             && $requisition->acceptsDeposits();
     }
 
+    /**
+     * The requester chooses the equipment the trip takes, until the requisition is finished.
+     */
+    public function chooseEquipment(User $user, Requisition $requisition): bool
+    {
+        return $requisition->requester_id === $user->id
+            && $requisition->acceptsEquipment();
+    }
+
     public function closeSettlement(User $user, Requisition $requisition): bool
     {
         return $requisition->requester_id !== $user->id

@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Enums\EquipmentCondition;
 use App\Enums\ServiceStatus;
+use App\Enums\VehicleCheckPoint;
 use Database\Factories\VehicleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -48,6 +50,29 @@ class Vehicle extends Model
     public function inspections(): HasMany
     {
         return $this->hasMany(VehicleInspection::class);
+    }
+
+    /** @return HasMany<VehicleItem, $this> */
+    public function items(): HasMany
+    {
+        return $this->hasMany(VehicleItem::class);
+    }
+
+    /** @return HasMany<VehicleItemEvent, $this> */
+    public function itemEvents(): HasMany
+    {
+        return $this->hasMany(VehicleItemEvent::class);
+    }
+
+    /**
+     * What every new vehicle starts with; afterwards each one has its own list.
+     */
+    public function addFirstItems(): void
+    {
+        $this->items()->createMany(array_map(
+            fn (VehicleCheckPoint $point): array => ['name' => $point->label(), 'quantity' => 1, 'condition' => EquipmentCondition::Good],
+            VehicleCheckPoint::inventory(),
+        ));
     }
 
     /** @return HasMany<VehicleMaintenance, $this> */

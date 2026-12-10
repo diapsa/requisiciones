@@ -6,10 +6,12 @@ use App\Enums\ApprovalDecision;
 use App\Enums\ExpenseReportStatus;
 use App\Enums\PaymentType;
 use App\Enums\RequisitionStatus;
+use App\Models\EquipmentLoan;
 use App\Models\ExpenseReport;
 use App\Models\Requisition;
 use App\Models\User;
 use App\Services\Balances\ListPendingBalances;
+use App\Services\Equipment\ListPendingEquipment;
 use App\Services\VehicleInspections\ListAssignedInspections;
 use App\Services\VehicleInspections\ListPendingArrivals;
 use App\Services\Vehicles\ListDueServices;
@@ -35,8 +37,8 @@ class DashboardController extends Controller
     private const LIST_LIMIT = 5;
 
     /**
-     * The panel of the signed-in user: their own pending work and vehicle checks for everyone, plus the authorizations,
-     * the money to move and the vehicle services for the roles that handle them.
+     * The panel of the signed-in user: their own pending work, vehicle checks and equipment for everyone, plus the
+     * authorizations, the money to move, the vehicle services and the equipment to look after for the roles that handle them.
      */
     public function index(
         #[CurrentUser] User $user,
@@ -44,6 +46,7 @@ class DashboardController extends Controller
         ListAssignedInspections $listAssignedInspections,
         ListPendingArrivals $listPendingArrivals,
         ListDueServices $listDueServices,
+        ListPendingEquipment $listPendingEquipment,
     ): Response {
         $attention = $this->attention($user);
 
@@ -58,6 +61,20 @@ class DashboardController extends Controller
             'assignedInspections' => $listAssignedInspections->handle($user),
             'pendingArrivals' => $listPendingArrivals->handle($user),
             'dueServices' => $user->can('manage vehicle maintenances') ? $listDueServices->handle() : [],
+            'unconfirmedEquipment' => EquipmentLoan::query()
+                ->awaitingConfirmationBy($user)
+                ->with(['equipment:id,name', 'requisition:id,number'])
+                ->orderBy('handed_out_at')
+                ->get()
+                ->map(fn (EquipmentLoan $loan): array => [
+                    'id' => $loan->id,
+                    'equipment' => $loan->equipment?->name,
+                    'requisition_id' => $loan->requisition_id,
+                    'number' => $loan->requisition?->number,
+                ]),
+            'pendingEquipment' => $user->can('manage equipment')
+                ? array_map(count(...), $listPendingEquipment->handle())
+                : null,
             'recentRequisitions' => $this->recentRequisitions($user),
             'approvals' => Gate::any(['approve team requisitions', 'approve requisitions'])
                 ? $this->approvals($user)

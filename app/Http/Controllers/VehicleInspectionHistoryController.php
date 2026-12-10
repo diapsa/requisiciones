@@ -6,6 +6,7 @@ use App\Enums\InspectionResult;
 use App\Models\Vehicle;
 use App\Models\VehicleInspection;
 use App\Models\VehicleInspectionItem;
+use App\Models\VehicleItemCheck;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -21,7 +22,7 @@ class VehicleInspectionHistoryController extends Controller
             'vehicle' => $vehicle->only(['id', 'model', 'plate_number']),
             'inspections' => $vehicle->inspections()
                 ->whereNotNull('inspected_at')
-                ->with(['requisition:id,number,service_description', 'inspector:id,name', 'items'])
+                ->with(['requisition:id,number,service_description', 'inspector:id,name', 'items', 'itemChecks'])
                 ->latest('inspected_at')
                 ->latest('id')
                 ->get()
@@ -39,11 +40,18 @@ class VehicleInspectionHistoryController extends Controller
                     'attention' => $inspection->items
                         ->where('result', InspectionResult::NeedsAttention)
                         ->map(fn (VehicleInspectionItem $item): array => [
-                            'id' => $item->id,
+                            'id' => "point-{$item->id}",
                             'label' => $item->check_point->label(),
                             'comment' => $item->comment,
                         ])
-                        ->values(),
+                        ->values()
+                        ->concat($inspection->itemChecks
+                            ->filter(fn (VehicleItemCheck $check): bool => $check->hasProblem())
+                            ->map(fn (VehicleItemCheck $check): array => [
+                                'id' => "article-{$check->id}",
+                                'label' => $check->name.' ('.mb_strtolower((string) ($check->arrival_condition ?? $check->departure_condition)?->label()).')',
+                                'comment' => $check->arrival_comment ?? $check->departure_comment,
+                            ])),
                 ]),
         ]);
     }

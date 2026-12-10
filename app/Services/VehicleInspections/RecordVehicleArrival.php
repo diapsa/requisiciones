@@ -2,6 +2,7 @@
 
 namespace App\Services\VehicleInspections;
 
+use App\Enums\EquipmentCondition;
 use App\Enums\FuelLevel;
 use App\Models\Requisition;
 use App\Models\User;
@@ -15,21 +16,24 @@ use Throwable;
 
 class RecordVehicleArrival
 {
+    public function __construct(private CheckVehicleItems $checkVehicleItems) {}
+
     /**
-     * Save how the vehicle comes back: the odometer, from which the distance driven is calculated, the fuel and any
-     * damage with its photo (docs/reglas-de-negocio.md#revisión-del-vehículo). Recording it again corrects it, and a
+     * Save how the vehicle comes back: the odometer, from which the distance driven is calculated, the fuel, any
+     * damage with its photo and what it carries (docs/reglas-de-negocio.md#revisión-del-vehículo). Recording it again corrects it, and a
      * photo that is replaced or removed is deleted.
      *
      * @param  array{arrival_km: int, arrival_fuel_level: FuelLevel, arrival_damage: string|null}  $arrival
+     * @param  array<int, array{condition: EquipmentCondition, comment: string|null}>  $articles  By the id of the vehicle item.
      */
-    public function handle(Requisition $requisition, VehicleInspection $inspection, User $user, array $arrival, ?UploadedFile $photo, bool $removesPhoto): VehicleInspection
+    public function handle(Requisition $requisition, VehicleInspection $inspection, User $user, array $arrival, ?UploadedFile $photo, bool $removesPhoto, array $articles): VehicleInspection
     {
         $disk = Storage::disk(SaveVehicleInspection::PhotoDisk);
         $newPhotoPath = $photo?->store("vehicle-inspections/{$requisition->id}", SaveVehicleInspection::PhotoDisk) ?: null;
         $previousPhotoPath = null;
 
         try {
-            $inspection = DB::transaction(function () use ($requisition, $inspection, $user, $arrival, $newPhotoPath, $removesPhoto, &$previousPhotoPath): VehicleInspection {
+            $inspection = DB::transaction(function () use ($requisition, $inspection, $user, $arrival, $newPhotoPath, $removesPhoto, $articles, &$previousPhotoPath): VehicleInspection {
                 $requisition = $requisition->lockForOpenMutation();
 
                 if (! $requisition->acceptsVehicleInspections()) {
@@ -50,6 +54,7 @@ class RecordVehicleArrival
                     'arrival_photo_path' => $newPhotoPath ?? ($removesPhoto ? null : $previousPhotoPath),
                     'arrived_at' => now(),
                 ]);
+                $this->checkVehicleItems->arrival($inspection, $user, $articles);
 
                 return $inspection;
             });

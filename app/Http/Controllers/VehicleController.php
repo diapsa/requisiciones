@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\EquipmentCondition;
 use App\Http\Requests\StoreVehicleRequest;
 use App\Http\Requests\UpdateVehicleRequest;
 use App\Models\Vehicle;
@@ -14,7 +15,8 @@ use Inertia\Response;
 class VehicleController extends Controller
 {
     /**
-     * Show the vehicles catalog, active vehicles first, with how many requisitions use each one and the services that are close or overdue.
+     * Show the vehicles catalog, active vehicles first, with how many requisitions use each one, the services that are
+     * close or overdue and how many of its articles are broken or lost.
      */
     public function index(): Response
     {
@@ -22,24 +24,24 @@ class VehicleController extends Controller
             'vehicles' => Vehicle::query()
                 ->select(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter', 'is_active'])
                 ->with(Vehicle::ServiceRelations)
-                ->withCount(['maintenances', 'scheduledServices'])
+                ->withCount(['maintenances', 'scheduledServices', 'itemEvents', 'items as unusable_items_count' => fn (Builder $query) => $query->whereIn('condition', EquipmentCondition::unusable())])
                 ->withCount(['requisitionItems as requisitions_count' => fn (Builder $query) => $query->select(DB::raw('count(distinct requisition_id)'))])
                 ->orderByDesc('is_active')
                 ->orderBy('model')
                 ->get()
                 ->map(fn (Vehicle $vehicle): array => [
-                    ...$vehicle->only(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter', 'is_active', 'requisitions_count', 'maintenances_count', 'scheduled_services_count']),
+                    ...$vehicle->only(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter', 'is_active', 'requisitions_count', 'maintenances_count', 'scheduled_services_count', 'item_events_count', 'unusable_items_count']),
                     'service_warnings' => $vehicle->is_active ? $vehicle->serviceWarnings() : [],
                 ]),
         ]);
     }
 
     /**
-     * Store a new vehicle.
+     * Store a new vehicle with the articles every one starts with.
      */
     public function store(StoreVehicleRequest $request): RedirectResponse
     {
-        Vehicle::query()->create($request->validated());
+        DB::transaction(fn () => Vehicle::query()->create($request->validated())->addFirstItems());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Vehículo creado.']);
 
@@ -59,12 +61,12 @@ class VehicleController extends Controller
     }
 
     /**
-     * Delete a vehicle without requisition items, inspections or maintenances; a used one can only be deactivated.
+     * Delete a vehicle without requisition items, inspections, maintenances or changes in its inventory; a used one can only be deactivated.
      */
     public function destroy(Vehicle $vehicle): RedirectResponse
     {
-        if ($vehicle->requisitionItems()->exists() || $vehicle->inspections()->exists() || $vehicle->maintenances()->exists()) {
-            Inertia::flash('toast', ['type' => 'error', 'message' => 'No se puede eliminar: el vehículo ya tiene requisiciones, revisiones o mantenimientos. Desactívalo en su lugar.']);
+        if ($vehicle->requisitionItems()->exists() || $vehicle->inspections()->exists() || $vehicle->maintenances()->exists() || $vehicle->itemEvents()->exists()) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => 'No se puede eliminar: el vehículo ya tiene requisiciones, revisiones, mantenimientos o cambios en su inventario. Desactívalo en su lugar.']);
 
             return to_route('vehicles.index');
         }

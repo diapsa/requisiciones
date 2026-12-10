@@ -2,6 +2,7 @@ export type * from './auth';
 export type * from './balances';
 export type * from './catalogs';
 export type * from './dashboard';
+export type * from './equipment';
 export type * from './expense-reports';
 export type * from './navigation';
 export type * from './reports';

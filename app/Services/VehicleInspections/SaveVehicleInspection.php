@@ -2,6 +2,7 @@
 
 namespace App\Services\VehicleInspections;
 
+use App\Enums\EquipmentCondition;
 use App\Enums\FuelLevel;
 use App\Enums\InspectionResult;
 use App\Enums\VehicleCheckPoint;
@@ -22,6 +23,8 @@ class SaveVehicleInspection
      */
     public const string PhotoDisk = 'local';
 
+    public function __construct(private CheckVehicleItems $checkVehicleItems) {}
+
     /**
      * The person responsible saves every point of the checklist, the first time or when checking the vehicle again
      * (docs/reglas-de-negocio.md#revisión-del-vehículo). A new photo replaces the previous one, and a removed photo is
@@ -30,8 +33,9 @@ class SaveVehicleInspection
      *
      * @param  array{departure_km: int, departure_fuel_level: FuelLevel}  $departure
      * @param  array<string, array{result: InspectionResult, comment: string|null, photo: UploadedFile|null, remove_photo: bool}>  $points
+     * @param  array<int, array{condition: EquipmentCondition, comment: string|null}>  $articles  By the id of the vehicle item.
      */
-    public function handle(Requisition $requisition, VehicleInspection $inspection, User $inspector, array $departure, ?string $notes, array $points): VehicleInspection
+    public function handle(Requisition $requisition, VehicleInspection $inspection, User $inspector, array $departure, ?string $notes, array $points, array $articles): VehicleInspection
     {
         $directory = "vehicle-inspections/{$requisition->id}";
         $newPhotoPaths = [];
@@ -45,7 +49,7 @@ class SaveVehicleInspection
         $previousPhotoPaths = [];
 
         try {
-            $inspection = DB::transaction(function () use ($requisition, $inspection, $inspector, $departure, $notes, $points, $newPhotoPaths, &$previousPhotoPaths): VehicleInspection {
+            $inspection = DB::transaction(function () use ($requisition, $inspection, $inspector, $departure, $notes, $points, $articles, $newPhotoPaths, &$previousPhotoPaths): VehicleInspection {
                 $requisition = $requisition->lockForOpenMutation();
 
                 if (! $requisition->acceptsVehicleInspections()) {
@@ -63,7 +67,7 @@ class SaveVehicleInspection
 
                 $items = $inspection->items()->get()->keyBy(fn ($item): string => $item->check_point->value);
 
-                foreach (VehicleCheckPoint::cases() as $checkPoint) {
+                foreach (VehicleCheckPoint::asked() as $checkPoint) {
                     $data = $points[$checkPoint->value];
                     $item = $items->get($checkPoint->value) ?? $inspection->items()->make(['check_point' => $checkPoint]);
                     $previousPhotoPath = $item->photo_path;
@@ -79,6 +83,12 @@ class SaveVehicleInspection
                     ])->save();
                 }
 
+                $this->checkVehicleItems->departure($inspection, $inspector, $articles);
+
+                if ($inspection->itemChecks->isNotEmpty()) {
+                    $this->forgetInventoryPoints($inspection, $previousPhotoPaths);
+                }
+
                 return $inspection;
             });
         } catch (Throwable $exception) {
@@ -91,5 +101,22 @@ class SaveVehicleInspection
         Storage::disk(self::PhotoDisk)->delete(array_values(array_diff($previousPhotoPaths, $keptPhotoPaths)));
 
         return $inspection;
+    }
+
+    /**
+     * An inspection filled in before the vehicles had an inventory asked about it as points of the checklist. Once
+     * the inventory is checked, those answers would contradict it.
+     *
+     * @param  list<string>  $previousPhotoPaths
+     */
+    private function forgetInventoryPoints(VehicleInspection $inspection, array &$previousPhotoPaths): void
+    {
+        $points = $inspection->items()->whereIn('check_point', VehicleCheckPoint::inventory());
+
+        foreach ($points->clone()->whereNotNull('photo_path')->pluck('photo_path') as $path) {
+            $previousPhotoPaths[] = $path;
+        }
+
+        $points->delete();
     }
 }

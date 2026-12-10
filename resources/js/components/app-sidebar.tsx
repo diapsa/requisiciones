@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { SidebarLogo } from '@/components/app-logo';
+import { EquipmentIcon } from '@/components/equipment/equipment-icon';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain, NavMainItem } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -45,6 +46,7 @@ import { index as balancesIndex } from '@/routes/balances';
 import { index as bankAccountsIndex } from '@/routes/bank-accounts';
 import { index as businessUnitsIndex } from '@/routes/business-units';
 import { index as departmentsIndex } from '@/routes/departments';
+import { index as equipmentIndex } from '@/routes/equipment';
 import { index as expenseRatesIndex } from '@/routes/expense-rates';
 import { index as expenseReportsIndex } from '@/routes/expense-reports';
 import { index as expenseTypesIndex } from '@/routes/expense-types';
@@ -132,6 +134,12 @@ const vehiclesNavItem: NavItem = {
     icon: CarFront,
 };
 
+const equipmentNavItem: NavItem = {
+    title: 'Equipos',
+    href: equipmentIndex(),
+    icon: EquipmentIcon,
+};
+
 const usersNavItem: NavItem = {
     title: 'Usuarios',
     href: usersIndex(),
@@ -195,6 +203,9 @@ export function AppSidebar() {
                         {auth.permissions.includes(
                             'manage vehicle maintenances',
                         ) && <NavMainItem item={vehiclesNavItem} />}
+                        {auth.permissions.includes('manage equipment') && (
+                            <NavMainItem item={equipmentNavItem} />
+                        )}
                         {auth.permissions.includes('view reports') && (
                             <NavMainItem item={reportsNavItem} />
                         )}

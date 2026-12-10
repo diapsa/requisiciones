@@ -6,6 +6,7 @@ use App\Enums\ApprovalDecision;
 use App\Enums\ApprovalStage;
 use App\Enums\DocumentType;
 use App\Enums\ExpenseReportStatus;
+use App\Enums\EquipmentCondition;
 use App\Enums\InspectionResult;
 use App\Enums\RequisitionStatus;
 use App\Enums\VehicleCheckPoint;
@@ -16,6 +17,7 @@ use App\Models\Requisition;
 use App\Models\Vehicle;
 use App\Models\VehicleInspection;
 use App\Models\VehicleInspectionItem;
+use App\Models\VehicleItemCheck;
 use App\Services\ExpenseReports\CompareRequisitionBudget;
 use App\Services\Requisitions\CalculateRequisitionSettlement;
 use App\Services\VehicleInspections\SaveVehicleInspection;
@@ -147,12 +149,12 @@ class BuildDocumentPdf
      * (docs/reglas-de-negocio.md#revisión-del-vehículo). A vehicle nobody has checked yet is listed as pending.
      * The photos are embedded, because Chrome cannot read the private disk.
      *
-     * @return list<array{vehicle: string, inspector: string|null, inspected_at: CarbonInterface|null, departure_km: int|null, fuel_level: string|null, destination_arrival_km: int|null, destination_departure_km: int|null, arrival_km: int|null, arrival_fuel_level: string|null, arrival_damage: string|null, arrival_photo: string|null, outbound_km: int|null, local_km: int|null, return_km: int|null, distance_km: int|null, notes: string|null, attention_count: int, points: list<array{label: string, group: string, is_carried: bool, result: InspectionResult, comment: string|null, photo: string|null}>}>
+     * @return list<array{vehicle: string, inspector: string|null, inspected_at: CarbonInterface|null, departure_km: int|null, fuel_level: string|null, destination_arrival_km: int|null, destination_departure_km: int|null, arrival_km: int|null, arrival_fuel_level: string|null, arrival_damage: string|null, arrival_photo: string|null, outbound_km: int|null, local_km: int|null, return_km: int|null, distance_km: int|null, notes: string|null, attention_count: int, points: list<array{label: string, group: string, is_carried: bool, result: InspectionResult, comment: string|null, photo: string|null}>, articles: list<array{name: string, departure: EquipmentCondition|null, arrival: EquipmentCondition|null, comment: string}>}>
      */
     private function vehicleInspections(Requisition $requisition): array
     {
         $inspections = $requisition->vehicleInspections()
-            ->with(['vehicle:id,model,plate_number', 'inspector:id,name', 'items'])
+            ->with(['vehicle:id,model,plate_number', 'inspector:id,name', 'items', 'itemChecks'])
             ->get()
             ->keyBy('vehicle_id');
 
@@ -185,6 +187,14 @@ class BuildDocumentPdf
                 'notes' => $inspection?->notes,
                 'attention_count' => $inspection === null || $inspection->isPending() ? 0 : $inspection->attentionCount(),
                 'points' => $inspection === null || $inspection->isPending() ? [] : $this->inspectionPoints($inspection),
+                'articles' => array_values(($inspection === null ? collect() : $inspection->itemChecks)
+                    ->map(fn (VehicleItemCheck $check): array => [
+                        'name' => $check->quantity > 1 ? "{$check->quantity} × {$check->name}" : $check->name,
+                        'departure' => $check->departure_condition,
+                        'arrival' => $check->arrival_condition,
+                        'comment' => collect([$check->departure_comment, $check->arrival_comment])->filter()->unique()->implode(' · '),
+                    ])
+                    ->all()),
             ];
         }
 

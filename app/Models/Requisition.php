@@ -200,6 +200,15 @@ class Requisition extends Model
     }
 
     /**
+     * The equipment is chosen like the vehicles are checked: any time before the requisition is finished
+     * (docs/reglas-de-negocio.md#equipos).
+     */
+    public function acceptsEquipment(): bool
+    {
+        return $this->acceptsVehicleInspections();
+    }
+
+    /**
      * The vehicles the trip uses, taken from its items, sorted by model.
      *
      * @return Collection<int, Vehicle>
@@ -358,6 +367,16 @@ class Requisition extends Model
     public function vehicleInspections(): HasMany
     {
         return $this->hasMany(VehicleInspection::class);
+    }
+
+    /**
+     * The work equipment the trip asks for.
+     *
+     * @return HasMany<EquipmentLoan, $this>
+     */
+    public function equipmentLoans(): HasMany
+    {
+        return $this->hasMany(EquipmentLoan::class);
     }
 
     /** @return MorphMany<Approval, $this> */

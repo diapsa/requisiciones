@@ -8,6 +8,14 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\DepositProofController;
 use App\Http\Controllers\DocumentExportController;
+use App\Http\Controllers\EquipmentCalibrationController;
+use App\Http\Controllers\EquipmentConfirmationController;
+use App\Http\Controllers\EquipmentController;
+use App\Http\Controllers\EquipmentDepartureController;
+use App\Http\Controllers\EquipmentItemController;
+use App\Http\Controllers\EquipmentReplacementController;
+use App\Http\Controllers\EquipmentReturnController;
+use App\Http\Controllers\EquipmentReviewController;
 use App\Http\Controllers\ExpenseRateController;
 use App\Http\Controllers\ExpenseReports\ExpenseController;
 use App\Http\Controllers\ExpenseReports\ExpenseFileController;
@@ -18,12 +26,14 @@ use App\Http\Controllers\ExpenseReports\ExpenseReportSubmissionController;
 use App\Http\Controllers\ExpenseReports\RequisitionExpenseReportController;
 use App\Http\Controllers\ExpenseTypeController;
 use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\PendingEquipmentController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\Reports\PendingBalancesController;
 use App\Http\Controllers\Reports\ProjectSpendingController;
 use App\Http\Controllers\RequisitionController;
 use App\Http\Controllers\RequisitionDecisionController;
 use App\Http\Controllers\RequisitionDepositController;
+use App\Http\Controllers\RequisitionEquipmentController;
 use App\Http\Controllers\RequisitionItemController;
 use App\Http\Controllers\RequisitionPdfController;
 use App\Http\Controllers\RequisitionSettlementController;
@@ -39,6 +49,8 @@ use App\Http\Controllers\VehicleInspectionController;
 use App\Http\Controllers\VehicleInspectionDestinationController;
 use App\Http\Controllers\VehicleInspectionHistoryController;
 use App\Http\Controllers\VehicleInspectionPhotoController;
+use App\Http\Controllers\VehicleItemController;
+use App\Http\Controllers\VehicleItemReplacementController;
 use App\Http\Controllers\VehicleMaintenanceController;
 use App\Http\Controllers\VehicleMaintenanceReceiptController;
 use Illuminate\Http\RedirectResponse;
@@ -70,6 +82,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put('requisitions/{requisition}/vehicle-inspections/{vehicleInspection}/arrival', [VehicleInspectionArrivalController::class, 'update'])->scopeBindings()->name('requisitions.vehicle-inspections.arrival.update');
         Route::get('requisitions/{requisition}/vehicle-inspections/{vehicleInspection}/arrival/photo', [VehicleArrivalPhotoController::class, 'show'])->scopeBindings()->name('requisitions.vehicle-inspections.arrival.photo');
         Route::get('requisitions/{requisition}/vehicle-inspections/{vehicleInspection}/items/{item}/photo', [VehicleInspectionPhotoController::class, 'show'])->scopeBindings()->name('requisitions.vehicle-inspections.items.photo');
+        Route::put('requisitions/{requisition}/equipment', [RequisitionEquipmentController::class, 'update'])->name('requisitions.equipment.update');
+        Route::post('equipment-loans/{equipmentLoan}/confirmation', [EquipmentConfirmationController::class, 'store'])->name('equipment-loans.confirmation.store');
         Route::post('requisitions/{requisition}/settlement', [RequisitionSettlementController::class, 'store'])->name('requisitions.settlement.store');
         Route::post('requisitions/{requisition}/pdf', [RequisitionPdfController::class, 'store'])->middleware('throttle:10,1')->name('requisitions.pdf.store');
         Route::get('authorizations', [AuthorizationController::class, 'index'])->name('authorizations.index');
@@ -98,9 +112,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('can:manage vehicle maintenances')->group(function () {
         Route::get('vehicles', [VehicleController::class, 'index'])->name('vehicles.index');
         Route::get('vehicles/{vehicle}/inspections', [VehicleInspectionHistoryController::class, 'index'])->name('vehicles.inspections.index');
+        Route::resource('vehicles.items', VehicleItemController::class)->only(['index', 'store', 'update', 'destroy'])->scoped();
+        Route::post('vehicles/{vehicle}/items/{item}/replacement', [VehicleItemReplacementController::class, 'store'])->scopeBindings()->name('vehicles.items.replacement.store');
         Route::resource('vehicles.maintenances', VehicleMaintenanceController::class)->only(['index', 'store', 'update', 'destroy'])->scoped();
         Route::get('vehicles/{vehicle}/maintenances/{maintenance}/receipt', [VehicleMaintenanceReceiptController::class, 'show'])->scopeBindings()->name('vehicles.maintenances.receipt');
         Route::resource('vehicles.scheduled-services', ScheduledServiceController::class)->only(['store', 'update', 'destroy'])->scoped();
+    });
+
+    Route::middleware('can:manage equipment')->group(function () {
+        Route::get('equipment/pending', [PendingEquipmentController::class, 'index'])->name('equipment.pending');
+        Route::resource('equipment', EquipmentController::class)->only(['index', 'show', 'store', 'update', 'destroy']);
+        Route::get('equipment/{equipment}/calibration', [EquipmentCalibrationController::class, 'show'])->name('equipment.calibration');
+        Route::resource('equipment.items', EquipmentItemController::class)->only(['store', 'update', 'destroy'])->scoped();
+        Route::post('equipment/{equipment}/items/{item}/replacement', [EquipmentReplacementController::class, 'store'])->scopeBindings()->name('equipment.items.replacement.store');
+        Route::post('equipment/{equipment}/reviews', [EquipmentReviewController::class, 'store'])->name('equipment.reviews.store');
+        Route::post('equipment-loans/{equipmentLoan}/departure', [EquipmentDepartureController::class, 'store'])->name('equipment-loans.departure.store');
+        Route::post('equipment-loans/{equipmentLoan}/return', [EquipmentReturnController::class, 'store'])->name('equipment-loans.return.store');
     });
 
     Route::middleware('can:manage users')->group(function () {

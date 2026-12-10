@@ -27,6 +27,7 @@ class HandleInertiaRequestsTest extends TestCase
             'approve team requisitions',
             'approve team expense reports',
             'view all requisitions',
+            'manage equipment',
             'manage vehicle maintenances',
         ], $response->inertiaProps('auth.permissions'));
     }

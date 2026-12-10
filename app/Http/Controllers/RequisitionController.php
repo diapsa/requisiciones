@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\EquipmentCondition;
 use App\Enums\FuelLevel;
 use App\Enums\InspectionResult;
 use App\Enums\PaymentMethod;
@@ -26,6 +27,8 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleInspection;
 use App\Models\VehicleInspectionItem;
+use App\Models\VehicleItemCheck;
+use App\Services\Equipment\ListRequisitionEquipment;
 use App\Services\Requisitions\CalculateRequisitionSettlement;
 use App\Services\Requisitions\CreateRequisition;
 use App\Services\Requisitions\UpdateRequisition;
@@ -127,12 +130,13 @@ class RequisitionController extends Controller
      * A requisition with its trip data, the deposits received, its approval history (deposit confirmations
      * included), what the signed-in user can do with it and, when they can change it, what the edit dialog needs.
      */
-    public function show(Requisition $requisition, CalculateRequisitionSettlement $calculateSettlement): Response
+    public function show(Requisition $requisition, CalculateRequisitionSettlement $calculateSettlement, ListRequisitionEquipment $listEquipment): Response
     {
         Gate::authorize('view', $requisition);
 
         $canUpdate = Gate::allows('update', $requisition);
         $canAssignInspectors = $requisition->acceptsVehicleInspections() && Gate::allows('create', [VehicleInspection::class, $requisition]);
+        $canChooseEquipment = $requisition->acceptsEquipment() && Gate::allows('chooseEquipment', $requisition);
         $canRegisterDeposit = $requisition->acceptsDeposits() && Gate::allows('registerDeposit', $requisition);
         $hasSettlement = $requisition->acceptsExpenseReports() || $requisition->status === RequisitionStatus::Closed;
         $settlementBlocker = $hasSettlement ? $requisition->settlementBlocker() : null;
@@ -257,6 +261,9 @@ class RequisitionController extends Controller
                     ? User::query()->whereNotNull('email_verified_at')->orderBy('name')->get(['id', 'name'])
                     : [],
             ],
+            'equipmentLoans' => $listEquipment->loans($requisition),
+            'equipmentOptions' => $canChooseEquipment ? $listEquipment->options($requisition) : null,
+            'equipmentConditions' => EquipmentCondition::options(),
             'pendingStage' => $requisition->currentApprovalStage()?->label(),
             'can' => [
                 'update' => $canUpdate,
@@ -323,7 +330,7 @@ class RequisitionController extends Controller
     private function vehicleInspections(Requisition $requisition): array
     {
         $inspections = $requisition->vehicleInspections()
-            ->with(['vehicle:id,model,plate_number', 'inspector:id,name', 'requisition', 'items'])
+            ->with(['vehicle:id,model,plate_number', 'inspector:id,name', 'requisition', 'items', 'itemChecks'])
             ->get()
             ->keyBy('vehicle_id');
 
@@ -372,6 +379,21 @@ class RequisitionController extends Controller
                             'result' => $item->result->value,
                             'comment' => $item->comment,
                             'has_photo' => $item->photo_path !== null,
+                        ])
+                        ->all(),
+                    'articles' => $inspection->itemsToCheck()
+                        ->map(fn (VehicleItemCheck $check): array => [
+                            'id' => $check->vehicle_item_id,
+                            'name' => $check->name,
+                            'quantity' => $check->quantity,
+                            'known_condition' => $check->knownCondition()->value,
+                            'known_condition_label' => $check->knownCondition()->label(),
+                            'departure_condition' => $check->departure_condition?->value,
+                            'departure_condition_label' => $check->departure_condition?->label(),
+                            'departure_comment' => $check->departure_comment,
+                            'arrival_condition' => $check->arrival_condition?->value,
+                            'arrival_condition_label' => $check->arrival_condition?->label(),
+                            'arrival_comment' => $check->arrival_comment,
                         ])
                         ->all(),
                 ],

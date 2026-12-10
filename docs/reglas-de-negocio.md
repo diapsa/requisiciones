@@ -6,12 +6,12 @@ Reglas tomadas de los formatos de Excel actuales. Las marcadas como **por confir
 
 Se manejan con `spatie/laravel-permission`. No hay registro público: el administrador da de alta a los usuarios.
 
-| Rol           | En pantalla   | Qué hace                                                                                                                                                         |
-| ------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `requester`   | Solicitante   | Rol base. Captura requisiciones, registra el depósito que recibió y captura sus comprobaciones                                                                   |
-| `coordinator` | Coordinador   | Lo del solicitante, más la primera autorización de las requisiciones y comprobaciones, ver todas las requisiciones y atender los mantenimientos de los vehículos |
-| `manager`     | Gerente       | Lo del solicitante, más la autorización final, revisar comprobaciones, cerrar saldos, ver todas las requisiciones y atender los mantenimientos de los vehículos  |
-| `admin`       | Administrador | Todo, incluidos usuarios y catálogos                                                                                                                             |
+| Rol           | En pantalla   | Qué hace                                                                                                                                                                             |
+| ------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `requester`   | Solicitante   | Rol base. Captura requisiciones, registra el depósito que recibió y captura sus comprobaciones                                                                                       |
+| `coordinator` | Coordinador   | Lo del solicitante, más la primera autorización de las requisiciones y comprobaciones, ver todas las requisiciones, atender los mantenimientos de los vehículos y llevar los equipos |
+| `manager`     | Gerente       | Lo del solicitante, más la autorización final, revisar comprobaciones, cerrar saldos, ver todas las requisiciones, atender los mantenimientos de los vehículos y llevar los equipos  |
+| `admin`       | Administrador | Todo, incluidos usuarios y catálogos                                                                                                                                                 |
 
 - Basta con el rol: no se asigna un coordinador a cada solicitante. Cualquier coordinador puede dar la primera autorización y cualquier gerente la final.
 - Nadie autoriza sus propias requisiciones ni comprobaciones.
@@ -224,6 +224,26 @@ Cada vehículo del catálogo lleva sus servicios programados y su historial de m
 - **Avisos**: cuando faltan 15 días o 500 km, y cuando ya venció: se llegó al kilometraje o pasó la fecha, lo que se cumpla primero. Se ven en el panel de quienes atienden los mantenimientos, en «Vehículos», en la pantalla de mantenimientos y al elegir el vehículo de una partida de traslado. No bloquean nada. En el panel y en «Vehículos» no se avisa de los vehículos inactivos.
 - **Correo**: cada día a las 8:00 se revisan los vehículos activos y se escribe a quienes atienden los mantenimientos (administrador, gerentes y coordinadores) y ya activaron su cuenta. Cada servicio se avisa una vez cuando está por vencer y otra cuando vence; al registrarlo, vuelve a empezar. Si el correo no se pudo enviar a nadie, se intenta al día siguiente. Lo envía `php artisan vehicles:notify-due-services`, que necesita el programador de tareas de Laravel (`php artisan schedule:run` cada minuto) y un servidor de correo configurado.
 - **Borrar**: al borrar un servicio programado, sus mantenimientos se quedan en el historial. Un vehículo con mantenimientos no se puede borrar; se desactiva.
+
+## Equipos
+
+Los equipos de trabajo (ultrasonido, cámaras, alineadores…), lo que incluye cada uno y quién lo tiene. Sustituye al Excel de control de inventario. Tablas: `equipment`, `equipment_items`, `equipment_loans`, `equipment_loan_items` y `equipment_events` (ver [base de datos](base-de-datos.md#equipment)).
+
+- **Quién**: los registran, editan, entregan y reciben el administrador, los gerentes y los coordinadores (permiso `manage equipment`), desde «Equipos» en el menú de Operación. El solicitante solo elige los que se lleva, en su requisición.
+- **Equipo**: nombre y descripción, ciudad (una unidad de negocio), lugar (Caja fuerte, Oficina o Maletín) y condición (Buena, Media, Mala o Falta) son obligatorios. Además puede llevar marca, modelo, número de serie, en qué ciudad está su maletín, fecha de compra, proveedor, comentarios y la calibración: un PDF o imagen de hasta 10 MB en el disco privado; uno nuevo reemplaza al anterior.
+- **Artículos**: lo que incluye el equipo (baterías, cargadores, sensores…). Cada uno lleva su cantidad, su ciudad, su lugar y su condición. La condición es del renglón completo: lo que se quiera controlar pieza por pieza, como cada batería, se registra por separado.
+- **Responsable, proyecto y disponibilidad** no se capturan: salen de la requisición con la que se fue el equipo. Está **Disponible**, **En campo** o **No disponible** (inactivo, en mala condición o faltante).
+- **Elegir**: el solicitante elige los equipos del viaje desde el borrador hasta antes de cerrar la requisición. No se pueden elegir los que están en mala condición, los que faltan ni los inactivos. Si otro viaje lo tiene o lo pidió para los mismos días, se avisa, pero no se bloquea.
+- **Entregar**: con la requisición ya autorizada, se revisa cómo está el equipo y cada artículo, se corrige lo que haya cambiado desde la última vez y se marca con qué sale. Así, un daño que nadie avisó se detecta antes de salir y no se le carga a quien se lo lleva. Lo que se encuentre dañado o faltante hay que explicarlo. Si el equipo está en mala condición o falta, no se entrega y queda como no disponible. Lo que falta no se puede entregar; lo que está en mala condición se queda, a menos que se marque. Un equipo solo puede estar en un viaje a la vez. Lo que ya se entregó no se puede quitar de la requisición.
+- **Confirmar**: quien se lo lleva dice en su cuenta, artículo por artículo, qué recibió; lo que no, lo explica. Solo puede hacerlo esa persona y una sola vez, mientras el equipo está en campo. No bloquea la salida ni la devolución, pero queda pendiente hasta que lo haga.
+- **Recibir**: al regresar se anota cómo viene el equipo y cada artículo que salió con él. Si algo viene en mala condición o falta, hay que explicarlo. El catálogo se queda con la condición en que regresó. Se puede recibir aunque la requisición ya esté cerrada.
+- **Nadie entrega ni recibe los equipos de su propio viaje**, ni siquiera el administrador. Las reglas están en `EquipmentLoanPolicy`.
+- **No bloquea el cierre**: al cerrar la requisición se avisa qué equipos no han regresado.
+- **Revisar el inventario**: se busca el equipo y cada artículo donde se guarda y se anota cómo está; lo que esté dañado o falte hay que explicarlo. Toca cada 30 días (`Equipment::ReviewIntervalDays`) a los equipos activos que no están en campo. Entregarlo cuenta como revisión, porque se revisa todo; recibirlo no, porque solo se revisa lo que se llevó.
+- **Historial**: cada alta, edición, entrega, devolución, revisión, reposición y baja queda con quién, cuándo, qué decía antes y por qué. Cambiar la condición o la cantidad de un artículo, o la condición de un equipo o si está activo, exige un motivo. Nadie puede editar ni borrar el historial.
+- **Pendientes**: lo que no ha regresado aunque el viaje ya terminó, las entregas sin confirmar o en las que alguien dice que no recibió algo, lo que falta o está en mala condición con quién lo tuvo por última vez y quién lo reportó, y lo que toca revisar. El Panel muestra cuántos hay.
+- **Reponer**: cuando llega la pieza nueva, el artículo vuelve a buena condición con su nuevo número de serie y se explica cómo se repuso.
+- **Dar de baja y borrar**: un artículo no se borra, se da de baja con un motivo y conserva su historial. Un equipo solo se puede borrar si se registró por error: sin artículos, salidas ni revisiones; los demás se desactivan. Una unidad de negocio con equipos o artículos, aunque estén dados de baja, no se puede borrar.
 
 ## Reportes
 

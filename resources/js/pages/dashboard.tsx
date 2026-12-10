@@ -8,6 +8,10 @@ import {
 } from 'lucide-react';
 import { PendingDecisionList } from '@/components/authorizations/pending-decision-list';
 import { AttentionList } from '@/components/dashboard/attention-list';
+import {
+    EquipmentToConfirmList,
+    PendingEquipmentLink,
+} from '@/components/dashboard/equipment-notices';
 import { StatBand } from '@/components/dashboard/stat-band';
 import type { Stat } from '@/components/dashboard/stat-band';
 import { EmptyState } from '@/components/empty-state';
@@ -29,6 +33,8 @@ import type {
     DashboardApprovals,
     DashboardBalances,
     DashboardCounts,
+    EquipmentToConfirm,
+    PendingEquipmentCounts,
     PendingVehicleArrival,
     RequisitionListItem,
     VehicleWithDueServices,
@@ -151,6 +157,8 @@ export default function Dashboard({
     assignedInspections,
     pendingArrivals,
     dueServices,
+    unconfirmedEquipment,
+    pendingEquipment,
     recentRequisitions,
     approvals,
     balances,
@@ -161,6 +169,9 @@ export default function Dashboard({
     assignedInspections: AssignedVehicleInspection[];
     pendingArrivals: PendingVehicleArrival[];
     dueServices: VehicleWithDueServices[];
+    unconfirmedEquipment: EquipmentToConfirm[];
+    /** Null for whoever does not look after the equipment. */
+    pendingEquipment: PendingEquipmentCounts | null;
     recentRequisitions: RequisitionListItem[];
     approvals: DashboardApprovals | null;
     balances: DashboardBalances | null;
@@ -208,6 +219,14 @@ export default function Dashboard({
 
                 {dueServices.length > 0 && (
                     <DueServices vehicles={dueServices} />
+                )}
+
+                {unconfirmedEquipment.length > 0 && (
+                    <EquipmentToConfirmList equipment={unconfirmedEquipment} />
+                )}
+
+                {pendingEquipment && (
+                    <PendingEquipmentLink counts={pendingEquipment} />
                 )}
 
                 {balances && balances.ready_to_settle > 0 && (

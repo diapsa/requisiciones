@@ -9,6 +9,7 @@ import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog
 import { DocumentPdfButton } from '@/components/document-pdf-button';
 import { RequisitionApprovalsCard } from '@/components/requisitions/requisition-approvals-card';
 import { RequisitionDepositsCard } from '@/components/requisitions/requisition-deposits-card';
+import { RequisitionEquipmentCard } from '@/components/requisitions/requisition-equipment-card';
 import { RequisitionExpenseReportsCard } from '@/components/requisitions/requisition-expense-reports-card';
 import { RequisitionSettlementCard } from '@/components/requisitions/requisition-settlement-card';
 import { RequisitionFormDialog } from '@/components/requisitions/requisition-form-dialog';
@@ -23,11 +24,14 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { formatCurrency, formatDate, formatDateRange } from '@/lib/catalogs';
 import { index, show } from '@/routes/requisitions';
 import type {
+    EquipmentConditionOption,
     ExpenseReportSummary,
     PaymentMethodOption,
     RequisitionApproval,
     RequisitionDeposit,
     RequisitionDetail,
+    RequisitionEquipmentLoan,
+    RequisitionEquipmentOption,
     RequisitionFormOptions,
     RequisitionFormValues,
     RequisitionItem,
@@ -67,6 +71,9 @@ export default function RequisitionsShow({
     approvals,
     vehicleInspections,
     inspectionOptions,
+    equipmentLoans,
+    equipmentOptions,
+    equipmentConditions,
     pendingStage,
     can,
     paymentMethods,
@@ -81,6 +88,9 @@ export default function RequisitionsShow({
     approvals: RequisitionApproval[];
     vehicleInspections: RequisitionVehicleInspection[];
     inspectionOptions: VehicleInspectionOptions;
+    equipmentLoans: RequisitionEquipmentLoan[];
+    equipmentOptions: RequisitionEquipmentOption[] | null;
+    equipmentConditions: EquipmentConditionOption[];
     pendingStage: string | null;
     can: {
         update: boolean;
@@ -262,6 +272,9 @@ export default function RequisitionsShow({
                                 canClose={can.closeSettlement}
                                 closed={requisition.status === 'closed'}
                                 vehiclesMissingKm={vehiclesMissingKm}
+                                equipmentOut={equipmentLoans
+                                    .filter(({ status }) => status === 'out')
+                                    .map(({ equipment }) => equipment.name)}
                             />
                         )}
 
@@ -271,6 +284,17 @@ export default function RequisitionsShow({
                                 entries={vehicleInspections}
                                 options={inspectionOptions}
                                 canAssign={can.assignInspectors}
+                            />
+                        )}
+
+                        {(equipmentLoans.length > 0 ||
+                            (equipmentOptions?.length ?? 0) > 0) && (
+                            <RequisitionEquipmentCard
+                                requisitionId={requisition.id}
+                                requester={requisition.requester}
+                                loans={equipmentLoans}
+                                options={equipmentOptions}
+                                conditions={equipmentConditions}
                             />
                         )}
 
