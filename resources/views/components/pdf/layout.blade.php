@@ -163,6 +163,11 @@
             color: #ffffff;
         }
 
+        /* Short sections that would read badly split: the title stays with its content. */
+        .keep-together {
+            page-break-inside: avoid;
+        }
+
         .muted {
             color: var(--muted);
         }
