@@ -10,6 +10,9 @@
     if ($requisition->closed_at) {
         $details['Cierre'] = $requisition->closed_at->format('d/m/Y').' por '.$requisition->closedBy?->name;
     }
+    if ($requisition->cancelled_at) {
+        $details['Cancelación'] = $requisition->cancelled_at->format('d/m/Y').' por '.$requisition->cancelledBy?->name;
+    }
 @endphp
 
 <x-pdf.layout
@@ -30,6 +33,9 @@
             <div><dt>Cuenta de depósito</dt><dd>{{ $requisition->bankAccount?->label() }}</dd></div>
             <div><dt>Enviada</dt><dd>{{ $requisition->submitted_at?->format('d/m/Y H:i') }}</dd></div>
             <div class="wide"><dt>Descripción del servicio</dt><dd style="font-weight: 400;">{{ $requisition->service_description }}</dd></div>
+            @if ($requisition->cancellation_reason)
+                <div class="wide"><dt>Motivo de la cancelación</dt><dd style="font-weight: 400;">{{ $requisition->cancellation_reason }}</dd></div>
+            @endif
         </dl>
     </x-pdf.card>
 
@@ -259,4 +265,57 @@
             @endif
         </section>
     @endforeach
+
+    @if ($equipment !== [])
+        <section class="section annex">
+            <h2>Equipo del viaje</h2>
+            @foreach ($equipment as $loan)
+                <div class="equipment">
+                    <h3>{{ $loan['name'] }}</h3>
+                    <dl class="form-grid" style="grid-template-columns: repeat(4, 1fr);">
+                        <div class="wide"><dt>Descripción</dt><dd style="font-weight: 400;">{{ $loan['description'] }}</dd></div>
+                        <div><dt>Número de serie</dt><dd>{{ $loan['serial_number'] }}</dd></div>
+                        <div><dt>Situación</dt><dd>{{ $loan['status'] }}</dd></div>
+                        <div><dt>Entregado</dt><dd>{{ $loan['handed_out'] }}</dd></div>
+                        <div><dt>Estado al salir</dt><dd>{{ $loan['departure_condition'] }}</dd></div>
+                        <div><dt>Confirmó lo recibido</dt><dd>{{ $loan['confirmed_at']?->format('d/m/Y H:i') ?? match (true) { $loan['handed_out'] === null => '', $loan['returned'] !== null => 'No lo confirmó', default => 'Pendiente' } }}</dd></div>
+                        <div><dt>Devuelto</dt><dd>{{ $loan['returned'] }}</dd></div>
+                        <div><dt>Estado al regresar</dt><dd>{{ $loan['return_condition'] }}</dd></div>
+                        @if ($loan['confirmation_notes'])
+                            <div class="wide"><dt>Notas al recibirlo</dt><dd style="font-weight: 400;">{{ $loan['confirmation_notes'] }}</dd></div>
+                        @endif
+                        @if ($loan['return_notes'])
+                            <div class="wide"><dt>Notas al devolverlo</dt><dd style="font-weight: 400;">{{ $loan['return_notes'] }}</dd></div>
+                        @endif
+                    </dl>
+                    @if ($loan['articles'] !== [])
+                        <table class="checklist" style="margin-top: 8px;">
+                            <thead>
+                                <tr>
+                                    <th>{{ $loan['handed_out'] === null ? 'Artículos que incluye' : 'Artículos que se llevó' }}</th>
+                                    <th class="num" style="width: 9%;">Cantidad</th>
+                                    <th style="width: 13%;">Al salir</th>
+                                    <th style="width: 11%;">Lo recibió</th>
+                                    <th style="width: 13%;">Al regresar</th>
+                                    <th style="width: 26%;">Comentario</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($loan['articles'] as $article)
+                                    <tr>
+                                        <td>{{ $article['name'] }}</td>
+                                        <td class="num">{{ $article['quantity'] }}</td>
+                                        <td>{{ $article['departure'] }}</td>
+                                        <td>{{ $article['received'] }}</td>
+                                        <td>{{ $article['arrival'] }}</td>
+                                        <td>{{ $article['comment'] }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    @endif
+                </div>
+            @endforeach
+        </section>
+    @endif
 </x-pdf.layout>

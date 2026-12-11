@@ -471,6 +471,9 @@ Tarifas con vigencia, para que un cambio no altere requisiciones anteriores.
 | terms_accepted_at   | timestamp, nulo                      | Cuándo aceptó los compromisos                                  | Compromisos                            |
 | closed_at           | timestamp, nulo                      | Cuándo se cerró el saldo                                       |                                        |
 | closed_by           | bigint unsigned, FK → users, nulo    | Quién cerró el saldo (gerente o administrador)                 |                                        |
+| cancelled_at        | timestamp, nulo                      | Cuándo se canceló                                              |                                        |
+| cancelled_by        | bigint unsigned, FK → users, nulo    | Quién la canceló (solicitante, gerente o administrador)        |                                        |
+| cancellation_reason | varchar(500), nulo                   | Por qué se canceló                                             |                                        |
 
 ### requisition_items
 

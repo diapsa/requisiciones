@@ -55,6 +55,14 @@ La confirmación del depósito equivale al "Pago recibido" del Excel. El solicit
 
 En `approvable_type` se guardan alias cortos (`requisition`, `expense_report`, `payment`) y no el nombre de la clase; están definidos en el morph map de `AppServiceProvider`.
 
+## Cancelación
+
+- **Quién**: el solicitante cancela la suya; el gerente y el administrador, cualquiera. El coordinador no cancela: rechaza o devuelve mientras autoriza.
+- **Cuándo**: solo requisiciones enviadas (`submitted`) o autorizadas (`approved`) sin comprobaciones. Un borrador se elimina. Con el depósito registrado el dinero ya salió, así que no se cancela: se comprueba y se cierra el saldo.
+- **Motivo**: obligatorio. Se guarda quién la canceló, cuándo y por qué (`cancelled_by`, `cancelled_at`, `cancellation_reason`), y se muestra en la requisición.
+- **Vehículos y equipos**: quedan libres para otros viajes, y el equipo que no ha salido se quita del viaje. El que ya se entregó sigue pendiente de devolver; se avisa al cancelar y aparece en los pendientes de Equipos.
+- Una requisición cancelada no se reactiva: si el viaje vuelve, se hace una nueva.
+
 ## Tipos de gasto
 
 Catálogo inicial de `expense_types`. Cada concepto de la requisición corresponde a una columna de la comprobación, por eso es un solo catálogo.
@@ -269,6 +277,7 @@ Los equipos de trabajo (ultrasonido, cámaras, alineadores…), lo que incluye c
 - **Recibir**: al regresar se anota cómo viene el equipo y cada artículo que salió con él. Si algo viene en mala condición o falta, hay que explicarlo. El catálogo se queda con la condición en que regresó. Se puede recibir aunque la requisición ya esté cerrada.
 - **Nadie entrega ni recibe los equipos de su propio viaje**, ni siquiera el administrador. Las reglas están en `EquipmentLoanPolicy`.
 - **No bloquea el cierre**: al cerrar la requisición se avisa qué equipos no han regresado.
+- **En el PDF**: la requisición agrega al final el anexo «Equipo del viaje», con cada equipo, quién lo entregó y lo recibió, y sus artículos. Antes de entregarlo se listan los que incluye según su catálogo; ya entregado, los que salieron, con su estado al salir, si quien lo llevó los recibió y cómo regresaron.
 - **Revisar el inventario**: se busca el equipo y cada artículo donde se guarda y se anota cómo está; lo que esté dañado o falte hay que explicarlo. Toca cada 30 días (`Equipment::ReviewIntervalDays`) a los equipos activos que no están en campo. Entregarlo cuenta como revisión, porque se revisa todo; recibirlo no, porque solo se revisa lo que se llevó.
 - **Historial**: cada alta, edición, entrega, devolución, revisión, reposición y baja queda con quién, cuándo, qué decía antes y por qué. Cambiar la condición o la cantidad de un artículo, o la condición de un equipo o si está activo, exige un motivo. Nadie puede editar ni borrar el historial.
 - **Pendientes**: lo que no ha regresado aunque el viaje ya terminó, las entregas sin confirmar o en las que alguien dice que no recibió algo, lo que falta o está en mala condición con quién lo tuvo por última vez y quién lo reportó, y lo que toca revisar. El Panel muestra cuántos hay.

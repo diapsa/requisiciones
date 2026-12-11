@@ -309,6 +309,19 @@
             margin-top: 0;
         }
 
+        /* Each equipment of the trip, kept whole on one page when it fits. */
+        .equipment {
+            margin-top: 12px;
+            page-break-inside: avoid;
+        }
+
+        .equipment h3 {
+            margin: 0 0 4px;
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--brand);
+        }
+
         /* The checklist as on paper: a box per option, ticked on the one that applies. */
         table.checklist td,
         table.checklist th {

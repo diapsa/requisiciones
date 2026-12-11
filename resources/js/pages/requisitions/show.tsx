@@ -1,5 +1,5 @@
 import { Head, setLayoutProps } from '@inertiajs/react';
-import { Pencil } from 'lucide-react';
+import { Ban, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { destroy } from '@/actions/App/Http/Controllers/RequisitionController';
 import { store as decide } from '@/actions/App/Http/Controllers/RequisitionDecisionController';
@@ -7,6 +7,7 @@ import { store as requestPdf } from '@/actions/App/Http/Controllers/RequisitionP
 import { DecisionBar } from '@/components/authorizations/decision-bar';
 import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog';
 import { DocumentPdfButton } from '@/components/document-pdf-button';
+import { CancelRequisitionDialog } from '@/components/requisitions/cancel-requisition-dialog';
 import { RequisitionApprovalsCard } from '@/components/requisitions/requisition-approvals-card';
 import { RequisitionDepositsCard } from '@/components/requisitions/requisition-deposits-card';
 import { RequisitionEquipmentCard } from '@/components/requisitions/requisition-equipment-card';
@@ -42,6 +43,11 @@ import type {
 } from '@/types';
 
 const millisecondsPerDay = 24 * 60 * 60 * 1000;
+
+const cancelledAtFormatter = new Intl.DateTimeFormat('es-MX', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+});
 
 /**
  * From authorization on, the requisition has an advance to follow.
@@ -96,6 +102,7 @@ export default function RequisitionsShow({
         update: boolean;
         delete: boolean;
         decide: boolean;
+        cancel: boolean;
         registerDeposit: boolean;
         createExpenseReport: boolean;
         closeSettlement: boolean;
@@ -119,6 +126,9 @@ export default function RequisitionsShow({
 
     const days = serviceDays(requisition.starts_on, requisition.ends_on);
     const hasAdvance = statusesWithAdvance.includes(requisition.status);
+    const equipmentOut = equipmentLoans
+        .filter(({ status }) => status === 'out')
+        .map(({ equipment }) => equipment.name);
     const vehiclesMissingKm = vehicleInspections
         .filter(
             ({ inspection }) =>
@@ -186,6 +196,13 @@ export default function RequisitionsShow({
                                 Editar datos
                             </Button>
                         )}
+                        {can.cancel && (
+                            <CancelRequisitionDialog
+                                requisitionId={requisition.id}
+                                number={requisition.number}
+                                equipmentOut={equipmentOut}
+                            />
+                        )}
                         {can.delete && (
                             <DeleteCatalogItemDialog
                                 itemName={requisition.number}
@@ -227,6 +244,32 @@ export default function RequisitionsShow({
                             </Detail>
                         </dl>
                     </CardContent>
+                    {requisition.cancellation && (
+                        <CardContent className="border-t pt-5">
+                            <div className="flex gap-3 text-sm">
+                                <Ban
+                                    aria-hidden="true"
+                                    className="mt-0.5 size-4 shrink-0 text-destructive-foreground"
+                                />
+                                <div className="grid gap-1">
+                                    <p className="font-medium">
+                                        Cancelada
+                                        {requisition.cancellation
+                                            .cancelled_at &&
+                                            ` el ${cancelledAtFormatter.format(new Date(requisition.cancellation.cancelled_at))}`}
+                                        {requisition.cancellation
+                                            .cancelled_by &&
+                                            ` por ${requisition.cancellation.cancelled_by}`}
+                                    </p>
+                                    {requisition.cancellation.reason && (
+                                        <p className="whitespace-pre-line text-muted-foreground">
+                                            {requisition.cancellation.reason}
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
+                        </CardContent>
+                    )}
                     {requisition.status !== 'cancelled' && (
                         <CardContent className="border-t pt-5">
                             <RequisitionProgress
@@ -272,9 +315,7 @@ export default function RequisitionsShow({
                                 canClose={can.closeSettlement}
                                 closed={requisition.status === 'closed'}
                                 vehiclesMissingKm={vehiclesMissingKm}
-                                equipmentOut={equipmentLoans
-                                    .filter(({ status }) => status === 'out')
-                                    .map(({ equipment }) => equipment.name)}
+                                equipmentOut={equipmentOut}
                             />
                         )}
 

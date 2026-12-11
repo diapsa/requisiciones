@@ -41,6 +41,15 @@ class RequisitionPolicy
     }
 
     /**
+     * The requester cancels their own trip; the manager, anyone's (docs/reglas-de-negocio.md#cancelación).
+     */
+    public function cancel(User $user, Requisition $requisition): bool
+    {
+        return ($requisition->requester_id === $user->id || $user->can('approve requisitions'))
+            && $requisition->acceptsCancellation();
+    }
+
+    /**
      * Whoever's turn it is: any coordinator first, then any manager. The role is enough; nobody is assigned to a requester.
      * Nobody decides on their own requisition.
      */

@@ -30,6 +30,7 @@ use App\Http\Controllers\PendingEquipmentController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\Reports\PendingBalancesController;
 use App\Http\Controllers\Reports\ProjectSpendingController;
+use App\Http\Controllers\RequisitionCancellationController;
 use App\Http\Controllers\RequisitionController;
 use App\Http\Controllers\RequisitionDecisionController;
 use App\Http\Controllers\RequisitionDepositController;
@@ -73,6 +74,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('requisitions', RequisitionController::class)->except(['create', 'edit']);
         Route::resource('requisitions.items', RequisitionItemController::class)->only(['store', 'update', 'destroy'])->scoped();
         Route::post('requisitions/{requisition}/submission', [RequisitionSubmissionController::class, 'store'])->name('requisitions.submission.store');
+        Route::post('requisitions/{requisition}/cancellation', [RequisitionCancellationController::class, 'store'])->name('requisitions.cancellation.store');
         Route::post('requisitions/{requisition}/decision', [RequisitionDecisionController::class, 'store'])->name('requisitions.decision.store');
         Route::post('requisitions/{requisition}/deposits', [RequisitionDepositController::class, 'store'])->name('requisitions.deposits.store');
         Route::get('requisitions/{requisition}/deposits/{payment}/proof', [DepositProofController::class, 'show'])->scopeBindings()->name('requisitions.deposits.proof');

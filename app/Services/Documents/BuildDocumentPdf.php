@@ -11,6 +11,9 @@ use App\Enums\RequisitionStatus;
 use App\Enums\VehicleCheckPoint;
 use App\Models\Approval;
 use App\Models\DocumentExport;
+use App\Models\EquipmentItem;
+use App\Models\EquipmentLoan;
+use App\Models\EquipmentLoanItem;
 use App\Models\ExpenseReport;
 use App\Models\Requisition;
 use App\Models\Vehicle;
@@ -108,6 +111,7 @@ class BuildDocumentPdf
             'tone' => $this->statusTone($requisition->status),
             'showHistory' => $this->historyAddsDetail($requisition->approvals),
             'vehicleInspections' => $this->vehicleInspections($requisition),
+            'equipment' => $this->equipment($requisition),
             'signatures' => [
                 ['role' => 'Solicitante', 'action' => 'Envió', 'name' => $requisition->requester?->name, 'signed_at' => $requisition->submitted_at],
                 $this->approvalSignature('Coordinador', $requisition->approvals, ApprovalStage::Coordinator),
@@ -141,6 +145,57 @@ class BuildDocumentPdf
                 $this->approvalSignature('Gerente', $expenseReport->approvals, ApprovalStage::Manager),
             ],
         ]);
+    }
+
+    /**
+     * The equipment the trip takes and the articles it carries (docs/reglas-de-negocio.md#equipos). Once handed out, the
+     * articles are the ones that left, with how they came back; before, the ones its catalog says it includes.
+     *
+     * @return list<array{name: string|null, description: string|null, serial_number: string|null, status: string, handed_out: string|null, departure_condition: string|null, confirmed_at: CarbonInterface|null, confirmation_notes: string|null, returned: string|null, return_condition: string|null, return_notes: string|null, articles: list<array{name: string, quantity: int, departure: string, received: string, arrival: string, comment: string|null}>}>
+     */
+    private function equipment(Requisition $requisition): array
+    {
+        $describe = fn (?CarbonInterface $at, ?string $by): ?string => $at === null ? null : collect([$at->format('d/m/Y H:i'), $by])->filter()->implode(' · ');
+
+        return array_values($requisition->equipmentLoans()
+            ->with(['equipment.items', 'items', 'handedOutBy:id,name', 'receivedBy:id,name'])
+            ->orderBy('id')
+            ->get()
+            ->map(fn (EquipmentLoan $loan): array => [
+                'name' => $loan->equipment?->name,
+                'description' => $loan->equipment?->description,
+                'serial_number' => $loan->equipment?->serial_number,
+                'status' => $loan->status()->label(),
+                'handed_out' => $describe($loan->handed_out_at, $loan->handedOutBy?->name),
+                'departure_condition' => $loan->departure_condition?->label(),
+                'confirmed_at' => $loan->confirmed_at,
+                'confirmation_notes' => $loan->confirmation_notes,
+                'returned' => $describe($loan->returned_at, $loan->receivedBy?->name),
+                'return_condition' => $loan->return_condition?->label(),
+                'return_notes' => $loan->return_notes,
+                'articles' => array_values($loan->handed_out_at !== null
+                    ? $loan->items->sortBy('id')->map(fn (EquipmentLoanItem $item): array => [
+                        'name' => $item->name,
+                        'quantity' => $item->quantity,
+                        'departure' => $item->condition_out->label(),
+                        'received' => match ($item->was_received) {
+                            true => 'Sí',
+                            false => 'No',
+                            null => '—',
+                        },
+                        'arrival' => $item->condition_in?->label() ?? '—',
+                        'comment' => $item->comment,
+                    ])->all()
+                    : ($loan->equipment === null ? [] : $loan->equipment->items->sortBy('id')->map(fn (EquipmentItem $item): array => [
+                        'name' => $item->name,
+                        'quantity' => $item->quantity,
+                        'departure' => '—',
+                        'received' => '—',
+                        'arrival' => '—',
+                        'comment' => null,
+                    ])->all())),
+            ])
+            ->all());
     }
 
     /**
