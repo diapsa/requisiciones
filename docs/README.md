@@ -8,6 +8,7 @@ Sistema interno de DIAPSA para gestionar las **requisiciones de viáticos** (sol
 | --------------------------------------------------------------- | --------------------------------------------------------------------- |
 | [Análisis de los formatos de Excel](analisis-formatos-excel.md) | Qué contiene cada formato actual y los problemas que tienen           |
 | [Base de datos](base-de-datos.md)                               | Convenciones, diagrama relacional y diccionario de datos              |
+| [Diagrama de flujo](diagrama-de-flujo.md)                       | Todo el proceso, del alta del usuario al cierre                       |
 | [Reglas de negocio](reglas-de-negocio.md)                       | Flujo, estados, fórmulas de cálculo, políticas y puntos por confirmar |
 
 La instalación, los comandos, la integración continua y el flujo de ramas y commits están en el [README principal](../README.md).
