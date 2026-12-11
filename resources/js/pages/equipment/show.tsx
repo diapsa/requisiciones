@@ -400,13 +400,13 @@ function LoanRow({ loan }: { loan: EquipmentTrip }) {
 }
 
 /**
- * A label with its value, or a dash when there is none.
+ * A label with its value, empty when there is none.
  */
 function Detail({ label, children }: { label: string; children?: ReactNode }) {
     return (
         <div className="grid content-start gap-0.5">
             <dt className="text-muted-foreground">{label}</dt>
-            <dd className="font-medium wrap-anywhere">{children || '—'}</dd>
+            <dd className="font-medium wrap-anywhere">{children}</dd>
         </div>
     );
 }

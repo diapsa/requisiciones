@@ -168,6 +168,7 @@ class GenerateDocumentPdfTest extends TestCase
             'Artículos que incluye',
             'Bloque de calibración',
         ]);
+        Pdf::assertDontSee('—');
     }
 
     public function test_the_requisition_pdf_says_who_cancelled_it_and_why(): void

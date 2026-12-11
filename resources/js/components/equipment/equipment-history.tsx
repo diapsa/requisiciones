@@ -135,7 +135,7 @@ function ChangeValue({
     value: string | null;
 }) {
     if (value === null) {
-        return '—';
+        return null;
     }
 
     return conditionFields.includes(field) && conditions[value] ? (
