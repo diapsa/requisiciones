@@ -5,7 +5,6 @@ namespace App\Http\Requests;
 use App\Models\Requisition;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Validator;
 
 class CancelRequisitionRequest extends FormRequest
 {
@@ -39,22 +38,6 @@ class CancelRequisitionRequest extends FormRequest
         return [
             'reason.required' => 'Escribe por qué se cancela.',
             'reason.max' => 'El motivo no puede tener más de 500 caracteres.',
-        ];
-    }
-
-    /**
-     * Administrators pass the policy through Gate::before, so the requisition itself has to accept it.
-     *
-     * @return array<int, callable(Validator): void>
-     */
-    public function after(): array
-    {
-        return [
-            function (Validator $validator): void {
-                if (! $this->requisition()->acceptsCancellation()) {
-                    $validator->errors()->add('reason', 'Esta requisición ya no se puede cancelar.');
-                }
-            },
         ];
     }
 

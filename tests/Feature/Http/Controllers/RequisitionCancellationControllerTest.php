@@ -94,7 +94,7 @@ class RequisitionCancellationControllerTest extends TestCase
 
         $this->actingAs(User::factory()->create()->assignRole(Role::Admin))
             ->post(route('requisitions.cancellation.store', $requisition), ['reason' => 'Ya no va.'])
-            ->assertSessionHasErrors(['reason' => 'Esta requisición ya no se puede cancelar.']);
+            ->assertForbidden();
 
         $this->assertSame($status, $requisition->refresh()->status);
     }

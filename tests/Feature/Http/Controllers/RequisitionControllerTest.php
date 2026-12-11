@@ -536,6 +536,26 @@ class RequisitionControllerTest extends TestCase
     /**
      * @param  array<string, mixed>  $attributes
      */
+    public function test_not_even_the_administrator_edits_sends_or_deletes_a_requisition_that_is_no_longer_a_draft(): void
+    {
+        $admin = $this->userWithRole(Role::Admin);
+        $requisition = Requisition::factory()->create(['status' => RequisitionStatus::AdvanceReceived]);
+        RequisitionItem::factory()->for($requisition)->create();
+
+        $this->actingAs($admin)
+            ->get(route('requisitions.show', $requisition))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('can.update', false)
+                ->where('can.delete', false)
+                ->where('can.cancel', false));
+
+        $this->post(route('requisitions.submission.store', $requisition), ['terms' => true])->assertForbidden();
+        $this->delete(route('requisitions.destroy', $requisition))->assertForbidden();
+
+        $this->assertSame(RequisitionStatus::AdvanceReceived, $requisition->refresh()->status);
+        $this->assertNotSoftDeleted($requisition);
+    }
+
     private function userWithRole(Role $role, array $attributes = []): User
     {
         $this->seed(RolePermissionSeeder::class);
