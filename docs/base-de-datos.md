@@ -327,26 +327,26 @@ Tarifas con vigencia, para que un cambio no altere requisiciones anteriores.
 
 ### requisitions
 
-| Campo               | Tipo                                     | Descripción                                                    | Origen                                 |
-| ------------------- | ---------------------------------------- | -------------------------------------------------------------- | -------------------------------------- |
-| id                  | bigint unsigned, PK                      |                                                                |                                        |
-| number              | varchar(50), único                       | Folio completo, generado por el sistema                        | No. de requisición                     |
-| sequence            | int unsigned                             | Consecutivo del folio                                          | Folio                                  |
-| requester_id        | bigint unsigned, FK → users              | Solicitante                                                    | Solicitante                            |
-| bank_account_id     | bigint unsigned, FK → bank_accounts      | Cuenta donde se deposita                                       | Datos bancarios                        |
-| department_id       | bigint unsigned, FK → departments        | Área                                                           | Área                                   |
-| business_unit_id    | bigint unsigned, FK → business_units     | Unidad de negocio                                              | Folio / unidad de negocio              |
-| project_id          | bigint unsigned, FK → projects           | Proyecto                                                       | Proyecto                               |
-| service_description | text                                     | Qué se va a hacer                                              | Descripción del servicio               |
-| service_location    | varchar(100), nulo                       | Ciudad del servicio                                            | Ciudad sin etiqueta en la comprobación |
-| requested_on        | date                                     | Fecha de solicitud                                             | Fecha de solicitud                     |
-| starts_on / ends_on | date                                     | Fechas del servicio                                            | Duración de servicio                   |
-| status              | varchar(30)                              | Estado (ver [reglas de negocio](reglas-de-negocio.md#estados)) |                                        |
-| approved_amount     | decimal(12,2), nulo                      | Total autorizado; nulo hasta que se aprueba                    | Total depósito aprobado                |
-| submitted_at        | timestamp, nulo                          | Cuándo el solicitante la envió                                 | Firma del solicitante                  |
-| terms_accepted_at   | timestamp, nulo                          | Cuándo aceptó los compromisos                                  | Compromisos                            |
-| closed_at           | timestamp, nulo                          | Cuándo se cerró el saldo                                       |                                        |
-| closed_by           | bigint unsigned, FK → users, nulo        | Quién cerró el saldo (gerente o administrador)                 |                                        |
+| Campo               | Tipo                                 | Descripción                                                    | Origen                                 |
+| ------------------- | ------------------------------------ | -------------------------------------------------------------- | -------------------------------------- |
+| id                  | bigint unsigned, PK                  |                                                                |                                        |
+| number              | varchar(50), único                   | Folio completo, generado por el sistema                        | No. de requisición                     |
+| sequence            | int unsigned                         | Consecutivo del folio                                          | Folio                                  |
+| requester_id        | bigint unsigned, FK → users          | Solicitante                                                    | Solicitante                            |
+| bank_account_id     | bigint unsigned, FK → bank_accounts  | Cuenta donde se deposita                                       | Datos bancarios                        |
+| department_id       | bigint unsigned, FK → departments    | Área                                                           | Área                                   |
+| business_unit_id    | bigint unsigned, FK → business_units | Unidad de negocio                                              | Folio / unidad de negocio              |
+| project_id          | bigint unsigned, FK → projects       | Proyecto                                                       | Proyecto                               |
+| service_description | text                                 | Qué se va a hacer                                              | Descripción del servicio               |
+| service_location    | varchar(100), nulo                   | Ciudad del servicio                                            | Ciudad sin etiqueta en la comprobación |
+| requested_on        | date                                 | Fecha de solicitud                                             | Fecha de solicitud                     |
+| starts_on / ends_on | date                                 | Fechas del servicio                                            | Duración de servicio                   |
+| status              | varchar(30)                          | Estado (ver [reglas de negocio](reglas-de-negocio.md#estados)) |                                        |
+| approved_amount     | decimal(12,2), nulo                  | Total autorizado; nulo hasta que se aprueba                    | Total depósito aprobado                |
+| submitted_at        | timestamp, nulo                      | Cuándo el solicitante la envió                                 | Firma del solicitante                  |
+| terms_accepted_at   | timestamp, nulo                      | Cuándo aceptó los compromisos                                  | Compromisos                            |
+| closed_at           | timestamp, nulo                      | Cuándo se cerró el saldo                                       |                                        |
+| closed_by           | bigint unsigned, FK → users, nulo    | Quién cerró el saldo (gerente o administrador)                 |                                        |
 
 ### requisition_items
 

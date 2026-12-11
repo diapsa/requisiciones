@@ -318,9 +318,7 @@ function ProofField({
 
     return (
         <div className="grid content-start gap-2 sm:col-span-2">
-            <Label htmlFor="deposit-proof">
-                Comprobante
-            </Label>
+            <Label htmlFor="deposit-proof">Comprobante</Label>
             <label
                 className={cn(
                     'flex cursor-pointer items-center gap-3 rounded-lg border border-dashed px-4 py-3 text-sm transition-colors focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/70 hover:bg-muted/50',
