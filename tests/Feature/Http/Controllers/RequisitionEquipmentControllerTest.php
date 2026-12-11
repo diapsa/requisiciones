@@ -118,22 +118,22 @@ class RequisitionEquipmentControllerTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_the_requester_sees_which_trips_want_each_equipment_on_the_same_days(): void
+    public function test_the_requester_sees_which_sent_trips_have_each_equipment_occupied(): void
     {
         $lastDay = $this->requisition->ends_on;
-        $sameDays = Requisition::factory()->create(['starts_on' => $lastDay, 'ends_on' => $lastDay]);
-        $otherDays = Requisition::factory()->create(['starts_on' => $lastDay->addDay(), 'ends_on' => $lastDay->addDay()]);
-        EquipmentLoan::factory()->for($this->equipment)->for($sameDays)->create();
-        EquipmentLoan::factory()->for($this->equipment)->for($otherDays)->create();
+        $sent = Requisition::factory()->create(['status' => RequisitionStatus::Submitted, 'starts_on' => $lastDay, 'ends_on' => $lastDay]);
+        $draft = Requisition::factory()->create(['starts_on' => $lastDay, 'ends_on' => $lastDay]);
+        EquipmentLoan::factory()->for($this->equipment)->for($sent)->create();
+        EquipmentLoan::factory()->for($this->equipment)->for($draft)->create();
         EquipmentLoan::factory()->for($this->equipment)->out()->create(['returned_at' => now()]);
 
         $this->actingAs($this->requester)
             ->get(route('requisitions.show', $this->requisition))
             ->assertInertia(fn (Assert $page) => $page
                 ->has('equipmentOptions', 1)
-                ->has('equipmentOptions.0.conflicts', 1)
-                ->where('equipmentOptions.0.conflicts.0.number', $sameDays->number)
-                ->where('equipmentOptions.0.conflicts.0.is_out', false));
+                ->has('equipmentOptions.0.bookings', 1)
+                ->where('equipmentOptions.0.bookings.0.number', $sent->number)
+                ->where('equipmentOptions.0.bookings.0.is_overdue', false));
 
         $this->actingAs($this->coordinator)
             ->get(route('requisitions.show', $this->requisition))

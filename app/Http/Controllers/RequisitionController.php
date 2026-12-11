@@ -31,6 +31,7 @@ use App\Models\VehicleItemCheck;
 use App\Services\Equipment\ListRequisitionEquipment;
 use App\Services\Requisitions\CalculateRequisitionSettlement;
 use App\Services\Requisitions\CreateRequisition;
+use App\Services\Requisitions\ListBookings;
 use App\Services\Requisitions\UpdateRequisition;
 use App\Services\VehicleInspections\ListAssignedInspections;
 use App\Services\VehicleInspections\ListPendingArrivals;
@@ -46,6 +47,8 @@ use Inertia\Response;
 
 class RequisitionController extends Controller
 {
+    public function __construct(private ListBookings $listBookings) {}
+
     /** How many requisitions each page of the list shows. */
     private const PER_PAGE = 15;
 
@@ -277,7 +280,7 @@ class RequisitionController extends Controller
             'paymentMethods' => $canRegisterDeposit ? PaymentMethod::options() : null,
             'itemForm' => $canUpdate ? $this->itemFormOptions($requisition) : null,
             'editForm' => $canUpdate ? [
-                'options' => $this->formOptions($requisition->requester()->firstOrFail()),
+                'options' => $this->formOptions($requisition->requester()->firstOrFail(), $requisition),
                 'values' => [
                     'id' => $requisition->id,
                     'number' => $requisition->number,
@@ -401,16 +404,18 @@ class RequisitionController extends Controller
     }
 
     /**
-     * Catalogs for the form, and the active bank accounts of the requester for the deposit.
+     * Catalogs for the form, the vehicles with the trips that have them occupied, and the active bank accounts of the
+     * requester for the deposit.
      *
      * @return array<string, mixed>
      */
-    private function formOptions(User $requester): array
+    private function formOptions(User $requester, ?Requisition $requisition = null): array
     {
         return [
             'businessUnits' => BusinessUnit::query()->orderBy('code')->get(['id', 'code', 'name']),
             'projects' => Project::query()->orderBy('code')->get(['id', 'code', 'name']),
             'departments' => Department::query()->orderBy('name')->get(['id', 'name']),
+            'vehicles' => $this->vehicleOptions($requisition),
             'bankAccounts' => $requester->bankAccounts()
                 ->where('is_active', true)
                 ->orderBy('bank_name')
@@ -448,16 +453,32 @@ class RequisitionController extends Controller
                         'amount' => $rate->amount,
                     ]),
                 ]),
-            'vehicles' => Vehicle::query()
-                ->where('is_active', true)
-                ->orderBy('model')
-                ->with(Vehicle::ServiceRelations)
-                ->get(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter'])
-                ->map(fn (Vehicle $vehicle): array => [
-                    ...$vehicle->only(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter']),
-                    'service_warnings' => $vehicle->serviceWarnings(),
-                ]),
+            'vehicles' => $this->vehicleOptions($requisition),
+            'vehicleId' => $requisition->vehicle_id,
+            'trip' => ['starts_on' => $requisition->starts_on->toDateString(), 'ends_on' => $requisition->ends_on->toDateString()],
             'tripDays' => (int) $requisition->starts_on->diffInDays($requisition->ends_on) + 1,
         ];
+    }
+
+    /**
+     * The active vehicles, with the services that are close or overdue and the other trips that have each one occupied.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function vehicleOptions(?Requisition $requisition): array
+    {
+        $bookings = $this->listBookings->ofVehicles($requisition);
+
+        return Vehicle::query()
+            ->where('is_active', true)
+            ->orderBy('model')
+            ->with(Vehicle::ServiceRelations)
+            ->get(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter'])
+            ->map(fn (Vehicle $vehicle): array => [
+                ...$vehicle->only(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter']),
+                'bookings' => $bookings[$vehicle->id] ?? [],
+                'service_warnings' => $vehicle->serviceWarnings(),
+            ])
+            ->all();
     }
 }

@@ -14,6 +14,7 @@ use App\Models\EquipmentItem;
 use App\Models\EquipmentLoan;
 use App\Models\User;
 use App\Services\Equipment\SaveEquipment;
+use App\Services\Requisitions\ListBookings;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Storage;
@@ -25,8 +26,9 @@ class EquipmentController extends Controller
     /**
      * The equipment catalog with where each one is, and the equipment waiting to be handed out or to come back.
      */
-    public function index(): Response
+    public function index(ListBookings $listBookings): Response
     {
+        $bookings = $listBookings->ofEquipment();
         $movements = EquipmentLoan::query()->with(['equipment:id,name,description', 'requisition.requester:id,name']);
 
         return Inertia::render('equipment/index', [
@@ -46,6 +48,7 @@ class EquipmentController extends Controller
                     'status' => $equipment->status()->value,
                     'status_label' => $equipment->status()->label(),
                     'holder' => $equipment->openLoan?->requisition?->requester?->name,
+                    'bookings' => $bookings[$equipment->id] ?? [],
                 ]),
             'toHandOut' => (clone $movements)
                 ->requested([RequisitionStatus::Approved, RequisitionStatus::AdvanceReceived])

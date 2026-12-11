@@ -8,6 +8,7 @@ use App\Http\Requests\UpdateVehicleRequest;
 use App\Models\Requisition;
 use App\Models\RequisitionItem;
 use App\Models\Vehicle;
+use App\Services\Requisitions\ListBookings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -17,11 +18,13 @@ use Inertia\Response;
 class VehicleController extends Controller
 {
     /**
-     * Show the vehicles catalog, active vehicles first, with how many requisitions use each one, the services that are
-     * close or overdue and how many of its articles are broken or missing.
+     * Show the vehicles catalog, active vehicles first, with how many requisitions use each one, the trips that have it
+     * occupied, the services that are close or overdue and how many of its articles are broken or missing.
      */
-    public function index(): Response
+    public function index(ListBookings $listBookings): Response
     {
+        $bookings = $listBookings->ofVehicles();
+
         return Inertia::render('vehicles/index', [
             'vehicles' => Vehicle::query()
                 ->select(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter', 'is_active'])
@@ -39,6 +42,7 @@ class VehicleController extends Controller
                 ->get()
                 ->map(fn (Vehicle $vehicle): array => [
                     ...$vehicle->only(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter', 'is_active', 'requisitions_count', 'maintenances_count', 'scheduled_services_count', 'items_count', 'item_events_count', 'items_to_replace_count']),
+                    'bookings' => $bookings[$vehicle->id] ?? [],
                     'service_warnings' => $vehicle->is_active ? $vehicle->serviceWarnings() : [],
                 ]),
         ]);

@@ -10,6 +10,7 @@ use App\Models\EquipmentItem;
 use App\Models\EquipmentLoan;
 use App\Models\EquipmentLoanItem;
 use App\Models\Requisition;
+use App\Services\Requisitions\ListBookings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 
@@ -18,6 +19,8 @@ use Illuminate\Support\Facades\Gate;
  */
 class ListRequisitionEquipment
 {
+    public function __construct(private ListBookings $listBookings) {}
+
     /**
      * The equipment the trip asks for, with what left, how it came back and what the signed-in user can do.
      *
@@ -83,35 +86,27 @@ class ListRequisitionEquipment
     }
 
     /**
-     * The equipment to choose from: what can be taken and what the requisition already asks for. Each one says which
-     * other trips have it out, or asked for it on the same days.
+     * The equipment to choose from: what can be taken and what the requisition already asks for, with the other trips
+     * that have each one occupied.
      *
      * @return array<int, array<string, mixed>>
      */
     public function options(Requisition $requisition): array
     {
+        $bookings = $this->listBookings->ofEquipment($requisition);
+
         return Equipment::query()
             ->where(fn (Builder $query) => $query
                 ->where(fn (Builder $usable) => $usable->where('is_active', true)->whereNotIn('condition', EquipmentCondition::unusable()))
                 ->orWhereIn('id', $requisition->equipmentLoans()->select('equipment_id')))
-            ->with(['businessUnit:id,name', 'loans.requisition.requester:id,name'])
+            ->with('businessUnit:id,name')
             ->orderBy('name')
             ->orderBy('id')
             ->get()
             ->map(fn (Equipment $equipment): array => [
                 ...$equipment->only(['id', 'name', 'description', 'serial_number']),
                 'city' => $equipment->businessUnit?->name,
-                'conflicts' => $equipment->loans
-                    ->filter(fn (EquipmentLoan $loan): bool => $this->isConflict($loan, $requisition))
-                    ->map(fn (EquipmentLoan $loan): array => [
-                        'number' => $loan->requisition?->number,
-                        'requester' => $loan->requisition?->requester?->name,
-                        'starts_on' => $loan->requisition?->starts_on->toDateString(),
-                        'ends_on' => $loan->requisition?->ends_on->toDateString(),
-                        'is_out' => $loan->status() === EquipmentLoanStatus::Out,
-                    ])
-                    ->values()
-                    ->all(),
+                'bookings' => $bookings[$equipment->id] ?? [],
             ])
             ->all();
     }
@@ -135,22 +130,5 @@ class ListRequisitionEquipment
                 'condition' => $item->condition->value,
             ])
             ->all();
-    }
-
-    /**
-     * Another trip that has the equipment out, or that asked for it on some of the same days.
-     */
-    private function isConflict(EquipmentLoan $loan, Requisition $requisition): bool
-    {
-        $other = $loan->requisition;
-
-        if ($other === null || $other->id === $requisition->id || $loan->status() === EquipmentLoanStatus::Returned) {
-            return false;
-        }
-
-        return $loan->status() === EquipmentLoanStatus::Out
-            || ($other->acceptsEquipment()
-                && $other->starts_on->lessThanOrEqualTo($requisition->ends_on)
-                && $other->ends_on->greaterThanOrEqualTo($requisition->starts_on));
     }
 }
