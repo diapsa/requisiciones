@@ -16,6 +16,7 @@ use App\Models\EquipmentLoan;
 use App\Models\EquipmentLoanItem;
 use App\Models\ExpenseReport;
 use App\Models\Requisition;
+use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleInspection;
 use App\Models\VehicleInspectionItem;
@@ -85,7 +86,7 @@ class BuildDocumentPdf
     private function requisition(Requisition $requisition): PdfBuilder
     {
         $requisition->load([
-            'requester:id,name',
+            'requester:id,name,signature_path',
             'businessUnit:id,code,name',
             'project:id,code,name',
             'department:id,name',
@@ -93,7 +94,7 @@ class BuildDocumentPdf
             'closedBy:id,name',
             'items' => fn (HasMany $query) => $query->with(['expenseType:id,code,name', 'vehicle:id,model,plate_number'])->orderBy('id'),
             'payments' => fn (HasMany $query) => $query->orderBy('paid_on')->orderBy('id'),
-            'approvals' => fn (MorphMany $query) => $query->with('approver:id,name')->orderBy('decided_at'),
+            'approvals' => fn (MorphMany $query) => $query->with('approver:id,name,signature_path')->orderBy('decided_at'),
         ]);
 
         return Pdf::view('pdf.requisition', [
@@ -113,7 +114,7 @@ class BuildDocumentPdf
             'vehicleInspections' => $this->vehicleInspections($requisition),
             'equipment' => $this->equipment($requisition),
             'signatures' => [
-                ['role' => 'Solicitante', 'action' => 'Envió', 'name' => $requisition->requester?->name, 'signed_at' => $requisition->submitted_at],
+                $this->signature('Solicitante', 'Envió', $requisition->requester, $requisition->submitted_at),
                 $this->approvalSignature('Coordinador', $requisition->approvals, ApprovalStage::Coordinator),
                 $this->approvalSignature('Gerente', $requisition->approvals, ApprovalStage::Manager),
             ],
@@ -123,11 +124,11 @@ class BuildDocumentPdf
     private function expenseReport(ExpenseReport $expenseReport): PdfBuilder
     {
         $expenseReport->load([
-            'requisition.requester:id,name',
+            'requisition.requester:id,name,signature_path',
             'requisition.project:id,code,name',
             'requisition.businessUnit:id,code,name',
             'expenses' => fn (HasMany $query) => $query->with('expenseType:id,code,name')->orderBy('line_number'),
-            'approvals' => fn (MorphMany $query) => $query->with('approver:id,name')->orderBy('decided_at'),
+            'approvals' => fn (MorphMany $query) => $query->with('approver:id,name,signature_path')->orderBy('decided_at'),
         ]);
 
         $budget = $this->compareBudget->handle($expenseReport->requisition);
@@ -140,7 +141,7 @@ class BuildDocumentPdf
             'tone' => $this->statusTone($expenseReport->status),
             'showHistory' => $this->historyAddsDetail($expenseReport->approvals),
             'signatures' => [
-                ['role' => 'Solicitante', 'action' => 'Envió', 'name' => $expenseReport->requisition->requester?->name, 'signed_at' => $expenseReport->submitted_at],
+                $this->signature('Solicitante', 'Envió', $expenseReport->requisition->requester, $expenseReport->submitted_at),
                 $this->approvalSignature('Coordinador', $expenseReport->approvals, ApprovalStage::Coordinator),
                 $this->approvalSignature('Gerente', $expenseReport->approvals, ApprovalStage::Manager),
             ],
@@ -303,7 +304,7 @@ class BuildDocumentPdf
      * The latest authorization of a stage, shown as a signature box; empty while nobody has authorized.
      *
      * @param  Collection<int, Approval>  $approvals
-     * @return array{role: string, action: string, name: string|null, signed_at: CarbonInterface|null}
+     * @return array{role: string, action: string, name: string|null, signed_at: CarbonInterface|null, image: string|null}
      */
     private function approvalSignature(string $role, Collection $approvals, ApprovalStage $stage): array
     {
@@ -311,11 +312,28 @@ class BuildDocumentPdf
             ->filter(fn (Approval $approval): bool => $approval->stage === $stage && $approval->decision === ApprovalDecision::Approved)
             ->last();
 
+        return $this->signature($role, 'Autorizó', $approval?->approver, $approval?->decided_at);
+    }
+
+    /**
+     * A signature box. The image of the signature is printed only once the person sent or authorized, and only when
+     * they uploaded one (docs/reglas-de-negocio.md#firmas).
+     *
+     * @return array{role: string, action: string, name: string|null, signed_at: CarbonInterface|null, image: string|null}
+     */
+    private function signature(string $role, string $action, ?User $user, ?CarbonInterface $signedAt): array
+    {
+        $disk = Storage::disk(User::SignatureDisk);
+        $path = $user?->signature_path;
+
         return [
             'role' => $role,
-            'action' => 'Autorizó',
-            'name' => $approval?->approver?->name,
-            'signed_at' => $approval?->decided_at,
+            'action' => $action,
+            'name' => $user?->name,
+            'signed_at' => $signedAt,
+            'image' => $signedAt === null || $path === null || ! $disk->exists($path)
+                ? null
+                : 'data:'.($disk->mimeType($path) ?: 'image/png').';base64,'.base64_encode((string) $disk->get($path)),
         ];
     }
 

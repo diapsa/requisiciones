@@ -284,6 +284,14 @@ Los equipos de trabajo (ultrasonido, cámaras, alineadores…), lo que incluye c
 - **Reponer**: cuando llega la pieza nueva, el artículo vuelve a buen estado con su nuevo número de serie y se explica cómo se repuso.
 - **Dar de baja y borrar**: un artículo no se borra, se da de baja con un motivo y conserva su historial. Un equipo solo se puede borrar si se registró por error: sin artículos, salidas ni revisiones; los demás se desactivan. Una unidad de negocio con equipos o artículos, aunque estén dados de baja, no se puede borrar.
 
+## Firmas
+
+Las requisiciones y comprobaciones casi nunca se imprimen, así que la firma es electrónica: en el PDF, cada recuadro de firma dice quién envió o autorizó en el sistema y cuándo. No hay espacio para firmar a mano.
+
+- Cada persona sube la imagen de su firma en **Ajustes → Perfil** (PNG o JPG de hasta 2 MB, de preferencia con fondo transparente). Solo la ve y la cambia esa persona; se guarda en un disco privado.
+- La imagen se imprime sobre la línea solo cuando esa persona ya envió o autorizó; mientras no, su recuadro queda vacío.
+- Quien no ha subido su firma aparece igual, con su nombre y la fecha en que envió o autorizó.
+
 ## Reportes
 
 Desde «Reportes» en el menú de Operación. Se descargan en Excel (.xlsx) con los montos en pesos.

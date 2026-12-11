@@ -22,6 +22,7 @@ class ProfileController extends Controller
         return Inertia::render('settings/profile', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => $request->session()->get('status'),
+            'signatureVersion' => $request->user()->signature_path === null ? null : md5($request->user()->signature_path),
         ]);
     }
 

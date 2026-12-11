@@ -188,6 +188,30 @@ class GenerateDocumentPdfTest extends TestCase
         Pdf::assertSee(['Laura Castillo', 'Motivo de la cancelación', 'El cliente pospuso la visita.']);
     }
 
+    public function test_the_signature_is_printed_only_once_the_person_sent_it(): void
+    {
+        Pdf::fake();
+        Storage::fake(User::SignatureDisk);
+        $requester = User::factory()->create([
+            'name' => 'Jorge Solicitante',
+            'signature_path' => UploadedFile::fake()->image('firma.png')->store('signatures', User::SignatureDisk),
+        ]);
+        $draft = Requisition::factory()->for($requester, 'requester')->create(['submitted_at' => null]);
+        $sent = Requisition::factory()->for($requester, 'requester')->create(['submitted_at' => now()]);
+
+        $draftExport = DocumentExport::factory()->for($draft, 'exportable')->create();
+        $sentExport = DocumentExport::factory()->for($sent, 'exportable')->create();
+
+        GenerateDocumentPdf::dispatchSync($draftExport);
+        GenerateDocumentPdf::dispatchSync($sentExport);
+
+        Pdf::assertSaved(fn ($pdf, string $path): bool => $path === $draftExport->refresh()->path
+            && ! str_contains($pdf->html, 'Firma de Jorge Solicitante'));
+        Pdf::assertSaved(fn ($pdf, string $path): bool => $path === $sentExport->refresh()->path
+            && str_contains($pdf->html, '<img src="data:image/png;base64,')
+            && str_contains($pdf->html, 'Firma de Jorge Solicitante'));
+    }
+
     public function test_generates_the_expense_report_pdf_with_its_expenses(): void
     {
         Pdf::fake();

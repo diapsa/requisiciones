@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
+use App\Http\Controllers\Settings\SignatureController;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
@@ -10,6 +11,10 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
+
+    Route::get('settings/signature', [SignatureController::class, 'show'])->name('signature.show');
+    Route::post('settings/signature', [SignatureController::class, 'update'])->name('signature.update');
+    Route::delete('settings/signature', [SignatureController::class, 'destroy'])->name('signature.destroy');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {

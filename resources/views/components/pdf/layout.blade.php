@@ -270,7 +270,7 @@
             margin: 1px 0 0;
         }
 
-        /* Room to sign by hand over the line, with who authorized in the system underneath. */
+        /* Who sent and who authorized in the system, with the image of their signature over the line when they have one. */
         .signatures {
             display: grid;
             gap: 24px;
@@ -283,8 +283,19 @@
         }
 
         .signature-space {
-            height: 46px;
             border-bottom: 1px solid var(--text);
+        }
+
+        .signature-space.with-image {
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            height: 64px;
+        }
+
+        .signature-space img {
+            max-width: 85%;
+            max-height: 62px;
         }
 
         .signature-name {

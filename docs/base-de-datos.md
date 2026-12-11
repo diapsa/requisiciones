@@ -73,6 +73,7 @@ erDiagram
         bigint id PK
         varchar name
         varchar email UK
+        varchar signature_path
         bigint coordinator_id FK
     }
     bank_accounts {
@@ -369,6 +370,7 @@ Tabla de Laravel; se le agrega `coordinator_id`.
 | id             | bigint unsigned, PK               |                                                                                                    |                      |
 | name           | varchar(255)                      | Nombre completo                                                                                    | Solicitante          |
 | email          | varchar(255), único               | Correo para iniciar sesión                                                                         |                      |
+| signature_path | varchar(255), nulo                | Imagen de su firma en el disco privado; se imprime en el PDF cuando envía o autoriza               |                      |
 | coordinator_id | bigint unsigned, FK → users, nulo | **Sin uso**: cualquier coordinador autoriza, basta con el rol. Pendiente de eliminar con el senior | Autoriza coordinador |
 
 ### bank_accounts
