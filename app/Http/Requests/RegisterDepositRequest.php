@@ -26,7 +26,8 @@ class RegisterDepositRequest extends FormRequest
     }
 
     /**
-     * A transfer or a card deposit leaves a receipt, so it is required; cash may be handed over without one.
+     * The advance is never handed over in cash (docs/reglas-de-negocio.md#autorizaciones-approvals): a transfer or a card
+     * deposit always leaves a receipt, so it is required.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -35,11 +36,10 @@ class RegisterDepositRequest extends FormRequest
         return [
             'paid_on' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'amount' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999999.99'],
-            'payment_method' => ['required', Rule::enum(PaymentMethod::class)->only(PaymentMethod::depositMethods())],
+            'payment_method' => ['required', Rule::enum(PaymentMethod::class)->only(PaymentMethod::advanceMethods())],
             'reference' => ['nullable', 'string', 'max:100'],
             'proof' => [
-                Rule::requiredIf(fn (): bool => PaymentMethod::tryFrom($this->string('payment_method')->toString())?->needsProof() ?? true),
-                'nullable',
+                'required',
                 'file',
                 'mimes:pdf,jpg,jpeg,png,webp',
                 'max:'.self::MaxProofKilobytes,

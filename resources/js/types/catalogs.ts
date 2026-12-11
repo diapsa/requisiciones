@@ -144,8 +144,6 @@ export type BankAccount = {
     account_holder: string;
     account_type: BankAccountType;
     account_number_last_digits: string;
-    bank_city: string | null;
-    branch_number: string | null;
     is_active: boolean;
     requisitions_count: number;
 };

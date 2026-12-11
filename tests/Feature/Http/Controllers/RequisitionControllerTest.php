@@ -445,7 +445,7 @@ class RequisitionControllerTest extends TestCase
                 ->where('approvals.0.stage', 'Confirmación del depósito')
                 ->where('approvals.0.decision_label', 'Confirmó el depósito')
                 ->where('can.registerDeposit', true)
-                ->where('paymentMethods.0', ['value' => 'transfer', 'label' => 'Transferencia'])
+                ->where('paymentMethods', [['value' => 'transfer', 'label' => 'Transferencia'], ['value' => 'card', 'label' => 'Depósito a tarjeta']])
                 ->where('can.createExpenseReport', true)
                 ->has('expenseReports', 0)
             );

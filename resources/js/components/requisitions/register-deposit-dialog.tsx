@@ -106,7 +106,6 @@ function DepositForm({
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
         paymentMethods[0]?.value ?? 'transfer',
     );
-    const proofIsRequired = paymentMethod !== 'cash';
 
     return (
         <Form
@@ -261,7 +260,6 @@ function DepositForm({
                             </div>
 
                             <ProofField
-                                required={proofIsRequired}
                                 error={errors.proof}
                                 disabled={processing}
                             />
@@ -310,11 +308,9 @@ function DepositForm({
  * A drop area that opens the file picker (or the camera on a phone) and shows the chosen file.
  */
 function ProofField({
-    required,
     error,
     disabled,
 }: {
-    required: boolean;
     error?: string;
     disabled: boolean;
 }) {
@@ -322,14 +318,7 @@ function ProofField({
 
     return (
         <div className="grid content-start gap-2 sm:col-span-2">
-            <Label htmlFor="deposit-proof">
-                Comprobante{' '}
-                {!required && (
-                    <span className="font-normal text-muted-foreground">
-                        (opcional en efectivo)
-                    </span>
-                )}
-            </Label>
+            <Label htmlFor="deposit-proof">Comprobante</Label>
             <label
                 className={cn(
                     'flex cursor-pointer items-center gap-3 rounded-lg border border-dashed px-4 py-3 text-sm transition-colors focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/70 hover:bg-muted/50',
@@ -353,7 +342,7 @@ function ProofField({
                     name="proof"
                     type="file"
                     accept={acceptedProofTypes}
-                    required={required}
+                    required
                     disabled={disabled}
                     onChange={(event) =>
                         setFileName(event.target.files?.[0]?.name ?? null)
