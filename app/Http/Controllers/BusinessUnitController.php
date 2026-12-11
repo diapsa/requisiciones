@@ -50,12 +50,18 @@ class BusinessUnitController extends Controller
     }
 
     /**
-     * Delete a business unit that no requisition uses, including soft-deleted ones.
+     * Delete a business unit that no requisition uses, including soft-deleted ones, and that keeps no equipment.
      */
     public function destroy(BusinessUnit $businessUnit): RedirectResponse
     {
         if ($businessUnit->requisitions()->withTrashed()->exists()) {
             Inertia::flash('toast', ['type' => 'error', 'message' => 'No se puede eliminar: hay requisiciones con esta unidad de negocio.']);
+
+            return to_route('business-units.index');
+        }
+
+        if ($businessUnit->hasEquipment()) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => 'No se puede eliminar: hay equipos en esta unidad de negocio.']);
 
             return to_route('business-units.index');
         }

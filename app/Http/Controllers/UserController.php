@@ -99,7 +99,7 @@ class UserController extends Controller
         }
 
         if ($user->hasHistory()) {
-            Inertia::flash('toast', ['type' => 'error', 'message' => 'No se puede eliminar: tiene requisiciones, autorizaciones o cuentas bancarias.']);
+            Inertia::flash('toast', ['type' => 'error', 'message' => 'No se puede eliminar: tiene requisiciones, autorizaciones, cuentas bancarias o salidas de equipo.']);
 
             return to_route('users.index');
         }

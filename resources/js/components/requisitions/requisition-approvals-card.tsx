@@ -17,7 +17,6 @@ const decisionAppearances: Record<
         tone: 'text-emerald-600 dark:text-emerald-400',
     },
     rejected: { icon: CircleX, tone: 'text-red-600 dark:text-red-400' },
-    not_received: { icon: CircleX, tone: 'text-red-600 dark:text-red-400' },
     returned: { icon: Undo2, tone: 'text-amber-600 dark:text-amber-400' },
 };
 
@@ -39,7 +38,7 @@ export function RequisitionApprovalsCard({
     return (
         <Card>
             <CardHeader>
-                <h3 className="font-semibold">Autorizaciones</h3>
+                <h2 className="font-semibold">Autorizaciones</h2>
             </CardHeader>
             <CardContent>
                 <ol className="grid gap-4">

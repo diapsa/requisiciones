@@ -1,4 +1,5 @@
-import type { CalculationMethod } from './catalogs';
+import type { CalculationMethod, ScheduledService } from './catalogs';
+import type { VehicleItemStatus } from './equipment';
 
 export type RequisitionStatus =
     | 'draft'
@@ -35,6 +36,7 @@ export type RequisitionFormOptions = {
     businessUnits: CodeOption[];
     projects: CodeOption[];
     departments: NamedOption[];
+    vehicles: VehicleOption[];
     bankAccounts: BankAccountOption[];
 };
 
@@ -46,6 +48,23 @@ export type RequisitionScope = 'own' | 'all';
 export type RequisitionScopeOption = {
     value: RequisitionScope;
     label: string;
+};
+
+/**
+ * What the list is narrowed to. The search looks in the folio, the service, the project and the requester.
+ */
+export type RequisitionFilters = {
+    search: string;
+    status: RequisitionStatus | null;
+};
+
+/**
+ * A status of the filter and how many requisitions of the scope and the search have it.
+ */
+export type RequisitionStatusOption = {
+    value: RequisitionStatus;
+    label: string;
+    count: number;
 };
 
 export type RequisitionListItem = {
@@ -72,6 +91,7 @@ export type RequisitionFormValues = {
     project_id: number;
     department_id: number;
     bank_account_id: number;
+    vehicle_id: number | null;
     service_description: string;
     starts_on: string;
     ends_on: string;
@@ -94,6 +114,15 @@ export type RequisitionDetail = {
     total: string;
     /** Sum of the advances the requester registered as received. */
     deposited: string;
+    /** End of the month the trip ends in, while the requisition still takes expense reports. */
+    expense_report_due_on: string | null;
+    is_expense_report_late: boolean;
+    /** Who cancelled it, when and why; null unless it is cancelled. */
+    cancellation: {
+        cancelled_at: string | null;
+        cancelled_by: string | null;
+        reason: string | null;
+    } | null;
 };
 
 export type PaymentMethod = 'transfer' | 'cash' | 'card';
@@ -184,6 +213,25 @@ export type VehicleOption = {
     plate_number: string | null;
     tank_capacity_liters: string;
     km_per_liter: string;
+    bookings: Booking[];
+    service_warnings: ScheduledService[];
+};
+
+/**
+ * The first and the last day of a trip.
+ */
+export type TripDates = { starts_on: string; ends_on: string };
+
+/**
+ * A trip that has a vehicle or an equipment occupied on its dates.
+ */
+export type Booking = {
+    number: string;
+    requester: string | null;
+    starts_on: string;
+    ends_on: string;
+    /** The trip is over and it has not come back; it only warns. */
+    is_overdue: boolean;
 };
 
 /**
@@ -192,6 +240,9 @@ export type VehicleOption = {
 export type RequisitionItemFormOptions = {
     expenseTypes: RequestableExpenseType[];
     vehicles: VehicleOption[];
+    /** The vehicle chosen with the trip data, which a fuel item starts with. */
+    vehicleId: number | null;
+    trip: TripDates;
     tripDays: number;
 };
 
@@ -201,12 +252,7 @@ export type RequisitionItemFormOptions = {
 export type RequisitionApproval = {
     id: number;
     stage: string;
-    decision:
-        | 'approved'
-        | 'rejected'
-        | 'returned'
-        | 'confirmed'
-        | 'not_received';
+    decision: 'approved' | 'rejected' | 'returned' | 'confirmed';
     decision_label: string;
     approver: string | null;
     comments: string | null;
@@ -227,4 +273,128 @@ export type AuthorizationListItem = {
     submitted_at: string | null;
     stage: string | null;
     total: string;
+};
+
+export type InspectionResult = 'ok' | 'needs_attention' | 'not_applicable';
+
+export type FuelLevel =
+    | 'reserve'
+    | 'quarter'
+    | 'half'
+    | 'three_quarters'
+    | 'full';
+
+/**
+ * One of the points of the vehicle checklist, as the server sends it.
+ */
+export type VehicleInspectionItem = {
+    id: number;
+    check_point: string;
+    result: InspectionResult;
+    comment: string | null;
+    has_photo: boolean;
+};
+
+/**
+ * How something the vehicle carries was found on the trip.
+ */
+export type VehicleInspectionArticle = {
+    id: number;
+    name: string;
+    /** How it was the last time someone looked at it: on this trip or, before that, in the inventory. */
+    known_status: VehicleItemStatus;
+    /** Null until it is checked before leaving. */
+    departure_status: VehicleItemStatus | null;
+    departure_comment: string | null;
+    arrival_status: VehicleItemStatus | null;
+    arrival_comment: string | null;
+    /** "falta", "en mal estado al regresar"...; null when nothing is wrong. */
+    problem: string | null;
+    problem_comment: string | null;
+};
+
+/**
+ * An inspection exists once the requester names who checks the vehicle; it is pending while inspected_at is null.
+ */
+export type VehicleInspectionDetail = {
+    id: number;
+    inspector_id: number;
+    inspector: string | null;
+    inspected_at: string | null;
+    can_fill: boolean;
+    can_reassign: boolean;
+    /** The requester or the person responsible records the destination and how the vehicle came back. */
+    can_record_arrival: boolean;
+    /** Last odometer reading of the vehicle on its previous trip; null on its first one. */
+    previous_km: number | null;
+    departure_km: number | null;
+    departure_fuel_level: FuelLevel | null;
+    /** What the odometer read when it got to the destination and when it left to come back. */
+    destination_arrival_km: number | null;
+    destination_departure_km: number | null;
+    /** Back where it left from. */
+    arrival_km: number | null;
+    arrival_fuel_level: FuelLevel | null;
+    /** The damage it came back with; null when there is none or the arrival is not recorded yet. */
+    arrival_damage: string | null;
+    has_arrival_photo: boolean;
+    /** Each part of the trip and the whole of it; null until the two readings it needs are recorded. */
+    outbound_km: number | null;
+    local_km: number | null;
+    return_km: number | null;
+    distance_km: number | null;
+    notes: string | null;
+    attention_count: number;
+    items: VehicleInspectionItem[];
+    articles: VehicleInspectionArticle[];
+};
+
+/**
+ * A vehicle the trip uses and its inspection, null while nobody has checked it.
+ */
+export type RequisitionVehicleInspection = {
+    vehicle: { id: number; model: string; plate_number: string | null };
+    inspection: VehicleInspectionDetail | null;
+};
+
+export type VehicleInspectionOptions = {
+    checkPoints: {
+        value: string;
+        label: string;
+        group: string;
+        /** Documents and equipment: the question is whether the vehicle carries them. */
+        is_carried: boolean;
+        /** False for what is now checked with the vehicle's inventory and only old inspections have. */
+        is_asked: boolean;
+    }[];
+    results: { value: InspectionResult; label: string }[];
+    /** The same results worded for documents and equipment: Sí, No, No aplica. */
+    carriedResults: { value: InspectionResult; label: string }[];
+    fuelLevels: { value: FuelLevel; label: string }[];
+    /** Active users the requester can make responsible; empty for whoever cannot assign. */
+    inspectors: NamedOption[];
+};
+
+/**
+ * A vehicle inspection the signed-in user still has to fill in.
+ */
+export type AssignedVehicleInspection = {
+    id: number;
+    requisition_id: number;
+    number: string;
+    service_description: string;
+    starts_on: string;
+    vehicle: { id: number; model: string; plate_number: string | null };
+};
+
+/**
+ * A vehicle that should already be back and whose arrival is not recorded yet.
+ */
+export type PendingVehicleArrival = {
+    id: number;
+    requisition_id: number;
+    number: string;
+    service_description: string;
+    ends_on: string;
+    vehicle: { id: number; model: string; plate_number: string | null };
 };

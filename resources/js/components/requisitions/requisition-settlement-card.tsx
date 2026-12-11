@@ -1,4 +1,5 @@
 import { Form } from '@inertiajs/react';
+import { TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { show as proof } from '@/actions/App/Http/Controllers/DepositProofController';
 import { store } from '@/actions/App/Http/Controllers/RequisitionSettlementController';
@@ -14,6 +15,7 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
 import { formatCurrency, formatDate } from '@/lib/catalogs';
 import type { PaymentMethod, RequisitionSettlement } from '@/types';
 
@@ -27,11 +29,17 @@ export function RequisitionSettlementCard({
     settlement,
     canClose,
     closed,
+    vehiclesMissingKm,
+    equipmentOut,
 }: {
     requisitionId: number;
     settlement: RequisitionSettlement;
     canClose: boolean;
     closed: boolean;
+    /** Vehicles that left and still miss a reading of the destination or of the return. */
+    vehiclesMissingKm: string[];
+    /** Equipment that left and has not come back. */
+    equipmentOut: string[];
 }) {
     const pending = settlement.pending_balance;
     const hasBalance = pending !== '0.00';
@@ -45,12 +53,14 @@ export function RequisitionSettlementCard({
     return (
         <Card>
             <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
-                <h3 className="font-semibold">Liquidación</h3>
+                <h2 className="font-semibold">Liquidación</h2>
                 {canClose && (
                     <CloseSettlementDialog
                         key={pending}
                         requisitionId={requisitionId}
                         pending={pending}
+                        vehiclesMissingKm={vehiclesMissingKm}
+                        equipmentOut={equipmentOut}
                     />
                 )}
             </CardHeader>
@@ -145,9 +155,13 @@ const selectClass =
 function CloseSettlementDialog({
     requisitionId,
     pending,
+    vehiclesMissingKm,
+    equipmentOut,
 }: {
     requisitionId: number;
     pending: string;
+    vehiclesMissingKm: string[];
+    equipmentOut: string[];
 }) {
     const hasBalance = pending !== '0.00';
     const isReimbursement = pending.startsWith('-');
@@ -164,7 +178,10 @@ function CloseSettlementDialog({
             <DialogTrigger asChild>
                 <Button type="button">{action}</Button>
             </DialogTrigger>
-            <DialogContent className="scrollbar-subtle max-h-[90vh] overflow-y-auto sm:max-w-lg">
+            <DialogContent
+                keepOpenOnOutsideClick
+                className="scrollbar-subtle max-h-[90vh] overflow-y-auto sm:max-w-lg"
+            >
                 <DialogHeader>
                     <DialogTitle>{action}</DialogTitle>
                     <DialogDescription>
@@ -173,6 +190,27 @@ function CloseSettlementDialog({
                             : 'El saldo está cuadrado. Confirma el cierre de la requisición.'}
                     </DialogDescription>
                 </DialogHeader>
+
+                {vehiclesMissingKm.length > 0 && (
+                    <p className="flex gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-100">
+                        <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                        <span>
+                            Faltan kilometrajes del viaje de{' '}
+                            {vehiclesMissingKm.join(', ')}. Si cierras ahora, ya
+                            no se podrán registrar.
+                        </span>
+                    </p>
+                )}
+
+                {equipmentOut.length > 0 && (
+                    <p className="flex gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-100">
+                        <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                        <span>
+                            Todavía no regresan: {equipmentOut.join(', ')}. La
+                            devolución se puede registrar después de cerrar.
+                        </span>
+                    </p>
+                )}
 
                 <Form
                     {...store.form(requisitionId)}
@@ -318,6 +356,7 @@ function CloseSettlementDialog({
                                 className="justify-self-end"
                                 disabled={processing}
                             >
+                                {processing && <Spinner />}
                                 {action}
                             </Button>
                         </>

@@ -16,7 +16,9 @@ export type ExpenseReportReviewItem = {
     sequence: number;
     requisition: string | null;
     requester: string | null;
+    submitted_at: string | null;
     stage: string | null;
+    total: string;
 };
 
 export type ReceiptType = 'cfdi_invoice' | 'non_fiscal_receipt' | 'no_receipt';
@@ -57,6 +59,7 @@ export type Expense = {
     tax_amount: string;
     total_amount: string;
     justification: string | null;
+    people_count: number | null;
     has_receipt: boolean;
     has_xml: boolean;
 };
@@ -86,6 +89,6 @@ export type BudgetComparison = {
 };
 
 export type ExpenseFormOptions = {
-    expenseTypes: ExpenseTypeOption[];
+    expenseTypes: (ExpenseTypeOption & { cap_per_person: string | null })[];
     receiptTypes: ReceiptTypeOption[];
 };

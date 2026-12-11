@@ -113,6 +113,7 @@ class ExpenseTypeControllerTest extends TestCase
             'negative sort order' => [['sort_order' => '-1'], 'sort_order', 'El orden no puede ser negativo.'],
             'sort order over the column limit' => [['sort_order' => '65536'], 'sort_order', 'El orden no puede pasar de 65,535.'],
             'fractional sort order' => [['sort_order' => '1.5'], 'sort_order', 'El orden debe ser un número entero.'],
+            'cap of zero' => [['cap_per_person' => '0'], 'cap_per_person', 'Escribe un tope mayor a cero, con hasta dos decimales, o déjalo vacío.'],
         ];
     }
 
@@ -135,12 +136,14 @@ class ExpenseTypeControllerTest extends TestCase
             ->put(route('expense-types.update', $expenseType), $this->validPayload([
                 'code' => 'car_wash',
                 'calculation_method' => 'per_night',
+                'cap_per_person' => '185.5',
             ]))
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('expense-types.index'))
             ->assertInertiaFlash('toast.type', 'success');
 
         $this->assertSame(CalculationMethod::PerNight, $expenseType->refresh()->calculation_method);
+        $this->assertSame('185.50', $expenseType->cap_per_person);
     }
 
     public function test_rejects_changing_the_code_to_another_expense_types_code(): void

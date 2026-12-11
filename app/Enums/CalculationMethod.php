@@ -13,8 +13,8 @@ enum CalculationMethod: string
     /** People × meal price × days × meals per day. */
     case PerPersonMeals = 'per_person_meals';
 
-    /** The rule is still to be confirmed, so for now it is captured like a fixed amount. */
-    case BreakfastReference = 'breakfast_reference';
+    /** People × daily rate × days: breakfast at a hotel, or the pantry when staying at an Airbnb. */
+    case PerPersonDaily = 'per_person_daily';
 
     /** Price per night × nights. */
     case PerNight = 'per_night';

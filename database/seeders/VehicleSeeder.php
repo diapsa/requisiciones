@@ -26,11 +26,15 @@ class VehicleSeeder extends Seeder
     public function run(): void
     {
         foreach (self::VEHICLES as [$model, $tankCapacityLiters, $kmPerLiter]) {
-            Vehicle::query()->firstOrCreate(['model' => $model], [
+            $vehicle = Vehicle::query()->firstOrCreate(['model' => $model], [
                 'tank_capacity_liters' => $tankCapacityLiters,
                 'km_per_liter' => $kmPerLiter,
                 'is_active' => true,
             ]);
+
+            if ($vehicle->wasRecentlyCreated) {
+                $vehicle->addFirstItems();
+            }
         }
     }
 }

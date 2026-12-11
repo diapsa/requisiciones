@@ -7,7 +7,7 @@ import {
     update,
 } from '@/actions/App/Http/Controllers/ExpenseRateController';
 import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog';
-import Heading from '@/components/heading';
+import { PageHeader } from '@/components/page-header';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -65,8 +65,8 @@ export default function ExpenseRatesIndex({
         <>
             <Head title="Tarifas de gasto" />
 
-            <div className="flex h-full flex-1 flex-col gap-6 p-4">
-                <Heading
+            <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
+                <PageHeader
                     title="Tarifas de gasto"
                     description="Montos autorizados con su vigencia. Cuando cambie un monto, cierra la tarifa anterior y da de alta una nueva."
                 />
@@ -109,7 +109,7 @@ function ExpenseRateList({
     const currentDate = today();
 
     return (
-        <div className="overflow-x-auto rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
+        <div className="overflow-x-auto rounded-xl border bg-card">
             {expenseRates.length === 0 ? (
                 <p className="p-8 text-center text-sm text-muted-foreground">
                     Todavía no hay tarifas.
@@ -117,7 +117,7 @@ function ExpenseRateList({
             ) : (
                 <table
                     aria-label="Listado de tarifas de gasto"
-                    className="w-full text-sm"
+                    className="table-sticky-actions w-full text-sm"
                 >
                     <thead className="bg-muted/50 text-left text-muted-foreground">
                         <tr>
@@ -141,7 +141,7 @@ function ExpenseRateList({
                             </th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-sidebar-border/70 dark:divide-sidebar-border">
+                    <tbody className="divide-y">
                         {expenseRates.map((expenseRate) => {
                             const status = rateStatus(expenseRate, currentDate);
 

@@ -58,10 +58,10 @@ class CalculateRequisitionItemTest extends TestCase
                 ['unit_price' => '99.99', 'quantity' => '1.5'],
                 ['unit_price' => '99.99', 'quantity' => '1.50', 'amount' => '149.99'],
             ],
-            'breakfast: captured as a fixed amount for now' => [
-                CalculationMethod::BreakfastReference,
-                ['unit_price' => '660.20', 'quantity' => 1],
-                ['unit_price' => '660.20', 'quantity' => '1.00', 'amount' => '660.20'],
+            'pantry: 4 people, 7 days at $47.16' => [
+                CalculationMethod::PerPersonDaily,
+                ['unit_price' => '47.16', 'people_count' => 4, 'days' => 7],
+                ['unit_price' => '47.16', 'quantity' => '7.00', 'amount' => '1320.48'],
             ],
         ];
     }

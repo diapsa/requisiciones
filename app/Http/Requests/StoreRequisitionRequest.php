@@ -27,6 +27,7 @@ class StoreRequisitionRequest extends FormRequest
                     ->where('user_id', $this->requesterId())
                     ->where('is_active', true)),
             ],
+            'vehicle_id' => ['nullable', 'integer', Rule::exists('vehicles', 'id')->where('is_active', true)],
             'service_description' => ['required', 'string', 'max:2000'],
             'starts_on' => ['required', 'date_format:Y-m-d'],
             'ends_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:starts_on'],
@@ -53,6 +54,7 @@ class StoreRequisitionRequest extends FormRequest
             'bank_account_id.required' => 'Elige la cuenta donde se hará el depósito.',
             'bank_account_id.integer' => 'Elige una de las cuentas activas del solicitante.',
             'bank_account_id.exists' => 'Elige una de las cuentas activas del solicitante.',
+            'vehicle_id.*' => 'Elige un vehículo activo de la lista.',
             'service_description.required' => 'Describe el servicio.',
             'service_description.max' => 'La descripción no puede tener más de 2000 caracteres.',
             'starts_on.required' => 'Escribe la fecha de inicio.',
@@ -66,7 +68,7 @@ class StoreRequisitionRequest extends FormRequest
     /**
      * The validated trip data with the types the requisition actions expect.
      *
-     * @return array{department_id: int, business_unit_id: int, project_id: int, bank_account_id: int, service_description: string, starts_on: string, ends_on: string}
+     * @return array{department_id: int, business_unit_id: int, project_id: int, bank_account_id: int, vehicle_id: int|null, service_description: string, starts_on: string, ends_on: string}
      */
     public function requisitionAttributes(): array
     {
@@ -75,6 +77,7 @@ class StoreRequisitionRequest extends FormRequest
             'business_unit_id' => $this->integer('business_unit_id'),
             'project_id' => $this->integer('project_id'),
             'bank_account_id' => $this->integer('bank_account_id'),
+            'vehicle_id' => $this->filled('vehicle_id') ? $this->integer('vehicle_id') : null,
             'service_description' => $this->string('service_description')->trim()->toString(),
             'starts_on' => $this->string('starts_on')->toString(),
             'ends_on' => $this->string('ends_on')->toString(),

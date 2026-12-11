@@ -24,7 +24,10 @@ export function ExpenseReportStatusBadge({
     return (
         <Badge
             variant="outline"
-            className={cn('border-transparent', statusTones[status])}
+            className={cn(
+                'gap-1.5 rounded-full border-transparent px-2.5 before:size-1.5 before:shrink-0 before:rounded-full before:bg-current',
+                statusTones[status],
+            )}
         >
             {label}
         </Badge>

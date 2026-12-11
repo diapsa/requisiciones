@@ -48,6 +48,7 @@ class LocalDemoSeeder extends Seeder
      */
     public function run(): void
     {
+        $this->person('admin@requisiciones.test', 'Sofía Garza Villarreal', 'admin', 'HSBC', '021180003456789017');
         $manager = $this->person('gerente@requisiciones.test', 'Ricardo Méndez Garza', 'manager', 'BBVA', '012180001234567899');
         $coordinator = $this->person('coordinador@requisiciones.test', 'Laura Castillo Rivas', 'coordinator', 'Santander', '014180004567890128');
         $requester = $this->person('solicitante@requisiciones.test', 'Daniel Herrera Ortiz', 'requester', 'Banorte', '072180009876543213');
@@ -67,13 +68,15 @@ class LocalDemoSeeder extends Seeder
 
     /**
      * Rates in force since the start of the year, offered as shortcuts when adding an item.
-     * The meal rate is the one in the company's Excel files.
+     * The meal, breakfast and pantry rates are the ones administration confirmed.
      */
     private function rates(): void
     {
         $rates = [
             ['fuel', 'Gasolina regular', self::FUEL_PRICE_PER_LITER],
             ['meals', 'Comida o cena', self::MEAL_PRICE],
+            ['breakfast', 'Desayuno', '80.00'],
+            ['pantry', 'Despensa por persona', '47.16'],
             ['lodging', 'Hotel estándar', '950.00'],
         ];
 

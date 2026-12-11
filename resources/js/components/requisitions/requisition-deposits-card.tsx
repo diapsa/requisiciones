@@ -41,7 +41,7 @@ export function RequisitionDepositsCard({
             )}
         >
             <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
-                <h3 className="font-semibold">Anticipo</h3>
+                <h2 className="font-semibold">Anticipo</h2>
                 {paymentMethods && deposits.length > 0 && (
                     <RegisterDepositDialog
                         requisitionId={requisitionId}
@@ -71,7 +71,7 @@ export function RequisitionDepositsCard({
                     className="h-2 overflow-hidden rounded-full bg-muted"
                 >
                     <div
-                        className="h-full rounded-full bg-violet-500 transition-[width] dark:bg-violet-400"
+                        className="h-full rounded-full bg-emerald-500 transition-[width]"
                         style={{ width: `${receivedPercentage}%` }}
                     />
                 </div>

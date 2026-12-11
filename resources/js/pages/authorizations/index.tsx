@@ -1,15 +1,14 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { CircleCheck } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { formatCurrency, formatDate } from '@/lib/catalogs';
+import { PendingDecisionList } from '@/components/authorizations/pending-decision-list';
+import { EmptyState } from '@/components/empty-state';
+import { PageHeader } from '@/components/page-header';
+import { SectionHeading } from '@/components/section-heading';
+import { formatDateRange } from '@/lib/catalogs';
 import { index } from '@/routes/authorizations';
 import { show as showExpenseReport } from '@/routes/expense-reports';
 import { show } from '@/routes/requisitions';
 import type { AuthorizationListItem, ExpenseReportReviewItem } from '@/types';
-
-const submittedAtFormatter = new Intl.DateTimeFormat('es-MX', {
-    dateStyle: 'medium',
-});
 
 /**
  * Requisitions and expense reports awaiting the signed-in user's decision.
@@ -25,183 +24,77 @@ export default function AuthorizationsIndex({
         <>
             <Head title="Autorizaciones" />
 
-            <div className="flex h-full flex-1 flex-col gap-6 p-4">
-                <header className="border-l-4 border-brand-orange pl-3">
-                    <h2 className="text-xl font-semibold tracking-tight">
-                        Autorizaciones
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                        Requisiciones y comprobaciones que esperan tu decisión.
-                    </p>
-                </header>
+            <div className="flex h-full flex-1 flex-col gap-8 p-4 md:p-6">
+                <PageHeader
+                    title="Autorizaciones"
+                    description="Requisiciones y comprobaciones que esperan tu decisión, primero las que llevan más tiempo."
+                />
 
-                <section className="grid gap-3">
-                    <h3 className="font-semibold">
-                        Requisiciones por autorizar
-                    </h3>
+                <section
+                    aria-labelledby="pending-requisitions-title"
+                    className="grid gap-3"
+                >
+                    <SectionHeading
+                        id="pending-requisitions-title"
+                        title="Requisiciones por autorizar"
+                        count={requisitions.length}
+                    />
                     {requisitions.length === 0 ? (
-                        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-sidebar-border/70 px-4 py-12 text-center dark:border-sidebar-border">
-                            <CircleCheck className="size-8 text-emerald-600 dark:text-emerald-400" />
-                            <p className="font-medium">
-                                No tienes requisiciones pendientes.
-                            </p>
-                        </div>
+                        <EmptyState
+                            icon={CircleCheck}
+                            tone="done"
+                            title="No tienes requisiciones pendientes"
+                        />
                     ) : (
-                        <div className="overflow-x-auto rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
-                            <table
-                                aria-label="Requisiciones por autorizar"
-                                className="w-full text-sm"
-                            >
-                                <thead className="bg-muted/50 text-left text-xs tracking-wide text-muted-foreground uppercase">
-                                    <tr>
-                                        <th
-                                            scope="col"
-                                            className="px-4 py-3 font-medium"
-                                        >
-                                            Folio
-                                        </th>
-                                        <th
-                                            scope="col"
-                                            className="px-4 py-3 font-medium"
-                                        >
-                                            Solicitante
-                                        </th>
-                                        <th
-                                            scope="col"
-                                            className="px-4 py-3 font-medium"
-                                        >
-                                            Servicio
-                                        </th>
-                                        <th
-                                            scope="col"
-                                            className="px-4 py-3 font-medium"
-                                        >
-                                            Enviada
-                                        </th>
-                                        <th
-                                            scope="col"
-                                            className="px-4 py-3 font-medium"
-                                        >
-                                            Etapa
-                                        </th>
-                                        <th
-                                            scope="col"
-                                            className="px-4 py-3 text-right font-medium"
-                                        >
-                                            Total
-                                        </th>
-                                        <th
-                                            scope="col"
-                                            className="w-px px-4 py-3"
-                                        >
-                                            <span className="sr-only">
-                                                Acciones
-                                            </span>
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-sidebar-border/70 dark:divide-sidebar-border">
-                                    {requisitions.map((requisition) => (
-                                        <tr
-                                            key={requisition.id}
-                                            className="hover:bg-muted/40"
-                                        >
-                                            <td className="px-4 py-3 font-mono font-medium wrap-anywhere">
-                                                {requisition.number}
-                                            </td>
-                                            <td className="px-4 py-3 whitespace-nowrap">
-                                                {requisition.requester ?? '—'}
-                                            </td>
-                                            <td className="max-w-md px-4 py-3">
-                                                <div className="truncate">
-                                                    {
-                                                        requisition.service_description
-                                                    }
-                                                </div>
-                                                <div className="truncate text-xs text-muted-foreground">
-                                                    {formatDate(
-                                                        requisition.starts_on,
-                                                    )}{' '}
-                                                    –{' '}
-                                                    {formatDate(
-                                                        requisition.ends_on,
-                                                    )}
-                                                    {requisition.project &&
-                                                        ` · ${requisition.project.name}`}
-                                                </div>
-                                            </td>
-                                            <td className="px-4 py-3 whitespace-nowrap">
-                                                {requisition.submitted_at
-                                                    ? submittedAtFormatter.format(
-                                                          new Date(
-                                                              requisition.submitted_at,
-                                                          ),
-                                                      )
-                                                    : '—'}
-                                            </td>
-                                            <td className="px-4 py-3 whitespace-nowrap">
-                                                {requisition.stage ?? '—'}
-                                            </td>
-                                            <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
-                                                {formatCurrency(
-                                                    requisition.total,
-                                                )}
-                                            </td>
-                                            <td className="px-4 py-2">
-                                                <Button size="sm" asChild>
-                                                    <Link
-                                                        href={show(requisition)}
-                                                    >
-                                                        Revisar
-                                                    </Link>
-                                                </Button>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
+                        <PendingDecisionList
+                            label="Requisiciones por autorizar"
+                            decisions={requisitions.map((requisition) => ({
+                                id: requisition.id,
+                                href: show.url(requisition),
+                                title: requisition.number,
+                                requester: requisition.requester,
+                                detail: `${formatDateRange(requisition.starts_on, requisition.ends_on)} · ${requisition.service_description}`,
+                                stage: requisition.stage,
+                                submittedAt: requisition.submitted_at,
+                                total: requisition.total,
+                            }))}
+                        />
                     )}
                 </section>
 
-                <section className="grid gap-3">
-                    <h3 className="font-semibold">
-                        Comprobaciones por revisar
-                    </h3>
+                <section
+                    aria-labelledby="pending-reports-title"
+                    className="grid gap-3"
+                >
+                    <SectionHeading
+                        id="pending-reports-title"
+                        title="Comprobaciones por revisar"
+                        count={expenseReports.length}
+                    />
                     {expenseReports.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">
-                            No tienes comprobaciones pendientes.
-                        </p>
+                        <EmptyState
+                            icon={CircleCheck}
+                            tone="done"
+                            title="No tienes comprobaciones pendientes"
+                        />
                     ) : (
-                        <ul className="divide-y rounded-xl border">
-                            {expenseReports.map((report) => (
-                                <li
-                                    key={report.id}
-                                    className="flex flex-wrap items-center justify-between gap-3 p-4"
-                                >
-                                    <div className="grid gap-1 text-sm">
-                                        <p className="font-medium">
-                                            {report.requisition
-                                                ? report.requisition + ' · '
-                                                : ''}
-                                            Comprobación {report.sequence}
-                                        </p>
-                                        <p className="text-muted-foreground">
-                                            {[report.requester, report.stage]
-                                                .filter(Boolean)
-                                                .join(' · ')}
-                                        </p>
-                                    </div>
-                                    <Button size="sm" asChild>
-                                        <Link
-                                            href={showExpenseReport(report.id)}
-                                        >
-                                            Revisar
-                                        </Link>
-                                    </Button>
-                                </li>
-                            ))}
-                        </ul>
+                        <PendingDecisionList
+                            label="Comprobaciones por revisar"
+                            decisions={expenseReports.map((report) => ({
+                                id: report.id,
+                                href: showExpenseReport.url(report.id),
+                                title: [
+                                    report.requisition,
+                                    `Comprobación ${report.sequence}`,
+                                ]
+                                    .filter(Boolean)
+                                    .join(' · '),
+                                requester: report.requester,
+                                stage: report.stage,
+                                submittedAt: report.submitted_at,
+                                total: report.total,
+                            }))}
+                        />
                     )}
                 </section>
             </div>

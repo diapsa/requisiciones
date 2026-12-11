@@ -2,10 +2,13 @@
 
 namespace App\Providers;
 
+use App\Models\User;
 use App\Services\Fortify\CreateNewUser;
 use App\Services\Fortify\ResetUserPassword;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -31,6 +34,7 @@ class FortifyServiceProvider extends ServiceProvider
     {
         $this->configureActions();
         $this->configureViews();
+        $this->configureEmails();
         $this->configureRateLimiting();
     }
 
@@ -70,6 +74,26 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/two-factor-challenge'));
 
         Fortify::confirmPasswordView(fn () => Inertia::render('auth/confirm-password'));
+    }
+
+    /**
+     * Configure the password reset email, in Spanish and with the design of the rest.
+     */
+    private function configureEmails(): void
+    {
+        ResetPassword::toMailUsing(function (User $user, string $token): MailMessage {
+            $title = 'Cambia tu contraseña de '.config('app.name');
+
+            return (new MailMessage)
+                ->subject($title)
+                ->view(['mail.reset-password', 'mail.reset-password-text'], [
+                    'title' => $title,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'url' => route('password.reset', ['token' => $token, 'email' => $user->getEmailForPasswordReset()]),
+                    'expiresInMinutes' => config()->integer('auth.passwords.users.expire'),
+                ]);
+        });
     }
 
     /**

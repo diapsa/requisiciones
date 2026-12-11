@@ -33,8 +33,6 @@ class StoreBankAccountRequest extends FormRequest
             'account_holder' => ['required', 'string', 'max:150'],
             'account_type' => ['required', Rule::in(BankAccount::ACCOUNT_TYPES)],
             'account_number' => ['bail', 'required', 'string', ...$this->accountNumberRules()],
-            'bank_city' => ['nullable', 'string', 'max:100'],
-            'branch_number' => ['nullable', 'string', 'max:20'],
         ];
     }
 
@@ -60,8 +58,6 @@ class StoreBankAccountRequest extends FormRequest
                 ? 'La CLABE debe tener 18 dígitos.'
                 : 'El número de tarjeta debe tener 16 dígitos.',
             'account_number.digits_between' => 'El número de cuenta debe tener entre 6 y 20 dígitos.',
-            'bank_city.max' => 'La plaza no puede tener más de 100 caracteres.',
-            'branch_number.max' => 'La sucursal no puede tener más de 20 caracteres.',
         ];
     }
 

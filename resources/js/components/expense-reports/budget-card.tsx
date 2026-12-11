@@ -14,97 +14,29 @@ export function BudgetCard({ budget }: { budget: BudgetComparison }) {
     return (
         <Card>
             <CardHeader>
-                <h3 className="font-semibold">Autorizado contra comprobado</h3>
+                <h2 className="font-semibold">Autorizado contra comprobado</h2>
             </CardHeader>
             <CardContent className="grid gap-5">
-                <div className="overflow-x-auto">
-                    <table
-                        aria-label="Autorizado contra comprobado por rubro"
-                        className="w-full text-sm"
-                    >
-                        <thead className="text-left text-xs tracking-wide text-muted-foreground uppercase">
-                            <tr>
-                                <th
-                                    scope="col"
-                                    className="py-2 pr-4 font-medium"
-                                >
-                                    Rubro
-                                </th>
-                                <th
-                                    scope="col"
-                                    className="px-4 py-2 text-right font-medium"
-                                >
-                                    Autorizado
-                                </th>
-                                <th
-                                    scope="col"
-                                    className="px-4 py-2 text-right font-medium"
-                                >
-                                    Comprobado
-                                </th>
-                                <th
-                                    scope="col"
-                                    className="py-2 pl-4 text-right font-medium"
-                                >
-                                    Disponible
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y">
-                            {budget.rows.map((row) => {
-                                const isOver = Number(row.available) < 0;
-
-                                return (
-                                    <tr key={row.expense_type_id}>
-                                        <th
-                                            scope="row"
-                                            className="py-2.5 pr-4 text-left font-medium"
-                                        >
-                                            {row.expense_type}
-                                        </th>
-                                        <td className="px-4 py-2.5 text-right whitespace-nowrap tabular-nums">
-                                            {formatCurrency(row.budgeted)}
-                                        </td>
-                                        <td className="px-4 py-2.5 text-right whitespace-nowrap tabular-nums">
-                                            {formatCurrency(row.spent)}
-                                        </td>
-                                        <td
-                                            className={cn(
-                                                'py-2.5 pl-4 text-right font-medium whitespace-nowrap tabular-nums',
-                                                isOver &&
-                                                    'text-red-600 dark:text-red-400',
-                                            )}
-                                        >
-                                            {isOver
-                                                ? `Excedido ${formatCurrency(String(-Number(row.available)))}`
-                                                : formatCurrency(row.available)}
-                                        </td>
-                                    </tr>
-                                );
-                            })}
-                        </tbody>
-                        <tfoot className="border-t">
-                            <tr className="font-semibold">
-                                <th
-                                    scope="row"
-                                    className="py-2.5 pr-4 text-left"
-                                >
-                                    Total
-                                </th>
-                                <td className="px-4 py-2.5 text-right tabular-nums">
-                                    {formatCurrency(budget.budgeted)}
-                                </td>
-                                <td className="px-4 py-2.5 text-right tabular-nums">
-                                    {formatCurrency(budget.spent)}
-                                </td>
-                                <td />
-                            </tr>
-                        </tfoot>
-                    </table>
+                <ul
+                    aria-label="Autorizado contra comprobado por rubro"
+                    className="grid gap-4"
+                >
+                    {budget.rows.map((row) => (
+                        <BudgetRow key={row.expense_type_id} row={row} />
+                    ))}
+                </ul>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t pt-4 text-sm">
+                    <p className="font-semibold">Total</p>
+                    <p className="text-muted-foreground tabular-nums">
+                        <span className="font-semibold text-foreground">
+                            {formatCurrency(budget.spent)}
+                        </span>{' '}
+                        de {formatCurrency(budget.budgeted)}
+                    </p>
                 </div>
 
                 <dl className="grid gap-4 rounded-lg border bg-muted/30 p-4 text-sm sm:grid-cols-3">
-                    <div className="grid gap-1">
+                    <div className="grid content-start gap-1">
                         <dt className="text-muted-foreground">
                             Anticipo recibido
                         </dt>
@@ -112,13 +44,13 @@ export function BudgetCard({ budget }: { budget: BudgetComparison }) {
                             {formatCurrency(budget.deposited)}
                         </dd>
                     </div>
-                    <div className="grid gap-1">
+                    <div className="grid content-start gap-1">
                         <dt className="text-muted-foreground">Comprobado</dt>
                         <dd className="text-lg font-semibold tabular-nums">
                             {formatCurrency(budget.spent)}
                         </dd>
                     </div>
-                    <div className="grid gap-1">
+                    <div className="grid content-start gap-1">
                         <dt className="text-muted-foreground">Saldo</dt>
                         <dd
                             className={cn(
@@ -142,5 +74,59 @@ export function BudgetCard({ budget }: { budget: BudgetComparison }) {
                 </dl>
             </CardContent>
         </Card>
+    );
+}
+
+/**
+ * One expense type: how much of its budget is already reported and what is left or exceeded.
+ */
+function BudgetRow({ row }: { row: BudgetComparison['rows'][number] }) {
+    const budgeted = Number(row.budgeted);
+    const spent = Number(row.spent);
+    const available = Number(row.available);
+    const isOver = available < 0;
+    const percentage =
+        budgeted > 0
+            ? Math.min(100, (spent / budgeted) * 100)
+            : spent > 0
+              ? 100
+              : 0;
+
+    return (
+        <li className="grid gap-1.5 text-sm">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                <p className="font-medium">{row.expense_type}</p>
+                <p className="text-muted-foreground tabular-nums">
+                    <span className="font-medium text-foreground">
+                        {formatCurrency(row.spent)}
+                    </span>{' '}
+                    de {formatCurrency(row.budgeted)}
+                </p>
+            </div>
+            <div
+                aria-hidden="true"
+                className="h-2 overflow-hidden rounded-full bg-muted"
+            >
+                <div
+                    className={cn(
+                        'h-full rounded-full',
+                        isOver ? 'bg-red-500' : 'bg-emerald-500',
+                    )}
+                    style={{ width: `${percentage}%` }}
+                />
+            </div>
+            <p
+                className={cn(
+                    'text-xs tabular-nums',
+                    isOver
+                        ? 'font-medium text-red-600 dark:text-red-400'
+                        : 'text-muted-foreground',
+                )}
+            >
+                {isOver
+                    ? `Excedido ${formatCurrency(String(-available))}`
+                    : `Disponible ${formatCurrency(row.available)}`}
+            </p>
+        </li>
     );
 }

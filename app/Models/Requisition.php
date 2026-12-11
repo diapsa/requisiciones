@@ -14,6 +14,7 @@ use Carbon\CarbonInterface;
 use Database\Factories\RequisitionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -27,15 +28,43 @@ use Illuminate\Validation\ValidationException;
  * @property CarbonImmutable $requested_on
  * @property CarbonImmutable $starts_on
  * @property CarbonImmutable $ends_on
+ * @property int|null $vehicle_id The company vehicle the trip takes, whether or not it asks for fuel.
  * @property string|null $approved_amount
  * @property CarbonImmutable|null $submitted_at
  * @property CarbonImmutable|null $terms_accepted_at
  * @property CarbonImmutable|null $closed_at
  * @property int|null $closed_by
+ * @property CarbonImmutable|null $cancelled_at
+ * @property int|null $cancelled_by
+ * @property string|null $cancellation_reason
  */
-#[Fillable(['number', 'sequence', 'suffix', 'parent_id', 'requester_id', 'bank_account_id', 'department_id', 'business_unit_id', 'project_id', 'service_description', 'service_location', 'requested_on', 'starts_on', 'ends_on', 'status', 'approved_amount', 'submitted_at', 'terms_accepted_at', 'closed_at', 'closed_by'])]
+#[Fillable(['number', 'sequence', 'requester_id', 'bank_account_id', 'department_id', 'business_unit_id', 'project_id', 'vehicle_id', 'service_description', 'service_location', 'requested_on', 'starts_on', 'ends_on', 'status', 'approved_amount', 'submitted_at', 'terms_accepted_at', 'closed_at', 'closed_by', 'cancelled_at', 'cancelled_by', 'cancellation_reason'])]
 class Requisition extends Model
 {
+    /**
+     * Until the requisition is finished, the vehicle can be assigned and checked (see acceptsVehicleInspections()).
+     *
+     * @var list<RequisitionStatus>
+     */
+    public const array StatusesAcceptingVehicleInspections = [
+        RequisitionStatus::Draft,
+        RequisitionStatus::Submitted,
+        RequisitionStatus::Approved,
+        RequisitionStatus::AdvanceReceived,
+    ];
+
+    /**
+     * From when it is sent until it is finished, the trip keeps its vehicles and equipment occupied on its dates
+     * (docs/reglas-de-negocio.md#vehículos-y-equipos-ocupados).
+     *
+     * @var list<RequisitionStatus>
+     */
+    public const array OccupyingStatuses = [
+        RequisitionStatus::Submitted,
+        RequisitionStatus::Approved,
+        RequisitionStatus::AdvanceReceived,
+    ];
+
     /** @use HasFactory<RequisitionFactory> */
     use HasFactory, SoftDeletes;
 
@@ -53,6 +82,8 @@ class Requisition extends Model
             'terms_accepted_at' => 'datetime',
             'closed_at' => 'datetime',
             'closed_by' => 'integer',
+            'cancelled_at' => 'datetime',
+            'cancelled_by' => 'integer',
         ];
     }
 
@@ -73,6 +104,22 @@ class Requisition extends Model
             ->exists();
 
         return $approvedByCoordinator ? ApprovalStage::Manager : ApprovalStage::Coordinator;
+    }
+
+    /**
+     * Requisitions whose folio, service, project or requester contains the text.
+     *
+     * @param  Builder<Requisition>  $query
+     */
+    public function scopeMatching(Builder $query, string $text): void
+    {
+        $pattern = "%{$text}%";
+
+        $query->where(fn (Builder $matches) => $matches
+            ->whereLike('number', $pattern)
+            ->orWhereLike('service_description', $pattern)
+            ->orWhereHas('project', fn (Builder $project) => $project->whereLike('name', $pattern))
+            ->orWhereHas('requester', fn (Builder $requester) => $requester->whereLike('name', $pattern)));
     }
 
     /**
@@ -107,6 +154,21 @@ class Requisition extends Model
     }
 
     /**
+     * Requisitions that can be settled now: authorized, every expense report resolved and at least one approved.
+     * It mirrors settlementBlocker() in SQL, so both must change together.
+     *
+     * @param  Builder<Requisition>  $query
+     */
+    public function scopeReadyForSettlement(Builder $query): void
+    {
+        $query->whereIn('status', [RequisitionStatus::Approved, RequisitionStatus::AdvanceReceived])
+            ->whereDoesntHave('expenseReports', fn (Builder $reports) => $reports
+                ->whereIn('status', [ExpenseReportStatus::Draft, ExpenseReportStatus::Submitted]))
+            ->whereHas('expenseReports', fn (Builder $reports) => $reports
+                ->where('status', ExpenseReportStatus::Approved));
+    }
+
+    /**
      * Keep the total equal to the sum of the item amounts, added with exact decimals.
      * Once authorized, the total stays fixed (docs/reglas-de-negocio.md#total-de-la-requisición).
      */
@@ -129,12 +191,64 @@ class Requisition extends Model
     }
 
     /**
+     * A sent trip can be cancelled until the deposit is registered; from then on the money has gone out, and it is
+     * settled with the expense reports (docs/reglas-de-negocio.md#cancelación).
+     */
+    public function acceptsCancellation(): bool
+    {
+        return in_array($this->status, [RequisitionStatus::Submitted, RequisitionStatus::Approved], true)
+            && ! $this->expenseReports()->exists();
+    }
+
+    /**
      * Expenses are reported once the requisition is authorized, with or without the deposit registered yet,
      * because the requester may have paid something out of pocket.
      */
     public function acceptsExpenseReports(): bool
     {
         return $this->acceptsDeposits();
+    }
+
+    /**
+     * Last day to report the expenses: the end of the month the trip ends in
+     * (docs/reglas-de-negocio.md#plazo-para-comprobar). It only warns; a late report is still accepted.
+     */
+    public function expenseReportDueOn(): CarbonImmutable
+    {
+        return $this->ends_on->endOfMonth()->startOfDay();
+    }
+
+    /**
+     * The vehicle is checked any time before the requisition is closed; it never blocks the flow
+     * (docs/reglas-de-negocio.md#revisión-del-vehículo).
+     */
+    public function acceptsVehicleInspections(): bool
+    {
+        return in_array($this->status, self::StatusesAcceptingVehicleInspections, true);
+    }
+
+    /**
+     * The equipment is chosen like the vehicles are checked: any time before the requisition is finished
+     * (docs/reglas-de-negocio.md#equipos).
+     */
+    public function acceptsEquipment(): bool
+    {
+        return $this->acceptsVehicleInspections();
+    }
+
+    /**
+     * The vehicles the trip uses, the one it takes and those of its fuel items, sorted by model.
+     *
+     * @return Collection<int, Vehicle>
+     */
+    public function inspectableVehicles(): Collection
+    {
+        return Vehicle::query()
+            ->whereKey($this->vehicle_id)
+            ->orWhereIn('id', $this->items()->whereNotNull('vehicle_id')->select('vehicle_id'))
+            ->orderBy('model')
+            ->orderBy('id')
+            ->get();
     }
 
     public function settlementBlocker(): ?string
@@ -194,34 +308,16 @@ class Requisition extends Model
     }
 
     /**
-     * Folio as in the Excel files: consecutive_UNIT_PROJECT[_suffix], for example 089_SALT_CLIENTE.
+     * Folio as in the Excel files: consecutive_UNIT_PROJECT, for example 089_SALT_CLIENTE.
      * Reads the codes by id, so it follows a business unit or project that was just changed.
      */
     public function folio(): string
     {
-        $parts = [
+        return implode('_', [
             str_pad((string) $this->sequence, 3, '0', STR_PAD_LEFT),
             BusinessUnit::query()->findOrFail($this->business_unit_id)->code,
             Project::query()->findOrFail($this->project_id)->code,
-        ];
-
-        if ($this->suffix !== null) {
-            $parts[] = $this->suffix;
-        }
-
-        return implode('_', $parts);
-    }
-
-    /** @return BelongsTo<Requisition, $this> */
-    public function parent(): BelongsTo
-    {
-        return $this->belongsTo(Requisition::class, 'parent_id');
-    }
-
-    /** @return HasMany<Requisition, $this> */
-    public function children(): HasMany
-    {
-        return $this->hasMany(Requisition::class, 'parent_id');
+        ]);
     }
 
     /** @return BelongsTo<User, $this> */
@@ -234,6 +330,12 @@ class Requisition extends Model
     public function closedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'closed_by');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function cancelledBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cancelled_by');
     }
 
     /** @return BelongsTo<BankAccount, $this> */
@@ -260,6 +362,12 @@ class Requisition extends Model
         return $this->belongsTo(Project::class);
     }
 
+    /** @return BelongsTo<Vehicle, $this> */
+    public function vehicle(): BelongsTo
+    {
+        return $this->belongsTo(Vehicle::class);
+    }
+
     /** @return HasMany<RequisitionItem, $this> */
     public function items(): HasMany
     {
@@ -276,6 +384,22 @@ class Requisition extends Model
     public function expenseReports(): HasMany
     {
         return $this->hasMany(ExpenseReport::class);
+    }
+
+    /** @return HasMany<VehicleInspection, $this> */
+    public function vehicleInspections(): HasMany
+    {
+        return $this->hasMany(VehicleInspection::class);
+    }
+
+    /**
+     * The work equipment the trip asks for.
+     *
+     * @return HasMany<EquipmentLoan, $this>
+     */
+    public function equipmentLoans(): HasMany
+    {
+        return $this->hasMany(EquipmentLoan::class);
     }
 
     /** @return MorphMany<Approval, $this> */
