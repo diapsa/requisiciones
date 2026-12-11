@@ -2,10 +2,10 @@
 
 namespace App\Services\VehicleInspections;
 
-use App\Enums\EquipmentCondition;
 use App\Enums\FuelLevel;
 use App\Enums\InspectionResult;
 use App\Enums\VehicleCheckPoint;
+use App\Enums\VehicleItemStatus;
 use App\Models\Requisition;
 use App\Models\User;
 use App\Models\VehicleInspection;
@@ -33,7 +33,7 @@ class SaveVehicleInspection
      *
      * @param  array{departure_km: int, departure_fuel_level: FuelLevel}  $departure
      * @param  array<string, array{result: InspectionResult, comment: string|null, photo: UploadedFile|null, remove_photo: bool}>  $points
-     * @param  array<int, array{condition: EquipmentCondition, comment: string|null}>  $articles  By the id of the vehicle item.
+     * @param  array<int, array{status: VehicleItemStatus, comment: string|null}>  $articles  By the id of the vehicle item.
      */
     public function handle(Requisition $requisition, VehicleInspection $inspection, User $inspector, array $departure, ?string $notes, array $points, array $articles): VehicleInspection
     {
@@ -85,8 +85,15 @@ class SaveVehicleInspection
 
                 $this->checkVehicleItems->departure($inspection, $inspector, $articles);
 
-                if ($inspection->itemChecks->isNotEmpty()) {
-                    $this->forgetInventoryPoints($inspection, $previousPhotoPaths);
+                // What the vehicle carries used to be points of the checklist; those answers would contradict the inventory.
+                foreach ($items as $item) {
+                    if ($item->check_point->isInventory() && $inspection->itemChecks->isNotEmpty()) {
+                        if ($item->photo_path !== null) {
+                            $previousPhotoPaths[] = $item->photo_path;
+                        }
+
+                        $item->delete();
+                    }
                 }
 
                 return $inspection;
@@ -101,22 +108,5 @@ class SaveVehicleInspection
         Storage::disk(self::PhotoDisk)->delete(array_values(array_diff($previousPhotoPaths, $keptPhotoPaths)));
 
         return $inspection;
-    }
-
-    /**
-     * An inspection filled in before the vehicles had an inventory asked about it as points of the checklist. Once
-     * the inventory is checked, those answers would contradict it.
-     *
-     * @param  list<string>  $previousPhotoPaths
-     */
-    private function forgetInventoryPoints(VehicleInspection $inspection, array &$previousPhotoPaths): void
-    {
-        $points = $inspection->items()->whereIn('check_point', VehicleCheckPoint::inventory());
-
-        foreach ($points->clone()->whereNotNull('photo_path')->pluck('photo_path') as $path) {
-            $previousPhotoPaths[] = $path;
-        }
-
-        $points->delete();
     }
 }

@@ -217,6 +217,28 @@
                         @endforeach
                     </tbody>
                 </table>
+                @if ($inspection['articles'] !== [])
+                    <table class="checklist" style="margin-top: 8px;">
+                        <thead>
+                            <tr>
+                                <th>Inventario del vehículo</th>
+                                <th style="width: 14%;">Al salir</th>
+                                <th style="width: 14%;">Al regresar</th>
+                                <th style="width: 34%;">Comentario</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($inspection['articles'] as $article)
+                                <tr>
+                                    <td>{{ $article['name'] }}</td>
+                                    <td>{{ $article['departure'] }}</td>
+                                    <td>{{ $article['arrival'] }}</td>
+                                    <td>{{ $article['comment'] }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                @endif
                 @if ($inspection['notes'])
                     <dl class="note">
                         <dt>Observaciones</dt>

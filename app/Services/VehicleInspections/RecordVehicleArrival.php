@@ -2,8 +2,8 @@
 
 namespace App\Services\VehicleInspections;
 
-use App\Enums\EquipmentCondition;
 use App\Enums\FuelLevel;
+use App\Enums\VehicleItemStatus;
 use App\Models\Requisition;
 use App\Models\User;
 use App\Models\VehicleInspection;
@@ -24,7 +24,7 @@ class RecordVehicleArrival
      * photo that is replaced or removed is deleted.
      *
      * @param  array{arrival_km: int, arrival_fuel_level: FuelLevel, arrival_damage: string|null}  $arrival
-     * @param  array<int, array{condition: EquipmentCondition, comment: string|null}>  $articles  By the id of the vehicle item.
+     * @param  array<int, array{status: VehicleItemStatus, comment: string|null}>  $articles  By the id of the vehicle item.
      */
     public function handle(Requisition $requisition, VehicleInspection $inspection, User $user, array $arrival, ?UploadedFile $photo, bool $removesPhoto, array $articles): VehicleInspection
     {

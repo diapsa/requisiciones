@@ -34,8 +34,8 @@ class VehicleInspectionArrivalController extends Controller
 
         if ($lostCount > 0) {
             $message .= $lostCount === 1
-                ? ' Un artículo de su inventario regresó en mala condición o falta.'
-                : " {$lostCount} artículos de su inventario regresaron en mala condición o faltan.";
+                ? ' Un artículo de su inventario falta o regresó en mal estado.'
+                : " {$lostCount} artículos de su inventario faltan o regresaron en mal estado.";
         }
 
         Inertia::flash('toast', ['type' => $inspection->arrival_damage === null && $lostCount === 0 ? 'success' : 'warning', 'message' => $message]);

@@ -19,7 +19,7 @@ class VehicleInspectionHistoryController extends Controller
     public function index(Vehicle $vehicle): Response
     {
         return Inertia::render('vehicles/inspections', [
-            'vehicle' => $vehicle->only(['id', 'model', 'plate_number']),
+            'vehicle' => $vehicle->header(),
             'inspections' => $vehicle->inspections()
                 ->whereNotNull('inspected_at')
                 ->with(['requisition:id,number,service_description', 'inspector:id,name', 'items', 'itemChecks'])
@@ -46,11 +46,11 @@ class VehicleInspectionHistoryController extends Controller
                         ])
                         ->values()
                         ->concat($inspection->itemChecks
-                            ->filter(fn (VehicleItemCheck $check): bool => $check->hasProblem())
+                            ->filter(fn (VehicleItemCheck $check): bool => $check->problem() !== null)
                             ->map(fn (VehicleItemCheck $check): array => [
                                 'id' => "article-{$check->id}",
-                                'label' => $check->name.' ('.mb_strtolower((string) ($check->arrival_condition ?? $check->departure_condition)?->label()).')',
-                                'comment' => $check->arrival_comment ?? $check->departure_comment,
+                                'label' => "{$check->name} ({$check->problem()})",
+                                'comment' => $check->problemComment(),
                             ])),
                 ]),
         ]);

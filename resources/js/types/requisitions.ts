@@ -1,4 +1,5 @@
 import type { CalculationMethod, ScheduledService } from './catalogs';
+import type { VehicleItemStatus } from './equipment';
 
 export type RequisitionStatus =
     | 'draft'
@@ -266,6 +267,24 @@ export type VehicleInspectionItem = {
 };
 
 /**
+ * How something the vehicle carries was found on the trip.
+ */
+export type VehicleInspectionArticle = {
+    id: number;
+    name: string;
+    /** How it was the last time someone looked at it: on this trip or, before that, in the inventory. */
+    known_status: VehicleItemStatus;
+    /** Null until it is checked before leaving. */
+    departure_status: VehicleItemStatus | null;
+    departure_comment: string | null;
+    arrival_status: VehicleItemStatus | null;
+    arrival_comment: string | null;
+    /** "falta", "en mal estado al regresar"...; null when nothing is wrong. */
+    problem: string | null;
+    problem_comment: string | null;
+};
+
+/**
  * An inspection exists once the requester names who checks the vehicle; it is pending while inspected_at is null.
  */
 export type VehicleInspectionDetail = {
@@ -298,6 +317,7 @@ export type VehicleInspectionDetail = {
     notes: string | null;
     attention_count: number;
     items: VehicleInspectionItem[];
+    articles: VehicleInspectionArticle[];
 };
 
 /**
@@ -315,6 +335,8 @@ export type VehicleInspectionOptions = {
         group: string;
         /** Documents and equipment: the question is whether the vehicle carries them. */
         is_carried: boolean;
+        /** False for what is now checked with the vehicle's inventory and only old inspections have. */
+        is_asked: boolean;
     }[];
     results: { value: InspectionResult; label: string }[];
     /** The same results worded for documents and equipment: Sí, No, No aplica. */

@@ -223,7 +223,7 @@ class VehicleInspectionControllerTest extends TestCase
         $this->assertSame(FuelLevel::Half, $inspection->departure_fuel_level);
         $this->assertNull($inspection->arrival_km);
         $this->assertSame('Lleva cadenas en la caja', $inspection->notes);
-        $this->assertSame(count(VehicleCheckPoint::cases()), $inspection->items()->count());
+        $this->assertSame(count(VehicleCheckPoint::asked()), $inspection->items()->count());
 
         $tires = $inspection->items()->where('check_point', VehicleCheckPoint::Tires)->sole();
         $this->assertSame(InspectionResult::NeedsAttention, $tires->result);
@@ -232,7 +232,7 @@ class VehicleInspectionControllerTest extends TestCase
         Storage::disk('local')->assertExists($tires->photo_path);
 
         $this->assertSame(InspectionResult::NotApplicable, $inspection->items()->where('check_point', VehicleCheckPoint::AirConditioning)->sole()->result);
-        $this->assertSame(count(VehicleCheckPoint::cases()) - 2, $inspection->items()->where('result', InspectionResult::Ok)->count());
+        $this->assertSame(count(VehicleCheckPoint::asked()) - 2, $inspection->items()->where('result', InspectionResult::Ok)->count());
     }
 
     public function test_checking_the_vehicle_again_replaces_the_results_and_the_photos(): void
@@ -257,7 +257,7 @@ class VehicleInspectionControllerTest extends TestCase
             ->assertSessionHasNoErrors()
             ->assertInertiaFlash('toast.message', 'Se guardó la revisión del vehículo.');
 
-        $this->assertSame(count(VehicleCheckPoint::cases()), $inspection->items()->count());
+        $this->assertSame(count(VehicleCheckPoint::asked()), $inspection->items()->count());
 
         $tiresPhoto = $inspection->items()->where('check_point', VehicleCheckPoint::Tires)->sole()->photo_path;
         $this->assertNotNull($tiresPhoto);
@@ -286,7 +286,7 @@ class VehicleInspectionControllerTest extends TestCase
         $this->assertTrue($inspection->refresh()->isPending());
     }
 
-    public function test_a_missing_document_or_tool_needs_no_comment_and_still_warns(): void
+    public function test_a_missing_document_needs_no_comment_and_still_warns(): void
     {
         $requisition = $this->tripByCar();
         $inspection = $this->inspection($requisition);
@@ -294,7 +294,7 @@ class VehicleInspectionControllerTest extends TestCase
         $this->actingAs($this->inspector)
             ->put(route('requisitions.vehicle-inspections.update', [$requisition, $inspection]), $this->validPayload(['items' => [
                 'registration_card' => ['result' => 'needs_attention'],
-                'jack' => ['result' => 'needs_attention'],
+                'insurance_policy' => ['result' => 'needs_attention'],
             ]]))
             ->assertSessionHasNoErrors()
             ->assertInertiaFlash('toast.message', 'Se guardó la revisión. 2 puntos requieren atención.');
@@ -487,9 +487,9 @@ class VehicleInspectionControllerTest extends TestCase
                 ->where('vehicleInspections.0.vehicle.model', 'Nissan NP300')
                 ->where('vehicleInspections.0.inspection.attention_count', 1)
                 ->where('vehicleInspections.0.inspection.can_fill', false)
-                ->where('vehicleInspections.0.inspection.items.10.check_point', 'brakes')
-                ->where('vehicleInspections.0.inspection.items.10.result', 'needs_attention')
-                ->where('vehicleInspections.0.inspection.items.10.comment', 'Rechinan al frenar')
+                ->where('vehicleInspections.0.inspection.items.3.check_point', 'brakes')
+                ->where('vehicleInspections.0.inspection.items.3.result', 'needs_attention')
+                ->where('vehicleInspections.0.inspection.items.3.comment', 'Rechinan al frenar')
                 ->where('vehicleInspections.0.inspection.departure_km', 45200)
                 ->where('vehicleInspections.0.inspection.departure_fuel_level', 'full')
                 ->where('vehicleInspections.0.inspection.arrival_km', null)
@@ -911,7 +911,7 @@ class VehicleInspectionControllerTest extends TestCase
     {
         $items = [];
 
-        foreach (VehicleCheckPoint::cases() as $point) {
+        foreach (VehicleCheckPoint::asked() as $point) {
             $items[$point->value] = ['result' => 'ok'];
         }
 

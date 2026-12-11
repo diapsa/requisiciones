@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
-use App\Enums\EquipmentCondition;
 use App\Enums\FuelLevel;
 use App\Enums\InspectionResult;
+use App\Enums\VehicleItemStatus;
 use Carbon\CarbonImmutable;
 use Database\Factories\VehicleInspectionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -174,7 +174,7 @@ class VehicleInspection extends Model
         $checks = $this->relationLoaded('itemChecks') ? $this->itemChecks : $this->itemChecks()->get();
 
         return $items->where('result', InspectionResult::NeedsAttention)->count()
-            + $checks->filter(fn (VehicleItemCheck $check): bool => $check->hasProblem())->count();
+            + $checks->filter(fn (VehicleItemCheck $check): bool => $check->problem() !== null)->count();
     }
 
     /**
@@ -194,11 +194,12 @@ class VehicleInspection extends Model
         $newItems = VehicleItem::query()
             ->where('vehicle_id', $this->vehicle_id)
             ->whereKeyNot($checks->pluck('vehicle_item_id')->all())
-            ->orderBy('id')
+            ->orderBy('name')
+            ->orderBy('number')
             ->get();
 
         foreach ($newItems as $item) {
-            $checks->push($this->itemChecks()->make(['vehicle_item_id' => $item->id, 'name' => $item->name, 'quantity' => $item->quantity]));
+            $checks->push($this->itemChecks()->make(['vehicle_item_id' => $item->id, 'name' => $item->label()])->setRelation('vehicleItem', $item));
         }
 
         return $checks;
@@ -211,7 +212,7 @@ class VehicleInspection extends Model
      */
     public function itemsToReturn(): Collection
     {
-        return $this->itemChecks()->where('departure_condition', '!=', EquipmentCondition::Missing)->orderBy('id')->get();
+        return $this->itemChecks()->where('departure_status', '!=', VehicleItemStatus::Missing)->orderBy('id')->get();
     }
 
     /** @return BelongsTo<Requisition, $this> */
