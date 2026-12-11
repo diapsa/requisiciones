@@ -283,3 +283,22 @@ export type RequisitionEquipmentOption = {
         is_out: boolean;
     }[];
 };
+
+/**
+ * Whether a vehicle has one of its articles and, when it does, how it is.
+ */
+export type VehicleItemStatus = 'good' | 'fair' | 'poor' | 'missing';
+
+/**
+ * One piece of what a vehicle carries.
+ */
+export type VehicleArticle = {
+    id: number;
+    /** The pieces of an article share its name. */
+    name: string;
+    /** Which piece it is; null when it is the only one. */
+    number: number | null;
+    serial_number: string | null;
+    comments: string | null;
+    status: VehicleItemStatus;
+};

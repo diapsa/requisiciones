@@ -1,17 +1,15 @@
 import { Head, Link, setLayoutProps } from '@inertiajs/react';
 import { ClipboardCheck, TriangleAlert } from 'lucide-react';
 import { EmptyState } from '@/components/empty-state';
-import { PageHeader } from '@/components/page-header';
-import {
-    formatKm,
-    vehicleName,
-} from '@/components/requisitions/vehicle-inspection-dialog';
+import { formatKm } from '@/components/requisitions/vehicle-inspection-dialog';
+import { SectionHeading } from '@/components/section-heading';
 import { Badge } from '@/components/ui/badge';
-import { VehicleTabs } from '@/components/vehicles/vehicle-tabs';
+import { VehicleHeader } from '@/components/vehicles/vehicle-header';
 import { formatDate } from '@/lib/catalogs';
 import { show as showRequisition } from '@/routes/requisitions';
 import { index as vehiclesIndex } from '@/routes/vehicles';
 import { index } from '@/routes/vehicles/inspections';
+import type { VehicleHeading } from '@/types';
 
 type InspectionRecord = {
     id: number;
@@ -24,7 +22,7 @@ type InspectionRecord = {
     arrival_km: number | null;
     distance_km: number | null;
     arrival_damage: string | null;
-    attention: { id: number; label: string; comment: string | null }[];
+    attention: { id: string; label: string; comment: string | null }[];
 };
 
 /**
@@ -34,7 +32,7 @@ export default function VehicleInspections({
     vehicle,
     inspections,
 }: {
-    vehicle: { id: number; model: string; plate_number: string | null };
+    vehicle: VehicleHeading;
     inspections: InspectionRecord[];
 }) {
     setLayoutProps({
@@ -48,29 +46,34 @@ export default function VehicleInspections({
         <>
             <Head title={`Revisiones de ${vehicle.model}`} />
 
-            <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
-                <PageHeader
-                    title="Revisiones"
-                    description={`${vehicleName(vehicle)} · cómo se encontró en cada viaje`}
-                />
-                <VehicleTabs vehicleId={vehicle.id} />
+            <div className="flex h-full flex-1 flex-col gap-8 p-4 md:p-6">
+                <VehicleHeader vehicle={vehicle} />
 
-                {inspections.length === 0 ? (
-                    <EmptyState
-                        icon={ClipboardCheck}
-                        title="Todavía no hay revisiones"
-                        description="Aquí verás la revisión de cada viaje en cuanto el responsable la llene en su requisición."
+                <section
+                    aria-labelledby="inspections-title"
+                    className="grid gap-3"
+                >
+                    <SectionHeading
+                        id="inspections-title"
+                        title="Cómo se encontró en cada viaje"
                     />
-                ) : (
-                    <ul className="grid gap-3">
-                        {inspections.map((inspection) => (
-                            <InspectionItem
-                                key={inspection.id}
-                                inspection={inspection}
-                            />
-                        ))}
-                    </ul>
-                )}
+                    {inspections.length === 0 ? (
+                        <EmptyState
+                            icon={ClipboardCheck}
+                            title="Todavía no hay revisiones"
+                            description="Aquí verás la revisión de cada viaje en cuanto el responsable la llene en su requisición."
+                        />
+                    ) : (
+                        <ul className="grid gap-3">
+                            {inspections.map((inspection) => (
+                                <InspectionItem
+                                    key={inspection.id}
+                                    inspection={inspection}
+                                />
+                            ))}
+                        </ul>
+                    )}
+                </section>
             </div>
         </>
     );
