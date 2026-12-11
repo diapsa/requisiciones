@@ -92,7 +92,6 @@ export type EquipmentArticle = {
     serial_number: string | null;
     brand: string | null;
     model: string | null;
-    quantity: number;
     business_unit_id: number;
     comments: string | null;
     city: string | null;
@@ -145,7 +144,6 @@ export type EquipmentToReplace = {
     item: {
         id: number;
         name: string;
-        quantity: number;
         serial_number: string | null;
     } | null;
     condition: EquipmentCondition;
@@ -248,7 +246,7 @@ export type RequisitionEquipmentLoan = {
     catalog_items: {
         id: number;
         name: string;
-        quantity: number;
+        serial_number: string | null;
         city: string | null;
         place: string;
         condition: EquipmentCondition;
@@ -257,7 +255,7 @@ export type RequisitionEquipmentLoan = {
     items: {
         id: number;
         name: string;
-        quantity: number;
+        serial_number: string | null;
         condition_out: EquipmentCondition;
         condition_out_label: string;
         /** Whether whoever took it says they were given it; null until they confirm. */

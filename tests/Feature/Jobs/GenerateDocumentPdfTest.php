@@ -147,9 +147,9 @@ class GenerateDocumentPdfTest extends TestCase
         $handedOut = EquipmentLoan::factory()->out()->for($requisition)
             ->for(Equipment::factory()->create(['name' => 'Medidor de espesores', 'serial_number' => 'ME-77']))
             ->create(['returned_at' => now(), 'return_condition' => EquipmentCondition::Good]);
-        $handedOut->items()->create(['name' => 'Palpador', 'quantity' => 2, 'condition_out' => EquipmentCondition::Good, 'was_received' => true, 'condition_in' => EquipmentCondition::Poor, 'comment' => 'Cable pelado']);
+        $handedOut->items()->create(['name' => 'Palpador', 'serial_number' => 'PL-3301', 'condition_out' => EquipmentCondition::Good, 'was_received' => true, 'condition_in' => EquipmentCondition::Poor, 'comment' => 'Cable pelado']);
         $requested = Equipment::factory()->create(['name' => 'Equipo de ultrasonido']);
-        EquipmentItem::factory()->for($requested)->create(['name' => 'Bloque de calibración', 'quantity' => 3]);
+        EquipmentItem::factory()->for($requested)->create(['name' => 'Bloque de calibración']);
         EquipmentLoan::factory()->for($requisition)->for($requested)->create();
         $export = DocumentExport::factory()->for($requisition, 'exportable')->create();
 
@@ -161,6 +161,7 @@ class GenerateDocumentPdfTest extends TestCase
             'ME-77',
             'Artículos que se llevó',
             'Palpador',
+            'PL-3301',
             '<td>Sí</td>',
             'Cable pelado',
             'Equipo de ultrasonido',

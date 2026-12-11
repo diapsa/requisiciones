@@ -154,7 +154,7 @@ class RequisitionEquipmentControllerTest extends TestCase
     public function test_the_equipment_leaves_with_the_checked_articles_and_the_catalog_keeps_how_they_are(): void
     {
         $loan = EquipmentLoan::factory()->for($this->requisition)->for($this->equipment)->create();
-        $taken = EquipmentItem::factory()->for($this->equipment)->create(['name' => 'Batería', 'quantity' => 2]);
+        $taken = EquipmentItem::factory()->for($this->equipment)->create(['name' => 'Batería', 'serial_number' => 'BT-0021']);
         $left = EquipmentItem::factory()->for($this->equipment)->create();
 
         $this->actingAs($this->coordinator)
@@ -176,7 +176,7 @@ class RequisitionEquipmentControllerTest extends TestCase
         $this->assertSame(EquipmentCondition::Fair, $this->equipment->refresh()->condition);
         $item = $loan->items()->sole();
         $this->assertSame('Batería', $item->name);
-        $this->assertSame(2, $item->quantity);
+        $this->assertSame('BT-0021', $item->serial_number);
         $this->assertSame(EquipmentCondition::Fair, $item->condition_out);
         $this->assertSame(EquipmentCondition::Fair, $taken->refresh()->condition);
         $this->assertSame(EquipmentCondition::Missing, $left->refresh()->condition);
@@ -273,8 +273,8 @@ class RequisitionEquipmentControllerTest extends TestCase
         $battery = EquipmentItem::factory()->for($this->equipment)->create();
         $cable = EquipmentItem::factory()->for($this->equipment)->create();
         $loan = EquipmentLoan::factory()->for($this->requisition)->for($this->equipment)->out()->create();
-        $loanBattery = $loan->items()->create(['equipment_item_id' => $battery->id, 'name' => 'Batería', 'quantity' => 1, 'condition_out' => 'good']);
-        $loanCable = $loan->items()->create(['equipment_item_id' => $cable->id, 'name' => 'Cable', 'quantity' => 1, 'condition_out' => 'good']);
+        $loanBattery = $loan->items()->create(['equipment_item_id' => $battery->id, 'name' => 'Batería', 'condition_out' => 'good']);
+        $loanCable = $loan->items()->create(['equipment_item_id' => $cable->id, 'name' => 'Cable', 'condition_out' => 'good']);
 
         $this->actingAs($this->coordinator)
             ->post(route('equipment-loans.return.store', $loan), [
@@ -321,8 +321,8 @@ class RequisitionEquipmentControllerTest extends TestCase
     public function test_every_article_is_reviewed_and_what_comes_back_wrong_is_explained(): void
     {
         $loan = EquipmentLoan::factory()->for($this->requisition)->for($this->equipment)->out()->create();
-        $unanswered = $loan->items()->create(['name' => 'Batería', 'quantity' => 1, 'condition_out' => 'good']);
-        $missing = $loan->items()->create(['name' => 'Cable', 'quantity' => 1, 'condition_out' => 'good']);
+        $unanswered = $loan->items()->create(['name' => 'Batería', 'condition_out' => 'good']);
+        $missing = $loan->items()->create(['name' => 'Cable', 'condition_out' => 'good']);
 
         $this->actingAs($this->coordinator)
             ->post(route('equipment-loans.return.store', $loan), [

@@ -151,7 +151,7 @@ class BuildDocumentPdf
      * The equipment the trip takes and the articles it carries (docs/reglas-de-negocio.md#equipos). Once handed out, the
      * articles are the ones that left, with how they came back; before, the ones its catalog says it includes.
      *
-     * @return list<array{name: string|null, description: string|null, serial_number: string|null, status: string, handed_out: string|null, departure_condition: string|null, confirmed_at: CarbonInterface|null, confirmation_notes: string|null, returned: string|null, return_condition: string|null, return_notes: string|null, articles: list<array{name: string, quantity: int, departure: string|null, received: string|null, arrival: string|null, comment: string|null}>}>
+     * @return list<array{name: string|null, description: string|null, serial_number: string|null, status: string, handed_out: string|null, departure_condition: string|null, confirmed_at: CarbonInterface|null, confirmation_notes: string|null, returned: string|null, return_condition: string|null, return_notes: string|null, articles: list<array{name: string, serial_number: string|null, departure: string|null, received: string|null, arrival: string|null, comment: string|null}>}>
      */
     private function equipment(Requisition $requisition): array
     {
@@ -176,7 +176,7 @@ class BuildDocumentPdf
                 'articles' => array_values($loan->handed_out_at !== null
                     ? $loan->items->sortBy('id')->map(fn (EquipmentLoanItem $item): array => [
                         'name' => $item->name,
-                        'quantity' => $item->quantity,
+                        'serial_number' => $item->serial_number,
                         'departure' => $item->condition_out->label(),
                         'received' => match ($item->was_received) {
                             true => 'Sí',
@@ -188,7 +188,7 @@ class BuildDocumentPdf
                     ])->all()
                     : ($loan->equipment === null ? [] : $loan->equipment->items->sortBy('id')->map(fn (EquipmentItem $item): array => [
                         'name' => $item->name,
-                        'quantity' => $item->quantity,
+                        'serial_number' => $item->serial_number,
                         'departure' => null,
                         'received' => null,
                         'arrival' => null,

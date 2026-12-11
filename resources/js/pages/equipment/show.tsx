@@ -312,14 +312,16 @@ function ArticleRow({
 
     return (
         <li className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3 text-sm">
-            <span className="w-8 shrink-0 text-right font-medium text-muted-foreground tabular-nums">
-                {item.quantity}
-            </span>
             <div className="grid min-w-40 flex-1 gap-0.5">
                 <p className="font-medium wrap-anywhere">{item.name}</p>
                 <p className="wrap-anywhere text-muted-foreground">
                     {details.join(' · ')}
                 </p>
+                {!item.serial_number && (
+                    <p className="text-amber-700 dark:text-amber-400">
+                        Falta capturar su número de serie.
+                    </p>
+                )}
                 {item.comments && (
                     <p className="wrap-anywhere whitespace-pre-line text-muted-foreground">
                         {item.comments}

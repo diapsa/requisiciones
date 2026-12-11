@@ -293,7 +293,7 @@
                             <thead>
                                 <tr>
                                     <th>{{ $loan['handed_out'] === null ? 'Artículos que incluye' : 'Artículos que se llevó' }}</th>
-                                    <th class="num" style="width: 9%;">Cantidad</th>
+                                    <th style="width: 14%;">Número de serie</th>
                                     <th style="width: 13%;">Al salir</th>
                                     <th style="width: 11%;">Lo recibió</th>
                                     <th style="width: 13%;">Al regresar</th>
@@ -304,7 +304,7 @@
                                 @foreach ($loan['articles'] as $article)
                                     <tr>
                                         <td>{{ $article['name'] }}</td>
-                                        <td class="num">{{ $article['quantity'] }}</td>
+                                        <td>{{ $article['serial_number'] }}</td>
                                         <td>{{ $article['departure'] }}</td>
                                         <td>{{ $article['received'] }}</td>
                                         <td>{{ $article['arrival'] }}</td>
