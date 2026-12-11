@@ -4,12 +4,17 @@ namespace Tests\Feature\Jobs;
 
 use App\Enums\DocumentExportStatus;
 use App\Enums\DocumentType;
+use App\Enums\EquipmentCondition;
 use App\Enums\FuelLevel;
 use App\Enums\InspectionResult;
+use App\Enums\RequisitionStatus;
 use App\Enums\VehicleCheckPoint;
 use App\Enums\VehicleItemStatus;
 use App\Jobs\GenerateDocumentPdf;
 use App\Models\DocumentExport;
+use App\Models\Equipment;
+use App\Models\EquipmentItem;
+use App\Models\EquipmentLoan;
 use App\Models\Expense;
 use App\Models\Requisition;
 use App\Models\RequisitionItem;
@@ -133,6 +138,52 @@ class GenerateDocumentPdfTest extends TestCase
             'Revisión pendiente: a cargo de Raúl Ortega.',
             'Revisión pendiente: todavía no se asigna un responsable.',
         ]);
+    }
+
+    public function test_the_requisition_pdf_lists_the_equipment_and_the_articles_it_takes(): void
+    {
+        Pdf::fake();
+        $requisition = Requisition::factory()->create();
+        $handedOut = EquipmentLoan::factory()->out()->for($requisition)
+            ->for(Equipment::factory()->create(['name' => 'Medidor de espesores', 'serial_number' => 'ME-77']))
+            ->create(['returned_at' => now(), 'return_condition' => EquipmentCondition::Good]);
+        $handedOut->items()->create(['name' => 'Palpador', 'quantity' => 2, 'condition_out' => EquipmentCondition::Good, 'was_received' => true, 'condition_in' => EquipmentCondition::Poor, 'comment' => 'Cable pelado']);
+        $requested = Equipment::factory()->create(['name' => 'Equipo de ultrasonido']);
+        EquipmentItem::factory()->for($requested)->create(['name' => 'Bloque de calibración', 'quantity' => 3]);
+        EquipmentLoan::factory()->for($requisition)->for($requested)->create();
+        $export = DocumentExport::factory()->for($requisition, 'exportable')->create();
+
+        GenerateDocumentPdf::dispatchSync($export);
+
+        Pdf::assertSee([
+            'Equipo del viaje',
+            'Medidor de espesores',
+            'ME-77',
+            'Artículos que se llevó',
+            'Palpador',
+            '<td>Sí</td>',
+            'Cable pelado',
+            'Equipo de ultrasonido',
+            'Por entregar',
+            'Artículos que incluye',
+            'Bloque de calibración',
+        ]);
+    }
+
+    public function test_the_requisition_pdf_says_who_cancelled_it_and_why(): void
+    {
+        Pdf::fake();
+        $requisition = Requisition::factory()->create([
+            'status' => RequisitionStatus::Cancelled,
+            'cancelled_at' => now(),
+            'cancelled_by' => User::factory()->create(['name' => 'Laura Castillo'])->id,
+            'cancellation_reason' => 'El cliente pospuso la visita.',
+        ]);
+        $export = DocumentExport::factory()->for($requisition, 'exportable')->create();
+
+        GenerateDocumentPdf::dispatchSync($export);
+
+        Pdf::assertSee(['Laura Castillo', 'Motivo de la cancelación', 'El cliente pospuso la visita.']);
     }
 
     public function test_generates_the_expense_report_pdf_with_its_expenses(): void
