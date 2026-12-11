@@ -34,8 +34,11 @@ use Illuminate\Validation\ValidationException;
  * @property CarbonImmutable|null $terms_accepted_at
  * @property CarbonImmutable|null $closed_at
  * @property int|null $closed_by
+ * @property CarbonImmutable|null $cancelled_at
+ * @property int|null $cancelled_by
+ * @property string|null $cancellation_reason
  */
-#[Fillable(['number', 'sequence', 'requester_id', 'bank_account_id', 'department_id', 'business_unit_id', 'project_id', 'vehicle_id', 'service_description', 'service_location', 'requested_on', 'starts_on', 'ends_on', 'status', 'approved_amount', 'submitted_at', 'terms_accepted_at', 'closed_at', 'closed_by'])]
+#[Fillable(['number', 'sequence', 'requester_id', 'bank_account_id', 'department_id', 'business_unit_id', 'project_id', 'vehicle_id', 'service_description', 'service_location', 'requested_on', 'starts_on', 'ends_on', 'status', 'approved_amount', 'submitted_at', 'terms_accepted_at', 'closed_at', 'closed_by', 'cancelled_at', 'cancelled_by', 'cancellation_reason'])]
 class Requisition extends Model
 {
     /**
@@ -79,6 +82,8 @@ class Requisition extends Model
             'terms_accepted_at' => 'datetime',
             'closed_at' => 'datetime',
             'closed_by' => 'integer',
+            'cancelled_at' => 'datetime',
+            'cancelled_by' => 'integer',
         ];
     }
 
@@ -183,6 +188,16 @@ class Requisition extends Model
     public function acceptsDeposits(): bool
     {
         return in_array($this->status, [RequisitionStatus::Approved, RequisitionStatus::AdvanceReceived], true);
+    }
+
+    /**
+     * A sent trip can be cancelled until the deposit is registered; from then on the money has gone out, and it is
+     * settled with the expense reports (docs/reglas-de-negocio.md#cancelación).
+     */
+    public function acceptsCancellation(): bool
+    {
+        return in_array($this->status, [RequisitionStatus::Submitted, RequisitionStatus::Approved], true)
+            && ! $this->expenseReports()->exists();
     }
 
     /**
@@ -315,6 +330,12 @@ class Requisition extends Model
     public function closedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'closed_by');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function cancelledBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cancelled_by');
     }
 
     /** @return BelongsTo<BankAccount, $this> */

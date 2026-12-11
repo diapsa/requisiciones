@@ -117,6 +117,12 @@ export type RequisitionDetail = {
     /** End of the month the trip ends in, while the requisition still takes expense reports. */
     expense_report_due_on: string | null;
     is_expense_report_late: boolean;
+    /** Who cancelled it, when and why; null unless it is cancelled. */
+    cancellation: {
+        cancelled_at: string | null;
+        cancelled_by: string | null;
+        reason: string | null;
+    } | null;
 };
 
 export type PaymentMethod = 'transfer' | 'cash' | 'card';

@@ -55,6 +55,14 @@ La confirmación del depósito equivale al "Pago recibido" del Excel. El solicit
 
 En `approvable_type` se guardan alias cortos (`requisition`, `expense_report`, `payment`) y no el nombre de la clase; están definidos en el morph map de `AppServiceProvider`.
 
+## Cancelación
+
+- **Quién**: el solicitante cancela la suya; el gerente y el administrador, cualquiera. El coordinador no cancela: rechaza o devuelve mientras autoriza.
+- **Cuándo**: solo requisiciones enviadas (`submitted`) o autorizadas (`approved`) sin comprobaciones. Un borrador se elimina. Con el depósito registrado el dinero ya salió, así que no se cancela: se comprueba y se cierra el saldo.
+- **Motivo**: obligatorio. Se guarda quién la canceló, cuándo y por qué (`cancelled_by`, `cancelled_at`, `cancellation_reason`), y se muestra en la requisición.
+- **Vehículos y equipos**: quedan libres para otros viajes, y el equipo que no ha salido se quita del viaje. El que ya se entregó sigue pendiente de devolver; se avisa al cancelar y aparece en los pendientes de Equipos.
+- Una requisición cancelada no se reactiva: si el viaje vuelve, se hace una nueva.
+
 ## Tipos de gasto
 
 Catálogo inicial de `expense_types`. Cada concepto de la requisición corresponde a una columna de la comprobación, por eso es un solo catálogo.

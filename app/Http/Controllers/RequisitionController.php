@@ -165,6 +165,11 @@ class RequisitionController extends Controller
                 'deposited' => $requisition->depositedAmount(),
                 'expense_report_due_on' => $requisition->acceptsExpenseReports() ? $requisition->expenseReportDueOn()->toDateString() : null,
                 'is_expense_report_late' => $requisition->acceptsExpenseReports() && today()->greaterThan($requisition->expenseReportDueOn()),
+                'cancellation' => $requisition->status === RequisitionStatus::Cancelled ? [
+                    'cancelled_at' => $requisition->cancelled_at?->toIso8601String(),
+                    'cancelled_by' => $requisition->cancelledBy?->name,
+                    'reason' => $requisition->cancellation_reason,
+                ] : null,
             ],
             'items' => $requisition->items()
                 ->with(['expenseType:id,code,name,calculation_method', 'vehicle:id,model,plate_number'])
@@ -272,6 +277,7 @@ class RequisitionController extends Controller
                 'update' => $canUpdate,
                 'delete' => Gate::allows('delete', $requisition),
                 'decide' => $requisition->currentApprovalStage() !== null && Gate::allows('decide', $requisition),
+                'cancel' => Gate::allows('cancel', $requisition),
                 'registerDeposit' => $canRegisterDeposit,
                 'closeSettlement' => $hasSettlement && $settlementBlocker === null && Gate::allows('closeSettlement', $requisition),
                 'createExpenseReport' => $requisition->acceptsExpenseReports() && Gate::allows('createExpenseReport', $requisition),
