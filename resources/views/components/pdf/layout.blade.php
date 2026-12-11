@@ -305,13 +305,15 @@
             color: var(--muted);
         }
 
-        /* The vehicle check starts on its own page, as an annex of the requisition. */
-        .annex {
-            page-break-before: always;
+        /* A title never stays alone at the bottom of a page: it goes on with what it heads. */
+        .section h2 {
+            break-after: avoid;
+            page-break-after: avoid;
         }
 
-        .annex > h2 {
-            margin-top: 0;
+        /* The summary of an annex stays whole under its title; its table can go on in the next page. */
+        .annex > .form-grid {
+            page-break-inside: avoid;
         }
 
         /* Each equipment of the trip, kept whole on one page when it fits. */
