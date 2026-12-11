@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
-use App\Enums\EquipmentCondition;
 use App\Enums\ServiceStatus;
 use App\Enums\VehicleCheckPoint;
+use App\Enums\VehicleItemStatus;
 use Database\Factories\VehicleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -70,7 +70,7 @@ class Vehicle extends Model
     public function addFirstItems(): void
     {
         $this->items()->createMany(array_map(
-            fn (VehicleCheckPoint $point): array => ['name' => $point->label(), 'quantity' => 1, 'condition' => EquipmentCondition::Good],
+            fn (VehicleCheckPoint $point): array => ['name' => $point->label(), 'status' => VehicleItemStatus::Good],
             VehicleCheckPoint::inventory(),
         ));
     }
@@ -113,6 +113,24 @@ class Vehicle extends Model
             $this->latestMaintenance?->odometer_km,
             $this->scheduledServices->max('baseline_km'),
         );
+    }
+
+    /**
+     * What identifies the vehicle on every page about it, and how many things each of those pages warns about.
+     *
+     * @return array{id: int, model: string, plate_number: string|null, is_active: bool, current_km: int|null, service_warnings_count: int, items_to_replace_count: int}
+     */
+    public function header(): array
+    {
+        return [
+            'id' => $this->id,
+            'model' => $this->model,
+            'plate_number' => $this->plate_number,
+            'is_active' => $this->is_active,
+            'current_km' => $this->currentKm(),
+            'service_warnings_count' => $this->is_active ? count($this->serviceWarnings()) : 0,
+            'items_to_replace_count' => $this->items()->whereIn('status', VehicleItemStatus::unusable())->count(),
+        ];
     }
 
     /**

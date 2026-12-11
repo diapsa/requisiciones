@@ -2,14 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\EquipmentCondition;
 use App\Enums\VehicleItemEventType;
+use App\Enums\VehicleItemStatus;
 use App\Http\Requests\RetireEquipmentItemRequest;
 use App\Http\Requests\SaveVehicleItemRequest;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleItem;
 use App\Models\VehicleItemEvent;
+use App\Services\Vehicles\AddVehicleItem;
 use App\Services\Vehicles\TrackVehicleItem;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
@@ -25,15 +26,12 @@ class VehicleItemController extends Controller
     public function index(Vehicle $vehicle): Response
     {
         return Inertia::render('vehicles/inventory', [
-            'vehicle' => $vehicle->only(['id', 'model', 'plate_number']),
+            'vehicle' => $vehicle->header(),
             'items' => $vehicle->items()
-                ->orderBy('id')
+                ->orderBy('name')
+                ->orderBy('number')
                 ->get()
-                ->map(fn (VehicleItem $item): array => [
-                    ...$item->only(['id', 'name', 'quantity', 'serial_number', 'comments']),
-                    'condition' => $item->condition->value,
-                    'condition_label' => $item->condition->label(),
-                ]),
+                ->map(fn (VehicleItem $item): array => $item->only(['id', 'name', 'number', 'serial_number', 'status', 'comments'])),
             'events' => $vehicle->itemEvents()
                 ->with(['user:id,name', 'vehicleInspection.requisition.requester:id,name'])
                 ->latest('id')
@@ -54,28 +52,42 @@ class VehicleItemController extends Controller
                         ],
                     ];
                 }),
-            'conditions' => EquipmentCondition::options(),
         ]);
     }
 
     /**
-     * Add an article to a vehicle.
+     * Add an article to a vehicle, or several of the same: each piece has its own status and history.
      */
-    public function store(SaveVehicleItemRequest $request, Vehicle $vehicle, #[CurrentUser] User $user, TrackVehicleItem $trackVehicleItem): RedirectResponse
+    public function store(SaveVehicleItemRequest $request, Vehicle $vehicle, #[CurrentUser] User $user, AddVehicleItem $addVehicleItem): RedirectResponse
     {
-        $trackVehicleItem->save($vehicle->items()->make($request->item()), $user, VehicleItemEventType::Added);
+        $quantity = $request->integer('quantity');
+        $addVehicleItem->handle($vehicle, $user, $request->string('name')->toString(), $quantity, $request->item());
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Artículo agregado.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $quantity === 1 ? 'Artículo agregado.' : "Se agregaron {$quantity} piezas."]);
 
         return to_route('vehicles.items.index', $vehicle);
     }
 
     /**
-     * Edit an article. The route binds it scoped to the vehicle.
+     * Edit a piece of an article. The name and how many pieces there are belong to the whole article; the new ones start
+     * in good condition. The route binds it scoped to the vehicle.
      */
-    public function update(SaveVehicleItemRequest $request, Vehicle $vehicle, VehicleItem $item, #[CurrentUser] User $user, TrackVehicleItem $trackVehicleItem): RedirectResponse
+    public function update(SaveVehicleItemRequest $request, Vehicle $vehicle, VehicleItem $item, #[CurrentUser] User $user, TrackVehicleItem $trackVehicleItem, AddVehicleItem $addVehicleItem): RedirectResponse
     {
-        $trackVehicleItem->save($item->fill($request->item()), $user, VehicleItemEventType::Edited, $request->reason());
+        DB::transaction(function () use ($request, $vehicle, $item, $user, $trackVehicleItem, $addVehicleItem): void {
+            $otherPieces = $item->pieces()->whereKeyNot($item->id)->get();
+            $trackVehicleItem->save($item->fill($request->item()), $user, VehicleItemEventType::Edited, $request->reason());
+
+            foreach ($otherPieces as $piece) {
+                $trackVehicleItem->save($piece->fill(['name' => $item->name]), $user, VehicleItemEventType::Edited);
+            }
+
+            $added = $request->integer('quantity') - $otherPieces->count() - 1;
+
+            if ($added > 0) {
+                $addVehicleItem->handle($vehicle, $user, $item->name, $added, ['status' => VehicleItemStatus::Good]);
+            }
+        });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Artículo actualizado.']);
 

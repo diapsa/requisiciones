@@ -2,8 +2,8 @@
 
 namespace App\Services\Vehicles;
 
-use App\Enums\EquipmentCondition;
 use App\Enums\VehicleItemEventType;
+use App\Enums\VehicleItemStatus;
 use App\Models\User;
 use App\Models\VehicleInspection;
 use App\Models\VehicleItem;
@@ -18,8 +18,7 @@ class TrackVehicleItem
     /** What goes in the history when it changes, as the interface calls it. */
     private const array FieldLabels = [
         'name' => 'Nombre',
-        'quantity' => 'Cantidad',
-        'condition' => 'Condición',
+        'status' => 'Estado',
         'serial_number' => 'Número de serie',
         'comments' => 'Comentarios',
     ];
@@ -51,7 +50,7 @@ class TrackVehicleItem
         VehicleItemEvent::query()->create([
             'vehicle_id' => $item->vehicle_id,
             'vehicle_item_id' => $item->id,
-            'item_name' => $item->name,
+            'item_name' => $item->label(),
             'vehicle_inspection_id' => $inspection?->id,
             'user_id' => $user->id,
             'type' => $type,
@@ -85,7 +84,7 @@ class TrackVehicleItem
     private function describe(mixed $value): ?string
     {
         return match (true) {
-            $value instanceof EquipmentCondition => $value->label(),
+            $value instanceof VehicleItemStatus => $value->label(),
             is_scalar($value) => (string) $value,
             default => null,
         };

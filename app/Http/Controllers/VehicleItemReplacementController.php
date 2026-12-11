@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\EquipmentCondition;
 use App\Enums\VehicleItemEventType;
+use App\Enums\VehicleItemStatus;
 use App\Http\Requests\ReplaceEquipmentItemRequest;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -20,7 +20,7 @@ class VehicleItemReplacementController extends Controller
      */
     public function store(ReplaceEquipmentItemRequest $request, Vehicle $vehicle, VehicleItem $item, #[CurrentUser] User $user, TrackVehicleItem $trackVehicleItem): RedirectResponse
     {
-        $item->fill(['condition' => EquipmentCondition::Good, 'serial_number' => $request->validated('serial_number')]);
+        $item->fill(['status' => VehicleItemStatus::Good, 'serial_number' => $request->validated('serial_number')]);
         $trackVehicleItem->save($item, $user, VehicleItemEventType::Replaced, $request->reason());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Artículo repuesto.']);

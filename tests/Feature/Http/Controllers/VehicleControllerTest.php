@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Http\Controllers;
 
+use App\Enums\VehicleItemStatus;
 use App\Models\Requisition;
 use App\Models\RequisitionItem;
 use App\Models\User;
@@ -89,6 +90,19 @@ class VehicleControllerTest extends TestCase
             'km_per_liter' => 12.5,
             'is_active' => true,
         ]);
+    }
+
+    public function test_a_new_vehicle_starts_with_the_articles_every_one_carries(): void
+    {
+        $this->actingAs($this->userWithRole('admin'))
+            ->post(route('vehicles.store'), $this->validPayload())
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(
+            ['Llanta de refacción', 'Gato', 'Llave de cruz', 'Triángulos de seguridad', 'Cables pasacorriente', 'Extintor', 'Botiquín'],
+            Vehicle::query()->sole()->items()->where('status', VehicleItemStatus::Good)->orderBy('id')->pluck('name')->all(),
+        );
+        $this->assertDatabaseCount('vehicle_item_events', 0);
     }
 
     public function test_creates_an_inactive_vehicle_when_the_active_checkbox_is_unchecked(): void

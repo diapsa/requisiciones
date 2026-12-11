@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\EquipmentCondition;
+use App\Enums\VehicleItemStatus;
 use App\Http\Requests\StoreVehicleRequest;
 use App\Http\Requests\UpdateVehicleRequest;
 use App\Models\Vehicle;
@@ -16,7 +16,7 @@ class VehicleController extends Controller
 {
     /**
      * Show the vehicles catalog, active vehicles first, with how many requisitions use each one, the services that are
-     * close or overdue and how many of its articles are broken or lost.
+     * close or overdue and how many of its articles are broken or missing.
      */
     public function index(): Response
     {
@@ -24,13 +24,13 @@ class VehicleController extends Controller
             'vehicles' => Vehicle::query()
                 ->select(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter', 'is_active'])
                 ->with(Vehicle::ServiceRelations)
-                ->withCount(['maintenances', 'scheduledServices', 'itemEvents', 'items as unusable_items_count' => fn (Builder $query) => $query->whereIn('condition', EquipmentCondition::unusable())])
+                ->withCount(['maintenances', 'scheduledServices', 'items', 'itemEvents', 'items as items_to_replace_count' => fn (Builder $query) => $query->whereIn('status', VehicleItemStatus::unusable())])
                 ->withCount(['requisitionItems as requisitions_count' => fn (Builder $query) => $query->select(DB::raw('count(distinct requisition_id)'))])
                 ->orderByDesc('is_active')
                 ->orderBy('model')
                 ->get()
                 ->map(fn (Vehicle $vehicle): array => [
-                    ...$vehicle->only(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter', 'is_active', 'requisitions_count', 'maintenances_count', 'scheduled_services_count', 'item_events_count', 'unusable_items_count']),
+                    ...$vehicle->only(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter', 'is_active', 'requisitions_count', 'maintenances_count', 'scheduled_services_count', 'items_count', 'item_events_count', 'items_to_replace_count']),
                     'service_warnings' => $vehicle->is_active ? $vehicle->serviceWarnings() : [],
                 ]),
         ]);

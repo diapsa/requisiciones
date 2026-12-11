@@ -2,7 +2,7 @@
 
 namespace Database\Factories;
 
-use App\Enums\EquipmentCondition;
+use App\Enums\VehicleItemStatus;
 use App\Models\Vehicle;
 use App\Models\VehicleItem;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -22,8 +22,7 @@ class VehicleItemFactory extends Factory
         return [
             'vehicle_id' => Vehicle::factory(),
             'name' => fake()->randomElement(['Extintor', 'Gato', 'Llave de cruz', 'Botiquín']),
-            'quantity' => 1,
-            'condition' => EquipmentCondition::Good,
+            'status' => VehicleItemStatus::Good,
         ];
     }
 }

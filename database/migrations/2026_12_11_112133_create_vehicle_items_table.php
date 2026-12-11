@@ -29,9 +29,9 @@ return new class extends Migration
             $table->id();
             $table->foreignId('vehicle_id')->constrained()->cascadeOnDelete();
             $table->string('name', 150);
-            $table->unsignedSmallInteger('quantity')->default(1);
+            $table->unsignedSmallInteger('number')->nullable();
             $table->string('serial_number', 60)->nullable();
-            $table->string('condition', 20);
+            $table->string('status', 20);
             $table->text('comments')->nullable();
             $table->timestamps();
             $table->softDeletes();
@@ -42,10 +42,9 @@ return new class extends Migration
             $table->foreignId('vehicle_inspection_id')->constrained()->cascadeOnDelete();
             $table->foreignId('vehicle_item_id')->constrained()->cascadeOnDelete();
             $table->string('name', 150);
-            $table->unsignedSmallInteger('quantity');
-            $table->string('departure_condition', 20);
+            $table->string('departure_status', 20);
             $table->text('departure_comment')->nullable();
-            $table->string('arrival_condition', 20)->nullable();
+            $table->string('arrival_status', 20)->nullable();
             $table->text('arrival_comment')->nullable();
             $table->timestamps();
             $table->unique(['vehicle_inspection_id', 'vehicle_item_id']);
@@ -96,7 +95,7 @@ return new class extends Migration
                 DB::table('vehicle_items')->insert([
                     'vehicle_id' => $vehicleId,
                     'name' => $name,
-                    'condition' => $results->get($checkPoint) === 'needs_attention' ? 'missing' : 'good',
+                    'status' => $results->get($checkPoint) === 'needs_attention' ? 'missing' : 'good',
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);

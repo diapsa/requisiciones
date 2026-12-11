@@ -3,7 +3,7 @@
 namespace App\Enums;
 
 /**
- * The state of an equipment, of one of the articles it includes or of something a vehicle carries.
+ * The state of an equipment or of one of the articles it includes.
  */
 enum EquipmentCondition: string
 {
