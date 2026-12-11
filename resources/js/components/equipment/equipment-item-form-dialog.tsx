@@ -49,10 +49,12 @@ export function EquipmentItemFormDialog({
     const [condition, setCondition] = useState<string>(
         item?.condition ?? 'good',
     );
-    const [quantity, setQuantity] = useState(String(item?.quantity ?? 1));
+    const [serialNumber, setSerialNumber] = useState(item?.serial_number ?? '');
     const needsReason =
         item !== undefined &&
-        (condition !== item.condition || Number(quantity) !== item.quantity);
+        (condition !== item.condition ||
+            (item.serial_number !== null &&
+                serialNumber.trim() !== item.serial_number));
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -105,24 +107,21 @@ export function EquipmentItemFormDialog({
                                     </div>
                                     <LabelledInput
                                         {...field}
-                                        name="quantity"
-                                        label="Cantidad"
-                                        type="number"
-                                        inputMode="numeric"
-                                        min={1}
-                                        max={9999}
-                                        step={1}
+                                        name="serial_number"
+                                        label="Número de serie"
+                                        hint="Una pieza por artículo. Si no trae serie, ponle una etiqueta con un número propio."
+                                        maxLength={60}
                                         required
-                                        value={quantity}
+                                        value={serialNumber}
                                         onChange={(event) =>
-                                            setQuantity(event.target.value)
+                                            setSerialNumber(event.target.value)
                                         }
-                                        error={errors.quantity}
+                                        error={errors.serial_number}
                                     />
                                     <LabelledSelect
                                         {...field}
                                         name="condition"
-                                        label="Condición"
+                                        label="Estado"
                                         options={options.conditions}
                                         defaultValue={condition}
                                         onChange={setCondition}
@@ -174,19 +173,6 @@ export function EquipmentItemFormDialog({
                                         defaultValue={item?.model ?? ''}
                                         error={errors.model}
                                     />
-                                    <div className="sm:col-span-2">
-                                        <LabelledInput
-                                            {...field}
-                                            name="serial_number"
-                                            label="Número de serie"
-                                            optional
-                                            maxLength={60}
-                                            defaultValue={
-                                                item?.serial_number ?? ''
-                                            }
-                                            error={errors.serial_number}
-                                        />
-                                    </div>
                                     <div className="grid gap-2 sm:col-span-2">
                                         <Label htmlFor="equipment-item-comments">
                                             Comentarios{' '}

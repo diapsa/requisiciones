@@ -56,7 +56,7 @@ class HandOutEquipment
                 ->map(fn (EquipmentItem $item): array => [
                     'equipment_item_id' => $item->id,
                     'name' => $item->name,
-                    'quantity' => $item->quantity,
+                    'serial_number' => $item->serial_number,
                     'condition_out' => $item->condition,
                 ]));
 

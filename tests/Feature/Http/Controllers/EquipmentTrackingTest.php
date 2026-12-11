@@ -60,7 +60,7 @@ class EquipmentTrackingTest extends TestCase
                 ->where('events.0.item_name', 'Batería')
                 ->where('events.0.user', 'Ana Ruiz')
                 ->where('events.0.reason', 'No está en la caja fuerte.')
-                ->where('events.0.changes', [['field' => 'Condición', 'from' => 'Buena', 'to' => 'Falta']]));
+                ->where('events.0.changes', [['field' => 'Estado', 'from' => 'Bueno', 'to' => 'Falta']]));
     }
 
     public function test_saving_an_article_without_changes_adds_nothing_to_the_history(): void
@@ -72,16 +72,29 @@ class EquipmentTrackingTest extends TestCase
         $this->assertDatabaseCount('equipment_events', 0);
     }
 
-    public function test_changing_the_condition_or_the_quantity_of_an_article_needs_a_reason(): void
+    public function test_changing_the_condition_or_the_serial_number_of_an_article_needs_a_reason(): void
     {
+        $serialNumber = $this->battery->serial_number;
+
         $this->actingAs($this->coordinator)
             ->put(route('equipment.items.update', [$this->equipment, $this->battery]), $this->batteryPayload(['condition' => 'fair']))
             ->assertSessionHasErrors(['reason' => 'Explica por qué lo cambias.']);
-        $this->put(route('equipment.items.update', [$this->equipment, $this->battery]), $this->batteryPayload(['quantity' => 4]))
+        $this->put(route('equipment.items.update', [$this->equipment, $this->battery]), $this->batteryPayload(['serial_number' => 'BT-9999']))
             ->assertSessionHasErrors('reason');
 
         $this->assertSame(EquipmentCondition::Good, $this->battery->refresh()->condition);
-        $this->assertSame(1, $this->battery->quantity);
+        $this->assertSame($serialNumber, $this->battery->serial_number);
+    }
+
+    public function test_writing_down_the_serial_number_an_article_did_not_have_needs_no_reason(): void
+    {
+        $this->battery->update(['serial_number' => null]);
+
+        $this->actingAs($this->coordinator)
+            ->put(route('equipment.items.update', [$this->equipment, $this->battery]), $this->batteryPayload(['serial_number' => 'BT-0021']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('BT-0021', $this->battery->refresh()->serial_number);
     }
 
     public function test_changing_the_condition_of_an_equipment_or_deactivating_it_needs_a_reason(): void
@@ -297,7 +310,7 @@ class EquipmentTrackingTest extends TestCase
         $event = EquipmentEvent::query()->sole();
         $this->assertSame(EquipmentEventType::Replaced, $event->type);
         $this->assertEqualsCanonicalizing([
-            ['field' => 'Condición', 'from' => 'Falta', 'to' => 'Buena'],
+            ['field' => 'Estado', 'from' => 'Falta', 'to' => 'Bueno'],
             ['field' => 'Número de serie', 'from' => 'VIEJA', 'to' => 'NUEVA'],
         ], $event->changes);
     }
@@ -387,7 +400,6 @@ class EquipmentTrackingTest extends TestCase
         $loan->items()->create([
             'equipment_item_id' => $this->battery->id,
             'name' => 'Batería',
-            'quantity' => 1,
             'condition_out' => EquipmentCondition::Good,
         ]);
 
@@ -401,7 +413,7 @@ class EquipmentTrackingTest extends TestCase
     private function batteryPayload(array $overrides = []): array
     {
         return [
-            ...$this->battery->only(['name', 'quantity', 'business_unit_id']),
+            ...$this->battery->only(['name', 'serial_number', 'business_unit_id']),
             'place' => $this->battery->place->value,
             'condition' => 'good',
             ...$overrides,

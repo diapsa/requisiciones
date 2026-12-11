@@ -147,9 +147,9 @@ class GenerateDocumentPdfTest extends TestCase
         $handedOut = EquipmentLoan::factory()->out()->for($requisition)
             ->for(Equipment::factory()->create(['name' => 'Medidor de espesores', 'serial_number' => 'ME-77']))
             ->create(['returned_at' => now(), 'return_condition' => EquipmentCondition::Good]);
-        $handedOut->items()->create(['name' => 'Palpador', 'quantity' => 2, 'condition_out' => EquipmentCondition::Good, 'was_received' => true, 'condition_in' => EquipmentCondition::Poor, 'comment' => 'Cable pelado']);
+        $handedOut->items()->create(['name' => 'Palpador', 'serial_number' => 'PL-3301', 'condition_out' => EquipmentCondition::Good, 'was_received' => true, 'condition_in' => EquipmentCondition::Poor, 'comment' => 'Cable pelado']);
         $requested = Equipment::factory()->create(['name' => 'Equipo de ultrasonido']);
-        EquipmentItem::factory()->for($requested)->create(['name' => 'Bloque de calibración', 'quantity' => 3]);
+        EquipmentItem::factory()->for($requested)->create(['name' => 'Bloque de calibración']);
         EquipmentLoan::factory()->for($requisition)->for($requested)->create();
         $export = DocumentExport::factory()->for($requisition, 'exportable')->create();
 
@@ -161,6 +161,7 @@ class GenerateDocumentPdfTest extends TestCase
             'ME-77',
             'Artículos que se llevó',
             'Palpador',
+            'PL-3301',
             '<td>Sí</td>',
             'Cable pelado',
             'Equipo de ultrasonido',
@@ -168,6 +169,7 @@ class GenerateDocumentPdfTest extends TestCase
             'Artículos que incluye',
             'Bloque de calibración',
         ]);
+        Pdf::assertDontSee('—');
     }
 
     public function test_the_requisition_pdf_says_who_cancelled_it_and_why(): void
@@ -184,6 +186,30 @@ class GenerateDocumentPdfTest extends TestCase
         GenerateDocumentPdf::dispatchSync($export);
 
         Pdf::assertSee(['Laura Castillo', 'Motivo de la cancelación', 'El cliente pospuso la visita.']);
+    }
+
+    public function test_the_signature_is_printed_only_once_the_person_sent_it(): void
+    {
+        Pdf::fake();
+        Storage::fake(User::SignatureDisk);
+        $requester = User::factory()->create([
+            'name' => 'Jorge Solicitante',
+            'signature_path' => UploadedFile::fake()->image('firma.png')->store('signatures', User::SignatureDisk),
+        ]);
+        $draft = Requisition::factory()->for($requester, 'requester')->create(['submitted_at' => null]);
+        $sent = Requisition::factory()->for($requester, 'requester')->create(['submitted_at' => now()]);
+
+        $draftExport = DocumentExport::factory()->for($draft, 'exportable')->create();
+        $sentExport = DocumentExport::factory()->for($sent, 'exportable')->create();
+
+        GenerateDocumentPdf::dispatchSync($draftExport);
+        GenerateDocumentPdf::dispatchSync($sentExport);
+
+        Pdf::assertSaved(fn ($pdf, string $path): bool => $path === $draftExport->refresh()->path
+            && ! str_contains($pdf->html, 'Firma de Jorge Solicitante'));
+        Pdf::assertSaved(fn ($pdf, string $path): bool => $path === $sentExport->refresh()->path
+            && str_contains($pdf->html, '<img src="data:image/png;base64,')
+            && str_contains($pdf->html, 'Firma de Jorge Solicitante'));
     }
 
     public function test_generates_the_expense_report_pdf_with_its_expenses(): void

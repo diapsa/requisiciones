@@ -23,8 +23,7 @@ class TrackEquipment
     private const array FieldLabels = [
         'name' => 'Nombre',
         'description' => 'Descripción',
-        'quantity' => 'Cantidad',
-        'condition' => 'Condición',
+        'condition' => 'Estado',
         'is_active' => 'Activo',
         'business_unit_id' => 'Ciudad',
         'place' => 'Lugar',

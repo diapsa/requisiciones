@@ -33,7 +33,7 @@ export function PendingDepositsList({
                         >
                             <div className="grid min-w-0 gap-0.5">
                                 <p className="truncate font-semibold">
-                                    {deposit.requester ?? '—'}
+                                    {deposit.requester}
                                 </p>
                                 <p className="truncate font-mono text-xs text-muted-foreground">
                                     {deposit.number}

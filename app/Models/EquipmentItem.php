@@ -14,17 +14,17 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
- * One of the articles an equipment includes: a battery, a charger, a sensor... Each one has its own place. One that is
- * taken out of the equipment is kept as soft-deleted, so its history stays.
+ * One piece of what an equipment includes: a battery, a charger, a sensor... Each one has its own serial number and
+ * place. One that is taken out of the equipment is kept as soft-deleted, so its history stays.
  *
  * @property int $id
  * @property int $equipment_id
  * @property string $name
- * @property int $quantity
+ * @property string|null $serial_number Required when it is saved; null only for pieces registered before it was.
  * @property EquipmentPlace $place
  * @property EquipmentCondition $condition
  */
-#[Fillable(['name', 'serial_number', 'brand', 'model', 'quantity', 'business_unit_id', 'place', 'condition', 'comments'])]
+#[Fillable(['name', 'serial_number', 'brand', 'model', 'business_unit_id', 'place', 'condition', 'comments'])]
 class EquipmentItem extends Model
 {
     /** @use HasFactory<EquipmentItemFactory> */
@@ -34,7 +34,6 @@ class EquipmentItem extends Model
     protected function casts(): array
     {
         return [
-            'quantity' => 'integer',
             'place' => EquipmentPlace::class,
             'condition' => EquipmentCondition::class,
         ];

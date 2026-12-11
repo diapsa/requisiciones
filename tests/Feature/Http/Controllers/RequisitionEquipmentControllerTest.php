@@ -19,7 +19,7 @@ use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 /**
- * The equipment of a trip: the requester asks for it, whoever looks after it hands it out and receives it.
+ * The equipment of a trip: whoever looks after it assigns it, hands it out and receives it.
  */
 class RequisitionEquipmentControllerTest extends TestCase
 {
@@ -44,12 +44,12 @@ class RequisitionEquipmentControllerTest extends TestCase
         $this->equipment = Equipment::factory()->create();
     }
 
-    public function test_the_requester_chooses_the_equipment_of_the_trip(): void
+    public function test_whoever_looks_after_the_equipment_assigns_it_to_the_trip(): void
     {
         $dropped = EquipmentLoan::factory()->for($this->requisition)->create();
         $alreadyOut = EquipmentLoan::factory()->for($this->requisition)->out()->create();
 
-        $this->actingAs($this->requester)
+        $this->actingAs($this->coordinator)
             ->put(route('requisitions.equipment.update', $this->requisition), ['equipment' => [$this->equipment->id]])
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('requisitions.show', $this->requisition))
@@ -66,7 +66,7 @@ class RequisitionEquipmentControllerTest extends TestCase
     {
         $loan = EquipmentLoan::factory()->for($this->requisition)->for($this->equipment)->create();
 
-        $this->actingAs($this->requester)
+        $this->actingAs($this->coordinator)
             ->put(route('requisitions.equipment.update', $this->requisition), ['equipment' => [$this->equipment->id]])
             ->assertSessionHasNoErrors();
 
@@ -82,7 +82,7 @@ class RequisitionEquipmentControllerTest extends TestCase
     {
         $this->equipment->update($attributes);
 
-        $this->actingAs($this->requester)
+        $this->actingAs($this->coordinator)
             ->put(route('requisitions.equipment.update', $this->requisition), ['equipment' => [$this->equipment->id]])
             ->assertSessionHasErrors(['equipment' => 'UP15000 no está disponible.']);
 
@@ -100,25 +100,36 @@ class RequisitionEquipmentControllerTest extends TestCase
         ];
     }
 
-    public function test_whoever_looks_after_the_equipment_does_not_choose_it_for_the_requester(): void
+    public function test_the_requester_does_not_choose_the_equipment(): void
     {
-        $this->actingAs($this->coordinator)
+        $this->actingAs($this->requester)
             ->put(route('requisitions.equipment.update', $this->requisition), ['equipment' => [$this->equipment->id]])
             ->assertForbidden();
 
         $this->assertDatabaseCount('equipment_loans', 0);
     }
 
+    public function test_the_equipment_is_assigned_from_the_draft_and_on_the_own_trip(): void
+    {
+        $draft = Requisition::factory()->for($this->coordinator, 'requester')->create(['status' => RequisitionStatus::Draft]);
+
+        $this->actingAs($this->coordinator)
+            ->put(route('requisitions.equipment.update', $draft), ['equipment' => [$this->equipment->id]])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame([$this->equipment->id], $draft->equipmentLoans()->pluck('equipment_id')->all());
+    }
+
     public function test_a_finished_requisition_does_not_accept_equipment(): void
     {
         $this->requisition->update(['status' => RequisitionStatus::Closed]);
 
-        $this->actingAs($this->requester)
+        $this->actingAs($this->coordinator)
             ->put(route('requisitions.equipment.update', $this->requisition), ['equipment' => [$this->equipment->id]])
             ->assertForbidden();
     }
 
-    public function test_the_requester_sees_which_sent_trips_have_each_equipment_occupied(): void
+    public function test_whoever_assigns_sees_which_sent_trips_have_each_equipment_occupied(): void
     {
         $lastDay = $this->requisition->ends_on;
         $sent = Requisition::factory()->create(['status' => RequisitionStatus::Submitted, 'starts_on' => $lastDay, 'ends_on' => $lastDay]);
@@ -127,7 +138,7 @@ class RequisitionEquipmentControllerTest extends TestCase
         EquipmentLoan::factory()->for($this->equipment)->for($draft)->create();
         EquipmentLoan::factory()->for($this->equipment)->out()->create(['returned_at' => now()]);
 
-        $this->actingAs($this->requester)
+        $this->actingAs($this->coordinator)
             ->get(route('requisitions.show', $this->requisition))
             ->assertInertia(fn (Assert $page) => $page
                 ->has('equipmentOptions', 1)
@@ -135,7 +146,7 @@ class RequisitionEquipmentControllerTest extends TestCase
                 ->where('equipmentOptions.0.bookings.0.number', $sent->number)
                 ->where('equipmentOptions.0.bookings.0.is_overdue', false));
 
-        $this->actingAs($this->coordinator)
+        $this->actingAs($this->requester)
             ->get(route('requisitions.show', $this->requisition))
             ->assertInertia(fn (Assert $page) => $page->where('equipmentOptions', null));
     }
@@ -143,7 +154,7 @@ class RequisitionEquipmentControllerTest extends TestCase
     public function test_the_equipment_leaves_with_the_checked_articles_and_the_catalog_keeps_how_they_are(): void
     {
         $loan = EquipmentLoan::factory()->for($this->requisition)->for($this->equipment)->create();
-        $taken = EquipmentItem::factory()->for($this->equipment)->create(['name' => 'Batería', 'quantity' => 2]);
+        $taken = EquipmentItem::factory()->for($this->equipment)->create(['name' => 'Batería', 'serial_number' => 'BT-0021']);
         $left = EquipmentItem::factory()->for($this->equipment)->create();
 
         $this->actingAs($this->coordinator)
@@ -165,7 +176,7 @@ class RequisitionEquipmentControllerTest extends TestCase
         $this->assertSame(EquipmentCondition::Fair, $this->equipment->refresh()->condition);
         $item = $loan->items()->sole();
         $this->assertSame('Batería', $item->name);
-        $this->assertSame(2, $item->quantity);
+        $this->assertSame('BT-0021', $item->serial_number);
         $this->assertSame(EquipmentCondition::Fair, $item->condition_out);
         $this->assertSame(EquipmentCondition::Fair, $taken->refresh()->condition);
         $this->assertSame(EquipmentCondition::Missing, $left->refresh()->condition);
@@ -262,8 +273,8 @@ class RequisitionEquipmentControllerTest extends TestCase
         $battery = EquipmentItem::factory()->for($this->equipment)->create();
         $cable = EquipmentItem::factory()->for($this->equipment)->create();
         $loan = EquipmentLoan::factory()->for($this->requisition)->for($this->equipment)->out()->create();
-        $loanBattery = $loan->items()->create(['equipment_item_id' => $battery->id, 'name' => 'Batería', 'quantity' => 1, 'condition_out' => 'good']);
-        $loanCable = $loan->items()->create(['equipment_item_id' => $cable->id, 'name' => 'Cable', 'quantity' => 1, 'condition_out' => 'good']);
+        $loanBattery = $loan->items()->create(['equipment_item_id' => $battery->id, 'name' => 'Batería', 'condition_out' => 'good']);
+        $loanCable = $loan->items()->create(['equipment_item_id' => $cable->id, 'name' => 'Cable', 'condition_out' => 'good']);
 
         $this->actingAs($this->coordinator)
             ->post(route('equipment-loans.return.store', $loan), [
@@ -310,8 +321,8 @@ class RequisitionEquipmentControllerTest extends TestCase
     public function test_every_article_is_reviewed_and_what_comes_back_wrong_is_explained(): void
     {
         $loan = EquipmentLoan::factory()->for($this->requisition)->for($this->equipment)->out()->create();
-        $unanswered = $loan->items()->create(['name' => 'Batería', 'quantity' => 1, 'condition_out' => 'good']);
-        $missing = $loan->items()->create(['name' => 'Cable', 'quantity' => 1, 'condition_out' => 'good']);
+        $unanswered = $loan->items()->create(['name' => 'Batería', 'condition_out' => 'good']);
+        $missing = $loan->items()->create(['name' => 'Cable', 'condition_out' => 'good']);
 
         $this->actingAs($this->coordinator)
             ->post(route('equipment-loans.return.store', $loan), [

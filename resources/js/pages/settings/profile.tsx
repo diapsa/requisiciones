@@ -1,6 +1,7 @@
-import { Form, Head, usePage } from '@inertiajs/react';
+import { Form, Head, router, usePage } from '@inertiajs/react';
 import { Link } from '@inertiajs/react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
+import SignatureController from '@/actions/App/Http/Controllers/Settings/SignatureController';
 import DeleteUser from '@/components/delete-user';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
@@ -18,9 +19,12 @@ type PageProps = {
 export default function Profile({
     mustVerifyEmail,
     status,
+    signatureVersion,
 }: {
     mustVerifyEmail: boolean;
     status?: string;
+    /** Changes with each new signature, so the preview never shows the previous one; null without one. */
+    signatureVersion: string | null;
 }) {
     const { auth } = usePage<PageProps>().props;
 
@@ -123,8 +127,88 @@ export default function Profile({
                 </Form>
             </div>
 
+            <SignatureSettings version={signatureVersion} />
+
             <DeleteUser />
         </>
+    );
+}
+
+/**
+ * The image of the signature that the PDF prints once the user sends or authorizes.
+ */
+function SignatureSettings({ version }: { version: string | null }) {
+    return (
+        <div className="space-y-6">
+            <Heading
+                variant="small"
+                title="Firma"
+                description="Se imprime en el PDF de las requisiciones y comprobaciones que envías o autorizas."
+            />
+
+            <div className="flex h-28 items-center justify-center rounded-md border bg-white p-3">
+                {version ? (
+                    <img
+                        src={`${SignatureController.show.url()}?v=${version}`}
+                        alt="Tu firma"
+                        className="max-h-full max-w-full object-contain"
+                    />
+                ) : (
+                    <p className="text-sm text-neutral-500">
+                        Todavía no subes tu firma.
+                    </p>
+                )}
+            </div>
+
+            <Form
+                {...SignatureController.update.form()}
+                options={{ preserveScroll: true }}
+                resetOnSuccess
+                className="space-y-4"
+            >
+                {({ processing, errors }) => (
+                    <>
+                        <div className="grid gap-2">
+                            <Label htmlFor="signature">
+                                {version ? 'Cambiar firma' : 'Subir firma'}
+                            </Label>
+                            <Input
+                                id="signature"
+                                name="signature"
+                                type="file"
+                                accept=".png,.jpg,.jpeg"
+                                required
+                                disabled={processing}
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                PNG con fondo transparente o blanco, de hasta 2
+                                MB.
+                            </p>
+                            <InputError message={errors.signature} />
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-3">
+                            <Button disabled={processing}>Guardar firma</Button>
+                            {version && (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    disabled={processing}
+                                    onClick={() =>
+                                        router.delete(
+                                            SignatureController.destroy.url(),
+                                            { preserveScroll: true },
+                                        )
+                                    }
+                                >
+                                    Quitar firma
+                                </Button>
+                            )}
+                        </div>
+                    </>
+                )}
+            </Form>
+        </div>
     );
 }
 

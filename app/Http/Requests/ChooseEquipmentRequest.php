@@ -6,7 +6,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * The requester chooses the equipment the trip takes.
+ * Whoever looks after the equipment assigns the one the trip takes.
  */
 class ChooseEquipmentRequest extends FormRequest
 {

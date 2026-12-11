@@ -158,7 +158,7 @@ export default function EquipmentShow({
                             <Detail label="Número de serie">
                                 {equipment.serial_number}
                             </Detail>
-                            <Detail label="Condición">
+                            <Detail label="Estado">
                                 <ConditionBadge
                                     condition={equipment.condition}
                                     label={equipment.condition_label}
@@ -312,14 +312,16 @@ function ArticleRow({
 
     return (
         <li className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3 text-sm">
-            <span className="w-8 shrink-0 text-right font-medium text-muted-foreground tabular-nums">
-                {item.quantity}
-            </span>
             <div className="grid min-w-40 flex-1 gap-0.5">
                 <p className="font-medium wrap-anywhere">{item.name}</p>
                 <p className="wrap-anywhere text-muted-foreground">
                     {details.join(' · ')}
                 </p>
+                {!item.serial_number && (
+                    <p className="text-amber-700 dark:text-amber-400">
+                        Falta capturar su número de serie.
+                    </p>
+                )}
                 {item.comments && (
                     <p className="wrap-anywhere whitespace-pre-line text-muted-foreground">
                         {item.comments}
@@ -400,13 +402,13 @@ function LoanRow({ loan }: { loan: EquipmentTrip }) {
 }
 
 /**
- * A label with its value, or a dash when there is none.
+ * A label with its value, empty when there is none.
  */
 function Detail({ label, children }: { label: string; children?: ReactNode }) {
     return (
         <div className="grid content-start gap-0.5">
             <dt className="text-muted-foreground">{label}</dt>
-            <dd className="font-medium wrap-anywhere">{children || '—'}</dd>
+            <dd className="font-medium wrap-anywhere">{children}</dd>
         </div>
     );
 }

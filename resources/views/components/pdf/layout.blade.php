@@ -163,6 +163,11 @@
             color: #ffffff;
         }
 
+        /* Short sections that would read badly split: the title stays with its content. */
+        .keep-together {
+            page-break-inside: avoid;
+        }
+
         .muted {
             color: var(--muted);
         }
@@ -265,7 +270,7 @@
             margin: 1px 0 0;
         }
 
-        /* Room to sign by hand over the line, with who authorized in the system underneath. */
+        /* Who sent and who authorized in the system, with the image of their signature over the line when they have one. */
         .signatures {
             display: grid;
             gap: 24px;
@@ -278,8 +283,19 @@
         }
 
         .signature-space {
-            height: 46px;
             border-bottom: 1px solid var(--text);
+        }
+
+        .signature-space.with-image {
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            height: 64px;
+        }
+
+        .signature-space img {
+            max-width: 85%;
+            max-height: 62px;
         }
 
         .signature-name {
@@ -300,13 +316,15 @@
             color: var(--muted);
         }
 
-        /* The vehicle check starts on its own page, as an annex of the requisition. */
-        .annex {
-            page-break-before: always;
+        /* A title never stays alone at the bottom of a page: it goes on with what it heads. */
+        .section h2 {
+            break-after: avoid;
+            page-break-after: avoid;
         }
 
-        .annex > h2 {
-            margin-top: 0;
+        /* The summary of an annex stays whole under its title; its table can go on in the next page. */
+        .annex > .form-grid {
+            page-break-inside: avoid;
         }
 
         /* Each equipment of the trip, kept whole on one page when it fits. */

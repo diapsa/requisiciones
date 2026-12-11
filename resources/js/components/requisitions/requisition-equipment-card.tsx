@@ -75,7 +75,7 @@ export function RequisitionEquipmentCard({
                     >
                         <Pencil />
                         {loans.length === 0
-                            ? 'Elegir equipos'
+                            ? 'Asignar equipos'
                             : 'Cambiar equipos'}
                     </Button>
                 )}
@@ -83,8 +83,8 @@ export function RequisitionEquipmentCard({
             <CardContent>
                 {loans.length === 0 ? (
                     <p className="text-sm text-muted-foreground">
-                        Si vas a llevar equipos de trabajo, elígelos para que te
-                        los entreguen.
+                        Asigna los equipos de trabajo que se lleva{' '}
+                        {requester ?? 'quien solicitó el viaje'}.
                     </p>
                 ) : (
                     <ul className="grid gap-3">

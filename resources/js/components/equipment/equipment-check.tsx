@@ -109,14 +109,14 @@ export function ArticleCheck({
 }
 
 /**
- * "2 × Batería", or just "Batería" when there is one.
+ * "Batería · Serie BT-0021", or just "Batería" while its serial number has not been written down.
  */
 export function articleLabel({
     name,
-    quantity,
+    serial_number,
 }: {
     name: string;
-    quantity: number;
+    serial_number: string | null;
 }): string {
-    return quantity > 1 ? `${quantity} × ${name}` : name;
+    return serial_number ? `${name} · Serie ${serial_number}` : name;
 }

@@ -144,12 +144,12 @@
         </div>
     @endif
 
-    <x-pdf.card title="Firmas">
+    <x-pdf.card title="Firmas" keep-together>
         <x-pdf.signatures :signatures="$signatures" />
     </x-pdf.card>
 
     @if ($showHistory)
-        <x-pdf.card title="Historial de autorizaciones">
+        <x-pdf.card keep-together title="Historial de autorizaciones">
             <x-pdf.timeline :approvals="$requisition->approvals" />
         </x-pdf.card>
     @endif
@@ -280,7 +280,7 @@
                         <div><dt>Estado al salir</dt><dd>{{ $loan['departure_condition'] }}</dd></div>
                         <div><dt>Confirmó lo recibido</dt><dd>{{ $loan['confirmed_at']?->format('d/m/Y H:i') ?? match (true) { $loan['handed_out'] === null => '', $loan['returned'] !== null => 'No lo confirmó', default => 'Pendiente' } }}</dd></div>
                         <div><dt>Devuelto</dt><dd>{{ $loan['returned'] }}</dd></div>
-                        <div><dt>Estado al regresar</dt><dd>{{ $loan['return_condition'] }}</dd></div>
+                        <div style="grid-column: span 2;"><dt>Estado al regresar</dt><dd>{{ $loan['return_condition'] }}</dd></div>
                         @if ($loan['confirmation_notes'])
                             <div class="wide"><dt>Notas al recibirlo</dt><dd style="font-weight: 400;">{{ $loan['confirmation_notes'] }}</dd></div>
                         @endif
@@ -293,7 +293,7 @@
                             <thead>
                                 <tr>
                                     <th>{{ $loan['handed_out'] === null ? 'Artículos que incluye' : 'Artículos que se llevó' }}</th>
-                                    <th class="num" style="width: 9%;">Cantidad</th>
+                                    <th style="width: 14%;">Número de serie</th>
                                     <th style="width: 13%;">Al salir</th>
                                     <th style="width: 11%;">Lo recibió</th>
                                     <th style="width: 13%;">Al regresar</th>
@@ -304,7 +304,7 @@
                                 @foreach ($loan['articles'] as $article)
                                     <tr>
                                         <td>{{ $article['name'] }}</td>
-                                        <td class="num">{{ $article['quantity'] }}</td>
+                                        <td>{{ $article['serial_number'] }}</td>
                                         <td>{{ $article['departure'] }}</td>
                                         <td>{{ $article['received'] }}</td>
                                         <td>{{ $article['arrival'] }}</td>

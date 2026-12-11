@@ -73,6 +73,7 @@ erDiagram
         bigint id PK
         varchar name
         varchar email UK
+        varchar signature_path
         bigint coordinator_id FK
     }
     bank_accounts {
@@ -305,7 +306,6 @@ erDiagram
         varchar serial_number
         varchar brand
         varchar model
-        smallint quantity
         bigint business_unit_id FK
         varchar place
         varchar condition
@@ -331,7 +331,7 @@ erDiagram
         bigint equipment_loan_id FK
         bigint equipment_item_id FK
         varchar name
-        smallint quantity
+        varchar serial_number
         varchar condition_out
         boolean was_received
         varchar condition_in
@@ -370,6 +370,7 @@ Tabla de Laravel; se le agrega `coordinator_id`.
 | id             | bigint unsigned, PK               |                                                                                                    |                      |
 | name           | varchar(255)                      | Nombre completo                                                                                    | Solicitante          |
 | email          | varchar(255), único               | Correo para iniciar sesión                                                                         |                      |
+| signature_path | varchar(255), nulo                | Imagen de su firma en el disco privado; se imprime en el PDF cuando envía o autoriza               |                      |
 | coordinator_id | bigint unsigned, FK → users, nulo | **Sin uso**: cualquier coordinador autoriza, basta con el rol. Pendiente de eliminar con el senior | Autoriza coordinador |
 
 ### bank_accounts
@@ -775,22 +776,21 @@ Los equipos de trabajo (ver [reglas](reglas-de-negocio.md#equipos)). **Origen**:
 
 ### equipment_items
 
-Los artículos que incluye cada equipo. Los que se dan de baja se conservan con `deleted_at` (soft delete). **Origen**: los renglones debajo de cada equipo en el mismo Excel.
+Los artículos que incluye cada equipo, una pieza por renglón. Los que se dan de baja se conservan con `deleted_at` (soft delete). **Origen**: los renglones debajo de cada equipo en el mismo Excel.
 
-| Campo            | Tipo                                 | Descripción                                | Origen       |
-| ---------------- | ------------------------------------ | ------------------------------------------ | ------------ |
-| id               | bigint unsigned, PK                  |                                            | No. artículo |
-| equipment_id     | bigint unsigned, FK → equipment      | Equipo                                     |              |
-| name             | varchar(150)                         | Qué artículo es                            | Descripción  |
-| serial_number    | varchar(60), nulo                    | Número de serie                            | N° de serie  |
-| brand            | varchar(100), nulo                   | Marca                                      | Marca        |
-| model            | varchar(100), nulo                   | Modelo                                     | Modelo       |
-| quantity         | smallint unsigned, por defecto 1     | Cuántos son                                | Cantidad     |
-| business_unit_id | bigint unsigned, FK → business_units | Ciudad donde se guarda                     | Departamento |
-| place            | varchar(20)                          | `safe`, `office` o `case`                  | Lugar        |
-| condition        | varchar(20)                          | `good`, `fair`, `poor` o `missing` (falta) | Condición    |
-| comments         | text, nulo                           | Comentarios                                | Comentarios  |
-| deleted_at       | timestamp, nulo                      | Cuándo se dio de baja                      |              |
+| Campo            | Tipo                                 | Descripción                                                                      | Origen       |
+| ---------------- | ------------------------------------ | -------------------------------------------------------------------------------- | ------------ |
+| id               | bigint unsigned, PK                  |                                                                                  | No. artículo |
+| equipment_id     | bigint unsigned, FK → equipment      | Equipo                                                                           |              |
+| name             | varchar(150)                         | Qué artículo es                                                                  | Descripción  |
+| serial_number    | varchar(60), nulo                    | Número de serie; obligatorio y único al guardar, vacío solo en piezas anteriores | N° de serie  |
+| brand            | varchar(100), nulo                   | Marca                                                                            | Marca        |
+| model            | varchar(100), nulo                   | Modelo                                                                           | Modelo       |
+| business_unit_id | bigint unsigned, FK → business_units | Ciudad donde se guarda                                                           | Departamento |
+| place            | varchar(20)                          | `safe`, `office` o `case`                                                        | Lugar        |
+| condition        | varchar(20)                          | `good`, `fair`, `poor` o `missing` (falta)                                       | Condición    |
+| comments         | text, nulo                           | Comentarios                                                                      | Comentarios  |
+| deleted_at       | timestamp, nulo                      | Cuándo se dio de baja                                                            |              |
 
 ### equipment_loans
 
@@ -813,7 +813,7 @@ Un equipo que pide una requisición, desde que se elige hasta que regresa. Índi
 
 ### equipment_loan_items
 
-Los artículos con los que salió el equipo. Guarda el nombre y la cantidad de ese momento, para que el historial no cambie si después se edita o se borra el artículo.
+Los artículos con los que salió el equipo. Guarda el nombre y el número de serie de ese momento, para que el historial no cambie si después se edita o se borra el artículo.
 
 | Campo             | Tipo                                        | Descripción                                                          |
 | ----------------- | ------------------------------------------- | -------------------------------------------------------------------- |
@@ -821,7 +821,7 @@ Los artículos con los que salió el equipo. Guarda el nombre y la cantidad de e
 | equipment_loan_id | bigint unsigned, FK → equipment_loans       | Salida                                                               |
 | equipment_item_id | bigint unsigned, FK → equipment_items, nulo | Artículo                                                             |
 | name              | varchar(150)                                | Qué artículo era                                                     |
-| quantity          | smallint unsigned                           | Cuántos salieron                                                     |
+| serial_number     | varchar(60), nulo                           | Número de serie de la pieza que salió                                |
 | condition_out     | varchar(20)                                 | Condición al salir                                                   |
 | was_received      | boolean, nulo                               | Si quien se lo llevó dice que lo recibió; vacío mientras no confirma |
 | condition_in      | varchar(20), nulo                           | Condición al regresar: `good`, `fair`, `poor` o `missing`            |

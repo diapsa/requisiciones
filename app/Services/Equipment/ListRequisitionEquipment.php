@@ -72,7 +72,7 @@ class ListRequisitionEquipment
                     'items' => $loan->items->sortBy('id')->values()->map(fn (EquipmentLoanItem $item): array => [
                         'id' => $item->id,
                         'name' => $item->name,
-                        'quantity' => $item->quantity,
+                        'serial_number' => $item->serial_number,
                         'condition_out' => $item->condition_out->value,
                         'condition_out_label' => $item->condition_out->label(),
                         'was_received' => $item->was_received,
@@ -124,7 +124,7 @@ class ListRequisitionEquipment
             ->map(fn (EquipmentItem $item): array => [
                 'id' => $item->id,
                 'name' => $item->name,
-                'quantity' => $item->quantity,
+                'serial_number' => $item->serial_number,
                 'city' => $item->businessUnit?->name,
                 'place' => $item->place->label(),
                 'condition' => $item->condition->value,
