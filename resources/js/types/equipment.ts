@@ -1,4 +1,5 @@
 import type { UserOption } from './catalogs';
+import type { Booking } from './requisitions';
 
 export type EquipmentStatus = 'available' | 'out' | 'unavailable';
 
@@ -34,6 +35,7 @@ export type EquipmentListItem = {
     status_label: string;
     /** Who has it out; null when it is not out. */
     holder: string | null;
+    bookings: Booking[];
 };
 
 /**
@@ -267,7 +269,7 @@ export type RequisitionEquipmentLoan = {
 };
 
 /**
- * An equipment the requester can choose, with the other trips that have it out or want it on the same days.
+ * An equipment the requester can choose, with the other trips that have it occupied.
  */
 export type RequisitionEquipmentOption = {
     id: number;
@@ -275,13 +277,7 @@ export type RequisitionEquipmentOption = {
     description: string;
     serial_number: string | null;
     city: string | null;
-    conflicts: {
-        number: string;
-        requester: string | null;
-        starts_on: string;
-        ends_on: string;
-        is_out: boolean;
-    }[];
+    bookings: Booking[];
 };
 
 /**

@@ -1,6 +1,6 @@
 import { Form } from '@inertiajs/react';
-import { TriangleAlert } from 'lucide-react';
 import { update } from '@/actions/App/Http/Controllers/RequisitionEquipmentController';
+import { BookingNotes } from '@/components/booking-notes';
 import { EquipmentIcon } from '@/components/equipment/equipment-icon';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -13,26 +13,29 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
-import { formatDateRange } from '@/lib/catalogs';
+import { blockingBooking } from '@/lib/bookings';
 import type {
     RequisitionEquipmentLoan,
     RequisitionEquipmentOption,
+    TripDates,
 } from '@/types';
 
 /**
- * The requester chooses the equipment of the trip. What another trip has or wants on the same days is a warning, not
- * a block; what already left cannot be unchecked.
+ * The requester chooses the equipment of the trip. What another trip has occupied on the same days cannot be checked;
+ * what already left cannot be unchecked.
  */
 export function ChooseEquipmentDialog({
     open,
     onOpenChange,
     requisitionId,
+    trip,
     options,
     loans,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     requisitionId: number;
+    trip: TripDates;
     options: RequisitionEquipmentOption[];
     loans: RequisitionEquipmentLoan[];
 }) {
@@ -71,6 +74,7 @@ export function ChooseEquipmentDialog({
                                         <EquipmentOptionRow
                                             key={option.id}
                                             option={option}
+                                            trip={trip}
                                             loan={loans.find(
                                                 ({ equipment }) =>
                                                     equipment.id === option.id,
@@ -105,15 +109,21 @@ export function ChooseEquipmentDialog({
 
 function EquipmentOptionRow({
     option,
+    trip,
     loan,
     disabled,
 }: {
     option: RequisitionEquipmentOption;
+    trip: TripDates;
     loan?: RequisitionEquipmentLoan;
     disabled: boolean;
 }) {
     const id = `choose-equipment-${option.id}`;
     const hasLeft = loan !== undefined && loan.status !== 'requested';
+    const isOccupied =
+        loan === undefined &&
+        blockingBooking(option.bookings, trip.starts_on, trip.ends_on) !==
+            undefined;
 
     return (
         <li>
@@ -126,10 +136,10 @@ function EquipmentOptionRow({
                     name="equipment[]"
                     value={String(option.id)}
                     defaultChecked={loan !== undefined}
-                    disabled={disabled || hasLeft}
+                    disabled={disabled || hasLeft || isOccupied}
                     className="mt-0.5"
                 />
-                <span className="grid min-w-0 flex-1 gap-0.5">
+                <div className="grid min-w-0 flex-1 gap-0.5">
                     <span className="font-medium wrap-anywhere">
                         {option.name}
                     </span>
@@ -150,21 +160,8 @@ function EquipmentOptionRow({
                                 : 'Ya lo devolviste.'}
                         </span>
                     )}
-                    {option.conflicts.map((conflict) => (
-                        <span
-                            key={conflict.number}
-                            className="flex items-start gap-1.5 text-amber-700 dark:text-amber-300"
-                        >
-                            <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-                            {conflict.is_out ? 'Lo tiene' : 'Lo pidió'}{' '}
-                            {conflict.requester},{' '}
-                            {formatDateRange(
-                                conflict.starts_on,
-                                conflict.ends_on,
-                            )}
-                        </span>
-                    ))}
-                </span>
+                    <BookingNotes bookings={option.bookings} trip={trip} />
+                </div>
             </label>
         </li>
     );

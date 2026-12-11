@@ -281,7 +281,9 @@ export default function RequisitionsShow({
                         {vehicleInspections.length > 0 && (
                             <RequisitionVehicleInspectionsCard
                                 requisitionId={requisition.id}
+                                trip={requisition}
                                 entries={vehicleInspections}
+                                vehicles={itemForm?.vehicles ?? []}
                                 options={inspectionOptions}
                                 canAssign={can.assignInspectors}
                             />
@@ -291,6 +293,7 @@ export default function RequisitionsShow({
                             (equipmentOptions?.length ?? 0) > 0) && (
                             <RequisitionEquipmentCard
                                 requisitionId={requisition.id}
+                                trip={requisition}
                                 requester={requisition.requester}
                                 loans={equipmentLoans}
                                 options={equipmentOptions}

@@ -36,6 +36,7 @@ export type RequisitionFormOptions = {
     businessUnits: CodeOption[];
     projects: CodeOption[];
     departments: NamedOption[];
+    vehicles: VehicleOption[];
     bankAccounts: BankAccountOption[];
 };
 
@@ -90,6 +91,7 @@ export type RequisitionFormValues = {
     project_id: number;
     department_id: number;
     bank_account_id: number;
+    vehicle_id: number | null;
     service_description: string;
     starts_on: string;
     ends_on: string;
@@ -205,7 +207,25 @@ export type VehicleOption = {
     plate_number: string | null;
     tank_capacity_liters: string;
     km_per_liter: string;
+    bookings: Booking[];
     service_warnings: ScheduledService[];
+};
+
+/**
+ * The first and the last day of a trip.
+ */
+export type TripDates = { starts_on: string; ends_on: string };
+
+/**
+ * A trip that has a vehicle or an equipment occupied on its dates.
+ */
+export type Booking = {
+    number: string;
+    requester: string | null;
+    starts_on: string;
+    ends_on: string;
+    /** The trip is over and it has not come back; it only warns. */
+    is_overdue: boolean;
 };
 
 /**
@@ -214,6 +234,9 @@ export type VehicleOption = {
 export type RequisitionItemFormOptions = {
     expenseTypes: RequestableExpenseType[];
     vehicles: VehicleOption[];
+    /** The vehicle chosen with the trip data, which a fuel item starts with. */
+    vehicleId: number | null;
+    trip: TripDates;
     tripDays: number;
 };
 

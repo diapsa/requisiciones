@@ -13,6 +13,7 @@ import {
 import { useId, useState } from 'react';
 import { update as reassign } from '@/actions/App/Http/Controllers/VehicleInspectionAssignmentController';
 import { store as assign } from '@/actions/App/Http/Controllers/VehicleInspectionController';
+import { BookingNotes } from '@/components/booking-notes';
 import InputError from '@/components/input-error';
 import { VehicleArrivalDialog } from '@/components/requisitions/vehicle-arrival-dialog';
 import { VehicleDestinationDialog } from '@/components/requisitions/vehicle-destination-dialog';
@@ -33,8 +34,10 @@ import {
 import { cn } from '@/lib/utils';
 import type {
     RequisitionVehicleInspection,
+    TripDates,
     VehicleInspectionDetail,
     VehicleInspectionOptions,
+    VehicleOption,
 } from '@/types';
 
 const inspectedAtFormatter = new Intl.DateTimeFormat('es-MX', {
@@ -87,12 +90,17 @@ function findingsOf(
  */
 export function RequisitionVehicleInspectionsCard({
     requisitionId,
+    trip,
     entries,
+    vehicles,
     options,
     canAssign,
 }: {
     requisitionId: number;
+    trip: TripDates;
     entries: RequisitionVehicleInspection[];
+    /** The vehicles with the other trips that have them occupied; empty once the requisition is sent. */
+    vehicles: VehicleOption[];
     options: VehicleInspectionOptions;
     canAssign: boolean;
 }) {
@@ -242,6 +250,15 @@ export function RequisitionVehicleInspectionsCard({
                                             )}
                                     </div>
                                 </div>
+
+                                <BookingNotes
+                                    bookings={
+                                        vehicles.find(
+                                            ({ id }) => id === entry.vehicle.id,
+                                        )?.bookings ?? []
+                                    }
+                                    trip={trip}
+                                />
 
                                 {inspection?.inspected_at && (
                                     <TripReadings

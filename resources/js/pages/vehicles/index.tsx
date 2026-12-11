@@ -6,6 +6,7 @@ import {
     store,
     update,
 } from '@/actions/App/Http/Controllers/VehicleController';
+import { BookingNotes } from '@/components/booking-notes';
 import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog';
 import { PageHeader } from '@/components/page-header';
 import InputError from '@/components/input-error';
@@ -172,6 +173,9 @@ function VehicleList({
                                 Vehículo
                             </th>
                             <th scope="col" className="px-4 py-3 font-medium">
+                                Ocupación
+                            </th>
+                            <th scope="col" className="px-4 py-3 font-medium">
                                 Mantenimiento
                             </th>
                             <th scope="col" className="px-4 py-3 font-medium">
@@ -222,6 +226,12 @@ function VehicleList({
                                     <div className="font-mono text-xs whitespace-nowrap text-muted-foreground">
                                         {vehicle.plate_number ?? 'Sin placas'}
                                     </div>
+                                </td>
+                                <td className="px-4 py-3">
+                                    <BookingNotes
+                                        bookings={vehicle.bookings}
+                                        className="min-w-52"
+                                    />
                                 </td>
                                 <td className="px-4 py-3">
                                     <MaintenanceLink vehicle={vehicle} />

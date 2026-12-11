@@ -12,6 +12,7 @@ import { EquipmentIcon } from '@/components/equipment/equipment-icon';
 import { EmptyState } from '@/components/empty-state';
 import { ConditionBadge } from '@/components/equipment/condition-badge';
 import { EquipmentFormDialog } from '@/components/equipment/equipment-form-dialog';
+import { BookingNotes } from '@/components/booking-notes';
 import { EquipmentStatusBadge } from '@/components/equipment/equipment-status-badge';
 import { EquipmentTabs } from '@/components/equipment/equipment-tabs';
 import { PageHeader } from '@/components/page-header';
@@ -242,7 +243,7 @@ function EquipmentRow({ item }: { item: EquipmentListItem }) {
                 href={show(item.id)}
                 className="flex items-center gap-4 px-4 py-3 text-sm transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
             >
-                <span className="grid min-w-0 flex-1 gap-x-4 gap-y-1 md:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1.5fr)] md:items-center">
+                <div className="grid min-w-0 flex-1 gap-x-4 gap-y-1 md:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1.5fr)] md:items-center">
                     <span className="grid min-w-0 gap-0.5">
                         <span className="font-medium wrap-anywhere">
                             {item.name}
@@ -269,12 +270,13 @@ function EquipmentRow({ item }: { item: EquipmentListItem }) {
                             />
                         </span>
                     </span>
-                    <span className="wrap-anywhere text-muted-foreground">
+                    <div className="grid gap-0.5 wrap-anywhere text-muted-foreground">
                         {item.status === 'out'
                             ? `Con ${item.holder ?? 'alguien'}`
                             : `${item.city} · ${item.place}`}
-                    </span>
-                </span>
+                        <BookingNotes bookings={item.bookings} />
+                    </div>
+                </div>
                 <EquipmentStatusBadge
                     status={item.status}
                     label={item.status_label}

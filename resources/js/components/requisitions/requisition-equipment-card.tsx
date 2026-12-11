@@ -5,6 +5,7 @@ import {
     Pencil,
 } from 'lucide-react';
 import { useState } from 'react';
+import { BookingNotes } from '@/components/booking-notes';
 import { EquipmentIcon } from '@/components/equipment/equipment-icon';
 import { ChooseEquipmentDialog } from '@/components/equipment/choose-equipment-dialog';
 import { ConditionBadge } from '@/components/equipment/condition-badge';
@@ -17,9 +18,11 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { countLabel, formatShortDate } from '@/lib/users';
 import { cn } from '@/lib/utils';
 import type {
+    Booking,
     EquipmentConditionOption,
     RequisitionEquipmentLoan,
     RequisitionEquipmentOption,
+    TripDates,
 } from '@/types';
 
 const tones: Record<RequisitionEquipmentLoan['status'], string> = {
@@ -36,12 +39,14 @@ const tones: Record<RequisitionEquipmentLoan['status'], string> = {
  */
 export function RequisitionEquipmentCard({
     requisitionId,
+    trip,
     requester,
     loans,
     options,
     conditions,
 }: {
     requisitionId: number;
+    trip: TripDates;
     requester: string | null;
     loans: RequisitionEquipmentLoan[];
     /** Null when the equipment cannot be chosen. */
@@ -87,6 +92,15 @@ export function RequisitionEquipmentCard({
                             <LoanRow
                                 key={loan.id}
                                 loan={loan}
+                                trip={trip}
+                                bookings={
+                                    loan.status === 'requested'
+                                        ? (options?.find(
+                                              ({ id }) =>
+                                                  id === loan.equipment.id,
+                                          )?.bookings ?? [])
+                                        : []
+                                }
                                 requester={requester}
                                 onOpen={() => setOpenLoanId(loan.id)}
                             />
@@ -100,6 +114,7 @@ export function RequisitionEquipmentCard({
                     open={isChoosing}
                     onOpenChange={setIsChoosing}
                     requisitionId={requisitionId}
+                    trip={trip}
                     options={options}
                     loans={loans}
                 />
@@ -135,10 +150,14 @@ export function RequisitionEquipmentCard({
 
 function LoanRow({
     loan,
+    trip,
+    bookings,
     requester,
     onOpen,
 }: {
     loan: RequisitionEquipmentLoan;
+    trip: TripDates;
+    bookings: Booking[];
     requester: string | null;
     onOpen: () => void;
 }) {
@@ -176,6 +195,8 @@ function LoanRow({
                     {loan.status_label}
                 </Badge>
             </div>
+
+            <BookingNotes bookings={bookings} trip={trip} />
 
             <ConfirmationNote loan={loan} requester={requester} />
 
