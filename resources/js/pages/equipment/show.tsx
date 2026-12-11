@@ -158,7 +158,7 @@ export default function EquipmentShow({
                             <Detail label="Número de serie">
                                 {equipment.serial_number}
                             </Detail>
-                            <Detail label="Condición">
+                            <Detail label="Estado">
                                 <ConditionBadge
                                     condition={equipment.condition}
                                     label={equipment.condition_label}

@@ -112,7 +112,7 @@ export function ConfirmEquipmentDialog({
                                                         legend={articleLabel(
                                                             item,
                                                         )}
-                                                        hint={`Salió en condición ${item.condition_out_label.toLowerCase()}`}
+                                                        hint={`Al salir: ${item.condition_out_label}`}
                                                         conditions={
                                                             answersToChoose
                                                         }
