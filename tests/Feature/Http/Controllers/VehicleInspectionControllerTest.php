@@ -144,7 +144,7 @@ class VehicleInspectionControllerTest extends TestCase
 
         $this->actingAs($this->requester)
             ->post(route('requisitions.vehicle-inspections.store', $requisition), ['vehicle_id' => $otherVehicle->id, 'inspector_id' => $this->inspector->id])
-            ->assertSessionHasErrors(['vehicle_id' => 'Ese vehículo no está en las partidas de la requisición.']);
+            ->assertSessionHasErrors(['vehicle_id' => 'Ese vehículo no va en el viaje.']);
 
         $this->inspection($requisition);
 

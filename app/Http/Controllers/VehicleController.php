@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Enums\VehicleItemStatus;
 use App\Http\Requests\StoreVehicleRequest;
 use App\Http\Requests\UpdateVehicleRequest;
+use App\Models\Requisition;
+use App\Models\RequisitionItem;
 use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -25,7 +27,13 @@ class VehicleController extends Controller
                 ->select(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter', 'is_active'])
                 ->with(Vehicle::ServiceRelations)
                 ->withCount(['maintenances', 'scheduledServices', 'items', 'itemEvents', 'items as items_to_replace_count' => fn (Builder $query) => $query->whereIn('status', VehicleItemStatus::unusable())])
-                ->withCount(['requisitionItems as requisitions_count' => fn (Builder $query) => $query->select(DB::raw('count(distinct requisition_id)'))])
+                ->addSelect(['requisitions_count' => Requisition::withTrashed()
+                    ->selectRaw('count(*)')
+                    ->where(fn (Builder $query) => $query
+                        ->whereColumn('requisitions.vehicle_id', 'vehicles.id')
+                        ->orWhereExists(RequisitionItem::query()
+                            ->whereColumn('requisition_items.requisition_id', 'requisitions.id')
+                            ->whereColumn('requisition_items.vehicle_id', 'vehicles.id')))])
                 ->orderByDesc('is_active')
                 ->orderBy('model')
                 ->get()
@@ -65,7 +73,7 @@ class VehicleController extends Controller
      */
     public function destroy(Vehicle $vehicle): RedirectResponse
     {
-        if ($vehicle->requisitionItems()->exists() || $vehicle->inspections()->exists() || $vehicle->maintenances()->exists() || $vehicle->itemEvents()->exists()) {
+        if ($vehicle->requisitions()->withTrashed()->exists() || $vehicle->requisitionItems()->exists() || $vehicle->inspections()->exists() || $vehicle->maintenances()->exists() || $vehicle->itemEvents()->exists()) {
             Inertia::flash('toast', ['type' => 'error', 'message' => 'No se puede eliminar: el vehículo ya tiene requisiciones, revisiones, mantenimientos o cambios en su inventario. Desactívalo en su lugar.']);
 
             return to_route('vehicles.index');

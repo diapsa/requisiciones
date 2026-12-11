@@ -215,6 +215,22 @@ class VehicleControllerTest extends TestCase
         $this->assertModelExists($vehicle);
     }
 
+    public function test_a_trip_that_takes_a_vehicle_without_fuel_counts_and_keeps_it_from_being_deleted(): void
+    {
+        $vehicle = Vehicle::factory()->create();
+        $requisition = Requisition::factory()->create(['vehicle_id' => $vehicle->id]);
+        RequisitionItem::factory()->for($requisition)->create(['vehicle_id' => $vehicle->id]);
+
+        $this->actingAs($this->userWithRole('admin'))
+            ->get(route('vehicles.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('vehicles.0.requisitions_count', 1));
+
+        $requisition->items()->delete();
+        $this->delete(route('vehicles.destroy', $vehicle))->assertInertiaFlash('toast.type', 'error');
+
+        $this->assertModelExists($vehicle);
+    }
+
     public function test_does_not_delete_a_vehicle_with_an_inspection_or_a_maintenance(): void
     {
         $vehicle = Vehicle::factory()->create();

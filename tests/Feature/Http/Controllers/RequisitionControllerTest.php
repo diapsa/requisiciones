@@ -234,6 +234,25 @@ class RequisitionControllerTest extends TestCase
         $this->assertSame('Revisión de equipo en planta', $requisition->service_description);
     }
 
+    public function test_keeps_the_vehicle_of_the_trip_even_without_fuel_and_it_can_be_taken_off(): void
+    {
+        $requester = $this->userWithRole(Role::Requester);
+        $bankAccount = BankAccount::factory()->for($requester)->create();
+        $vehicle = Vehicle::factory()->create();
+        $payload = [...$this->validPayload($bankAccount), 'vehicle_id' => (string) $vehicle->id];
+
+        $this->actingAs($requester)->post(route('requisitions.store'), $payload)->assertSessionHasNoErrors();
+
+        $requisition = Requisition::query()->sole();
+        $this->assertSame([$vehicle->id], $requisition->inspectableVehicles()->modelKeys());
+
+        $this->actingAs($requester)
+            ->put(route('requisitions.update', $requisition), [...$payload, 'vehicle_id' => null])
+            ->assertSessionHasNoErrors();
+
+        $this->assertNull($requisition->refresh()->vehicle_id);
+    }
+
     /**
      * @param  array<string, string>  $overrides
      */

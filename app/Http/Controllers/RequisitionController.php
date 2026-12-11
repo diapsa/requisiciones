@@ -286,6 +286,7 @@ class RequisitionController extends Controller
                     'project_id' => $requisition->project_id,
                     'department_id' => $requisition->department_id,
                     'bank_account_id' => $requisition->bank_account_id,
+                    'vehicle_id' => $requisition->vehicle_id,
                     'service_description' => $requisition->service_description,
                     'starts_on' => $requisition->starts_on->toDateString(),
                     'ends_on' => $requisition->ends_on->toDateString(),

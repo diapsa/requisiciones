@@ -13,7 +13,7 @@ class CreateRequisition
      * Create a draft with the next folio. The consecutive is shared by the whole system, never resets
      * and skips deleted drafts too, so a folio is never reused.
      *
-     * @param  array{department_id: int, business_unit_id: int, project_id: int, bank_account_id: int, service_description: string, starts_on: string, ends_on: string}  $attributes
+     * @param  array{department_id: int, business_unit_id: int, project_id: int, bank_account_id: int, vehicle_id: int|null, service_description: string, starts_on: string, ends_on: string}  $attributes
      */
     public function handle(User $requester, array $attributes): Requisition
     {

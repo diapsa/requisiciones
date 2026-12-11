@@ -40,6 +40,16 @@ class Vehicle extends Model
         ];
     }
 
+    /**
+     * The trips that take it, whether or not they ask for fuel.
+     *
+     * @return HasMany<Requisition, $this>
+     */
+    public function requisitions(): HasMany
+    {
+        return $this->hasMany(Requisition::class);
+    }
+
     /** @return HasMany<RequisitionItem, $this> */
     public function requisitionItems(): HasMany
     {
