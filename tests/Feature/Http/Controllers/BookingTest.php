@@ -135,7 +135,7 @@ class BookingTest extends TestCase
         EquipmentLoan::factory()->for($this->equipment)->for($this->otherTrip(RequisitionStatus::Submitted))->create();
         $draft = $this->draft();
 
-        $this->actingAs($this->requester)
+        $this->actingAs($this->equipmentKeeper())
             ->put(route('requisitions.equipment.update', $draft), ['equipment' => [$this->equipment->id]])
             ->assertSessionHasErrors(['equipment' => 'Ultrasonido ya está ocupado en esas fechas.']);
 
@@ -151,12 +151,20 @@ class BookingTest extends TestCase
         EquipmentLoan::factory()->for($this->equipment)->for($other)->out()->create();
         $draft = $this->draft();
 
-        $this->actingAs($this->requester)
+        $this->actingAs($this->equipmentKeeper())
             ->put(route('requisitions.equipment.update', $draft), ['equipment' => [$this->equipment->id]])
             ->assertSessionHasNoErrors();
 
         $this->get(route('requisitions.show', $draft))
             ->assertInertia(fn (Assert $page) => $page->where('equipmentOptions.0.bookings.0.is_overdue', true));
+    }
+
+    /**
+     * Whoever assigns the equipment to the trips.
+     */
+    private function equipmentKeeper(): User
+    {
+        return User::factory()->create()->assignRole(Role::Coordinator);
     }
 
     /**
