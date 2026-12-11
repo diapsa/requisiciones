@@ -35,7 +35,7 @@ const dateTimeFormatter = new Intl.DateTimeFormat('es-MX', {
 });
 
 /**
- * Everything that happened to an equipment and its articles: who, when, what changed and why.
+ * Everything that happened to an equipment or a vehicle and their articles: who, when, what changed and why.
  */
 export function EquipmentHistory({
     events,
@@ -75,9 +75,13 @@ export function EquipmentHistory({
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value={ALL}>Todo</SelectItem>
-                                <SelectItem value={EQUIPMENT}>
-                                    Solo el equipo
-                                </SelectItem>
+                                {events.some(
+                                    ({ item_id }) => item_id === null,
+                                ) && (
+                                    <SelectItem value={EQUIPMENT}>
+                                        Solo el equipo
+                                    </SelectItem>
+                                )}
                                 {[...articles].map(([id, name]) => (
                                     <SelectItem key={id} value={id}>
                                         {name}

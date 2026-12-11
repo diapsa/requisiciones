@@ -2,8 +2,6 @@ import { Form } from '@inertiajs/react';
 import { RefreshCw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { destroy } from '@/actions/App/Http/Controllers/EquipmentItemController';
-import { store as replace } from '@/actions/App/Http/Controllers/EquipmentReplacementController';
 import { ChangeReasonField } from '@/components/equipment/change-reason-field';
 import { Button } from '@/components/ui/button';
 import {
@@ -20,17 +18,14 @@ import { LabelledInput } from '@/components/vehicles/labelled-input';
 import type { RouteFormDefinition } from '@/wayfinder';
 
 type ArticleActionProps = {
-    equipmentId: number;
     item: { id: number; name: string };
+    form: RouteFormDefinition<'post'>;
 };
 
 /**
  * A new piece takes the place of an article that broke or got lost.
  */
-export function ReplaceArticleButton({
-    equipmentId,
-    item,
-}: ArticleActionProps) {
+export function ReplaceArticleButton({ item, form }: ArticleActionProps) {
     return (
         <ArticleActionDialog
             trigger={
@@ -41,8 +36,8 @@ export function ReplaceArticleButton({
                 </Button>
             }
             title={`Reponer «${item.name}»`}
-            description="El artículo queda en buena condición. Su historial conserva lo que pasó con el anterior."
-            form={replace.form({ equipment: equipmentId, item: item.id })}
+            description="El artículo deja de estar por reponer. Su historial conserva lo que pasó con el anterior."
+            form={form}
             reasonId={`replace-reason-${item.id}`}
             reasonLabel="¿Cómo se repuso?"
             reasonPlaceholder="Se compró una nueva"
@@ -65,9 +60,9 @@ export function ReplaceArticleButton({
 }
 
 /**
- * An article is no longer part of its equipment.
+ * An article is no longer part of its equipment or its vehicle.
  */
-export function RetireArticleButton({ equipmentId, item }: ArticleActionProps) {
+export function RetireArticleButton({ item, form }: ArticleActionProps) {
     return (
         <ArticleActionDialog
             trigger={
@@ -82,8 +77,8 @@ export function RetireArticleButton({ equipmentId, item }: ArticleActionProps) {
                 </Button>
             }
             title={`¿Dar de baja «${item.name}»?`}
-            description="El equipo ya no lo incluirá. Su historial se conserva, con tu nombre y el motivo."
-            form={destroy.form({ equipment: equipmentId, item: item.id })}
+            description="Dejará de aparecer en la lista. Su historial se conserva, con tu nombre y el motivo."
+            form={form}
             reasonId={`retire-reason-${item.id}`}
             reasonLabel="¿Por qué se da de baja?"
             submitLabel="Dar de baja"

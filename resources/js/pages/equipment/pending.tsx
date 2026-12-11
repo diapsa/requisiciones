@@ -1,6 +1,8 @@
 import { Head, Link } from '@inertiajs/react';
 import { CircleCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { destroy as retireArticle } from '@/actions/App/Http/Controllers/EquipmentItemController';
+import { store as replaceArticle } from '@/actions/App/Http/Controllers/EquipmentReplacementController';
 import { EmptyState } from '@/components/empty-state';
 import {
     ReplaceArticleButton,
@@ -134,12 +136,18 @@ export default function PendingEquipment({
                                 entry.item ? (
                                     <>
                                         <ReplaceArticleButton
-                                            equipmentId={entry.equipment_id}
                                             item={entry.item}
+                                            form={replaceArticle.form({
+                                                equipment: entry.equipment_id,
+                                                item: entry.item.id,
+                                            })}
                                         />
                                         <RetireArticleButton
-                                            equipmentId={entry.equipment_id}
                                             item={entry.item}
+                                            form={retireArticle.form({
+                                                equipment: entry.equipment_id,
+                                                item: entry.item.id,
+                                            })}
                                         />
                                     </>
                                 ) : (

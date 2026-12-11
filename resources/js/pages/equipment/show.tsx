@@ -11,6 +11,8 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { show as calibration } from '@/actions/App/Http/Controllers/EquipmentCalibrationController';
 import { destroy } from '@/actions/App/Http/Controllers/EquipmentController';
+import { destroy as retireArticle } from '@/actions/App/Http/Controllers/EquipmentItemController';
+import { store as replaceArticle } from '@/actions/App/Http/Controllers/EquipmentReplacementController';
 import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog';
 import { EmptyState } from '@/components/empty-state';
 import {
@@ -300,6 +302,7 @@ function ArticleRow({
     item: EquipmentArticle;
     onEdit: () => void;
 }) {
+    const route = { equipment: equipmentId, item: item.id };
     const details = [
         item.brand,
         item.model,
@@ -330,8 +333,8 @@ function ArticleRow({
             <div className="-my-1.5 ml-auto flex shrink-0 items-center gap-1">
                 {isUnusable(item.condition) && (
                     <ReplaceArticleButton
-                        equipmentId={equipmentId}
                         item={item}
+                        form={replaceArticle.form(route)}
                     />
                 )}
                 <Button
@@ -344,7 +347,10 @@ function ArticleRow({
                     <Pencil />
                     <span className="sr-only">Editar {item.name}</span>
                 </Button>
-                <RetireArticleButton equipmentId={equipmentId} item={item} />
+                <RetireArticleButton
+                    item={item}
+                    form={retireArticle.form(route)}
+                />
             </div>
         </li>
     );
