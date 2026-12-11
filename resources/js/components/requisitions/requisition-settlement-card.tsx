@@ -30,6 +30,7 @@ export function RequisitionSettlementCard({
     canClose,
     closed,
     vehiclesMissingKm,
+    equipmentOut,
 }: {
     requisitionId: number;
     settlement: RequisitionSettlement;
@@ -37,6 +38,8 @@ export function RequisitionSettlementCard({
     closed: boolean;
     /** Vehicles that left and still miss a reading of the destination or of the return. */
     vehiclesMissingKm: string[];
+    /** Equipment that left and has not come back. */
+    equipmentOut: string[];
 }) {
     const pending = settlement.pending_balance;
     const hasBalance = pending !== '0.00';
@@ -57,6 +60,7 @@ export function RequisitionSettlementCard({
                         requisitionId={requisitionId}
                         pending={pending}
                         vehiclesMissingKm={vehiclesMissingKm}
+                        equipmentOut={equipmentOut}
                     />
                 )}
             </CardHeader>
@@ -152,10 +156,12 @@ function CloseSettlementDialog({
     requisitionId,
     pending,
     vehiclesMissingKm,
+    equipmentOut,
 }: {
     requisitionId: number;
     pending: string;
     vehiclesMissingKm: string[];
+    equipmentOut: string[];
 }) {
     const hasBalance = pending !== '0.00';
     const isReimbursement = pending.startsWith('-');
@@ -192,6 +198,16 @@ function CloseSettlementDialog({
                             Faltan kilometrajes del viaje de{' '}
                             {vehiclesMissingKm.join(', ')}. Si cierras ahora, ya
                             no se podrán registrar.
+                        </span>
+                    </p>
+                )}
+
+                {equipmentOut.length > 0 && (
+                    <p className="flex gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-100">
+                        <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                        <span>
+                            Todavía no regresan: {equipmentOut.join(', ')}. La
+                            devolución se puede registrar después de cerrar.
                         </span>
                     </p>
                 )}

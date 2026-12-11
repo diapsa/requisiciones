@@ -23,10 +23,7 @@ class VehicleMaintenanceController extends Controller
     public function index(Vehicle $vehicle): Response
     {
         return Inertia::render('vehicles/maintenances', [
-            'vehicle' => [
-                ...$vehicle->only(['id', 'model', 'plate_number']),
-                'current_km' => $vehicle->currentKm(),
-            ],
+            'vehicle' => $vehicle->header(),
             'services' => $vehicle->serviceSchedule(),
             'maintenances' => $vehicle->maintenances()
                 ->with(['registeredBy:id,name', 'scheduledServices' => fn (BelongsToMany $services) => $services->orderBy('name')])

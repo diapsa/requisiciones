@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\ServiceStatus;
+use App\Enums\VehicleCheckPoint;
+use App\Enums\VehicleItemStatus;
 use Database\Factories\VehicleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -38,6 +40,16 @@ class Vehicle extends Model
         ];
     }
 
+    /**
+     * The trips that take it, whether or not they ask for fuel.
+     *
+     * @return HasMany<Requisition, $this>
+     */
+    public function requisitions(): HasMany
+    {
+        return $this->hasMany(Requisition::class);
+    }
+
     /** @return HasMany<RequisitionItem, $this> */
     public function requisitionItems(): HasMany
     {
@@ -48,6 +60,29 @@ class Vehicle extends Model
     public function inspections(): HasMany
     {
         return $this->hasMany(VehicleInspection::class);
+    }
+
+    /** @return HasMany<VehicleItem, $this> */
+    public function items(): HasMany
+    {
+        return $this->hasMany(VehicleItem::class);
+    }
+
+    /** @return HasMany<VehicleItemEvent, $this> */
+    public function itemEvents(): HasMany
+    {
+        return $this->hasMany(VehicleItemEvent::class);
+    }
+
+    /**
+     * What every new vehicle starts with; afterwards each one has its own list.
+     */
+    public function addFirstItems(): void
+    {
+        $this->items()->createMany(array_map(
+            fn (VehicleCheckPoint $point): array => ['name' => $point->label(), 'status' => VehicleItemStatus::Good],
+            VehicleCheckPoint::inventory(),
+        ));
     }
 
     /** @return HasMany<VehicleMaintenance, $this> */
@@ -88,6 +123,24 @@ class Vehicle extends Model
             $this->latestMaintenance?->odometer_km,
             $this->scheduledServices->max('baseline_km'),
         );
+    }
+
+    /**
+     * What identifies the vehicle on every page about it, and how many things each of those pages warns about.
+     *
+     * @return array{id: int, model: string, plate_number: string|null, is_active: bool, current_km: int|null, service_warnings_count: int, items_to_replace_count: int}
+     */
+    public function header(): array
+    {
+        return [
+            'id' => $this->id,
+            'model' => $this->model,
+            'plate_number' => $this->plate_number,
+            'is_active' => $this->is_active,
+            'current_km' => $this->currentKm(),
+            'service_warnings_count' => $this->is_active ? count($this->serviceWarnings()) : 0,
+            'items_to_replace_count' => $this->items()->whereIn('status', VehicleItemStatus::unusable())->count(),
+        ];
     }
 
     /**

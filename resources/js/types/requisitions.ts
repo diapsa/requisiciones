@@ -1,4 +1,5 @@
 import type { CalculationMethod, ScheduledService } from './catalogs';
+import type { VehicleItemStatus } from './equipment';
 
 export type RequisitionStatus =
     | 'draft'
@@ -35,6 +36,7 @@ export type RequisitionFormOptions = {
     businessUnits: CodeOption[];
     projects: CodeOption[];
     departments: NamedOption[];
+    vehicles: VehicleOption[];
     bankAccounts: BankAccountOption[];
 };
 
@@ -89,6 +91,7 @@ export type RequisitionFormValues = {
     project_id: number;
     department_id: number;
     bank_account_id: number;
+    vehicle_id: number | null;
     service_description: string;
     starts_on: string;
     ends_on: string;
@@ -204,7 +207,25 @@ export type VehicleOption = {
     plate_number: string | null;
     tank_capacity_liters: string;
     km_per_liter: string;
+    bookings: Booking[];
     service_warnings: ScheduledService[];
+};
+
+/**
+ * The first and the last day of a trip.
+ */
+export type TripDates = { starts_on: string; ends_on: string };
+
+/**
+ * A trip that has a vehicle or an equipment occupied on its dates.
+ */
+export type Booking = {
+    number: string;
+    requester: string | null;
+    starts_on: string;
+    ends_on: string;
+    /** The trip is over and it has not come back; it only warns. */
+    is_overdue: boolean;
 };
 
 /**
@@ -213,6 +234,9 @@ export type VehicleOption = {
 export type RequisitionItemFormOptions = {
     expenseTypes: RequestableExpenseType[];
     vehicles: VehicleOption[];
+    /** The vehicle chosen with the trip data, which a fuel item starts with. */
+    vehicleId: number | null;
+    trip: TripDates;
     tripDays: number;
 };
 
@@ -266,6 +290,24 @@ export type VehicleInspectionItem = {
 };
 
 /**
+ * How something the vehicle carries was found on the trip.
+ */
+export type VehicleInspectionArticle = {
+    id: number;
+    name: string;
+    /** How it was the last time someone looked at it: on this trip or, before that, in the inventory. */
+    known_status: VehicleItemStatus;
+    /** Null until it is checked before leaving. */
+    departure_status: VehicleItemStatus | null;
+    departure_comment: string | null;
+    arrival_status: VehicleItemStatus | null;
+    arrival_comment: string | null;
+    /** "falta", "en mal estado al regresar"...; null when nothing is wrong. */
+    problem: string | null;
+    problem_comment: string | null;
+};
+
+/**
  * An inspection exists once the requester names who checks the vehicle; it is pending while inspected_at is null.
  */
 export type VehicleInspectionDetail = {
@@ -298,6 +340,7 @@ export type VehicleInspectionDetail = {
     notes: string | null;
     attention_count: number;
     items: VehicleInspectionItem[];
+    articles: VehicleInspectionArticle[];
 };
 
 /**
@@ -315,6 +358,8 @@ export type VehicleInspectionOptions = {
         group: string;
         /** Documents and equipment: the question is whether the vehicle carries them. */
         is_carried: boolean;
+        /** False for what is now checked with the vehicle's inventory and only old inspections have. */
+        is_asked: boolean;
     }[];
     results: { value: InspectionResult; label: string }[];
     /** The same results worded for documents and equipment: Sí, No, No aplica. */

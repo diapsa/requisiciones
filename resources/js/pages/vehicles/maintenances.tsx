@@ -5,7 +5,6 @@ import { destroy } from '@/actions/App/Http/Controllers/VehicleMaintenanceContro
 import { show as receipt } from '@/actions/App/Http/Controllers/VehicleMaintenanceReceiptController';
 import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog';
 import { EmptyState } from '@/components/empty-state';
-import { PageHeader } from '@/components/page-header';
 import {
     formatKm,
     vehicleName,
@@ -16,11 +15,15 @@ import { Button } from '@/components/ui/button';
 import { MaintenanceFormDialog } from '@/components/vehicles/maintenance-form-dialog';
 import { ScheduledServiceFormDialog } from '@/components/vehicles/scheduled-service-form-dialog';
 import { ScheduledServiceList } from '@/components/vehicles/scheduled-service-list';
-import { VehicleTabs } from '@/components/vehicles/vehicle-tabs';
+import { VehicleHeader } from '@/components/vehicles/vehicle-header';
 import { formatCurrency, formatDate } from '@/lib/catalogs';
 import { index as vehiclesIndex } from '@/routes/vehicles';
 import { index } from '@/routes/vehicles/maintenances';
-import type { ScheduledService, VehicleMaintenance } from '@/types';
+import type {
+    ScheduledService,
+    VehicleHeading,
+    VehicleMaintenance,
+} from '@/types';
 
 /**
  * The scheduled services of one vehicle, with when each one is due, and its maintenance history.
@@ -31,12 +34,7 @@ export default function VehicleMaintenances({
     maintenances,
     types,
 }: {
-    vehicle: {
-        id: number;
-        model: string;
-        plate_number: string | null;
-        current_km: number | null;
-    };
+    vehicle: VehicleHeading;
     services: ScheduledService[];
     maintenances: VehicleMaintenance[];
     types: { value: string; label: string }[];
@@ -70,19 +68,10 @@ export default function VehicleMaintenances({
 
     return (
         <>
-            <Head title={`Mantenimientos de ${vehicle.model}`} />
+            <Head title={`Mantenimiento de ${vehicle.model}`} />
 
             <div className="flex h-full flex-1 flex-col gap-8 p-4 md:p-6">
-                <PageHeader
-                    title="Mantenimientos"
-                    description={`${name} · último kilometraje: ${formatKm(vehicle.current_km)}`}
-                >
-                    <Button type="button" onClick={() => openForm(null)}>
-                        <Plus />
-                        Registrar mantenimiento
-                    </Button>
-                </PageHeader>
-                <VehicleTabs vehicleId={vehicle.id} />
+                <VehicleHeader vehicle={vehicle} />
 
                 <section
                     aria-labelledby="scheduled-services-title"
@@ -137,8 +126,18 @@ export default function VehicleMaintenances({
                 >
                     <SectionHeading
                         id="maintenance-history-title"
-                        title="Historial"
-                    />
+                        title="Historial de mantenimientos"
+                    >
+                        <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => openForm(null)}
+                            aria-haspopup="dialog"
+                        >
+                            <Plus />
+                            Registrar mantenimiento
+                        </Button>
+                    </SectionHeading>
                     {maintenances.length === 0 ? (
                         <EmptyState
                             icon={Wrench}

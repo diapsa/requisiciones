@@ -111,7 +111,9 @@ export function SubmitRequisitionDialog({
                                         className="flex gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive-foreground"
                                     >
                                         <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-                                        {errors.requisition}
+                                        <span className="whitespace-pre-line">
+                                            {errors.requisition}
+                                        </span>
                                     </p>
                                 )}
 

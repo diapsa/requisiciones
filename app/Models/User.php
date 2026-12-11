@@ -53,7 +53,7 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
-     * Whether the user appears in requisitions, approvals or bank accounts.
+     * Whether the user appears in requisitions, approvals, bank accounts or the history of the equipment.
      * Deleting a user with history would break those records, so they have to stay.
      */
     public function hasHistory(): bool
@@ -61,7 +61,10 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->requisitions()->withTrashed()->exists()
             || $this->approvals()->exists()
             || $this->bankAccounts()->exists()
-            || Requisition::query()->where('closed_by', $this->id)->exists();
+            || Requisition::query()->where('closed_by', $this->id)->exists()
+            || EquipmentLoan::query()->whereAny(['handed_out_by', 'received_by'], $this->id)->exists()
+            || EquipmentEvent::query()->where('user_id', $this->id)->exists()
+            || VehicleItemEvent::query()->where('user_id', $this->id)->exists();
     }
 
     /**

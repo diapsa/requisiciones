@@ -7,6 +7,7 @@ use App\Enums\DocumentType;
 use App\Enums\FuelLevel;
 use App\Enums\InspectionResult;
 use App\Enums\VehicleCheckPoint;
+use App\Enums\VehicleItemStatus;
 use App\Jobs\GenerateDocumentPdf;
 use App\Models\DocumentExport;
 use App\Models\Expense;
@@ -15,6 +16,7 @@ use App\Models\RequisitionItem;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleInspection;
+use App\Models\VehicleItem;
 use App\Services\Documents\BuildDocumentPdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -72,7 +74,14 @@ class GenerateDocumentPdfTest extends TestCase
             'comment' => 'Llanta trasera baja',
             'photo_path' => UploadedFile::fake()->image('llanta.png')->store("vehicle-inspections/{$requisition->id}", 'local'),
         ]);
-        $inspection->items()->where('check_point', VehicleCheckPoint::Jack)->update(['result' => InspectionResult::NeedsAttention]);
+        $inspection->items()->where('check_point', VehicleCheckPoint::InsurancePolicy)->update(['result' => InspectionResult::NeedsAttention]);
+        $inspection->itemChecks()->create([
+            'vehicle_item_id' => VehicleItem::factory()->for($vehicle)->create()->id,
+            'name' => 'Triángulos',
+            'departure_status' => VehicleItemStatus::Good,
+            'arrival_status' => VehicleItemStatus::Missing,
+            'arrival_comment' => 'Se quedaron en la carretera',
+        ]);
         $export = DocumentExport::factory()->for($requisition, 'exportable')->create();
 
         GenerateDocumentPdf::dispatchSync($export);
@@ -90,7 +99,11 @@ class GenerateDocumentPdfTest extends TestCase
             'Presión y desgaste de los neumáticos',
             'Requiere atención',
             'Llanta trasera baja',
-            'Gato',
+            'Inventario del vehículo',
+            'Triángulos',
+            '<td>Bueno</td>',
+            '<td>Falta</td>',
+            'Se quedaron en la carretera',
             '<span class="box checked attention" title="No">',
             'data:image/png;base64,',
             '1/4',

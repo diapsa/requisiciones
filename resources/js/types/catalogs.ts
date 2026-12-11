@@ -1,3 +1,5 @@
+import type { Booking } from './requisitions';
+
 export type Department = {
     id: number;
     name: string;
@@ -72,7 +74,27 @@ export type Vehicle = {
     requisitions_count: number;
     maintenances_count: number;
     scheduled_services_count: number;
+    items_count: number;
+    item_events_count: number;
+    /** Articles of its inventory that are broken or missing. */
+    items_to_replace_count: number;
+    bookings: Booking[];
     service_warnings: ScheduledService[];
+};
+
+/**
+ * What every page about a vehicle shows on top.
+ */
+export type VehicleHeading = {
+    id: number;
+    model: string;
+    plate_number: string | null;
+    is_active: boolean;
+    current_km: number | null;
+    /** Services that are close or overdue. */
+    service_warnings_count: number;
+    /** Articles of its inventory that are broken or missing. */
+    items_to_replace_count: number;
 };
 
 export type CalculationMethod =

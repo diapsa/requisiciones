@@ -6,6 +6,7 @@ use App\Enums\InspectionResult;
 use App\Models\Vehicle;
 use App\Models\VehicleInspection;
 use App\Models\VehicleInspectionItem;
+use App\Models\VehicleItemCheck;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -18,10 +19,10 @@ class VehicleInspectionHistoryController extends Controller
     public function index(Vehicle $vehicle): Response
     {
         return Inertia::render('vehicles/inspections', [
-            'vehicle' => $vehicle->only(['id', 'model', 'plate_number']),
+            'vehicle' => $vehicle->header(),
             'inspections' => $vehicle->inspections()
                 ->whereNotNull('inspected_at')
-                ->with(['requisition:id,number,service_description', 'inspector:id,name', 'items'])
+                ->with(['requisition:id,number,service_description', 'inspector:id,name', 'items', 'itemChecks'])
                 ->latest('inspected_at')
                 ->latest('id')
                 ->get()
@@ -39,11 +40,18 @@ class VehicleInspectionHistoryController extends Controller
                     'attention' => $inspection->items
                         ->where('result', InspectionResult::NeedsAttention)
                         ->map(fn (VehicleInspectionItem $item): array => [
-                            'id' => $item->id,
+                            'id' => "point-{$item->id}",
                             'label' => $item->check_point->label(),
                             'comment' => $item->comment,
                         ])
-                        ->values(),
+                        ->values()
+                        ->concat($inspection->itemChecks
+                            ->filter(fn (VehicleItemCheck $check): bool => $check->problem() !== null)
+                            ->map(fn (VehicleItemCheck $check): array => [
+                                'id' => "article-{$check->id}",
+                                'label' => "{$check->name} ({$check->problem()})",
+                                'comment' => $check->problemComment(),
+                            ])),
                 ]),
         ]);
     }

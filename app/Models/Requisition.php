@@ -28,13 +28,14 @@ use Illuminate\Validation\ValidationException;
  * @property CarbonImmutable $requested_on
  * @property CarbonImmutable $starts_on
  * @property CarbonImmutable $ends_on
+ * @property int|null $vehicle_id The company vehicle the trip takes, whether or not it asks for fuel.
  * @property string|null $approved_amount
  * @property CarbonImmutable|null $submitted_at
  * @property CarbonImmutable|null $terms_accepted_at
  * @property CarbonImmutable|null $closed_at
  * @property int|null $closed_by
  */
-#[Fillable(['number', 'sequence', 'requester_id', 'bank_account_id', 'department_id', 'business_unit_id', 'project_id', 'service_description', 'service_location', 'requested_on', 'starts_on', 'ends_on', 'status', 'approved_amount', 'submitted_at', 'terms_accepted_at', 'closed_at', 'closed_by'])]
+#[Fillable(['number', 'sequence', 'requester_id', 'bank_account_id', 'department_id', 'business_unit_id', 'project_id', 'vehicle_id', 'service_description', 'service_location', 'requested_on', 'starts_on', 'ends_on', 'status', 'approved_amount', 'submitted_at', 'terms_accepted_at', 'closed_at', 'closed_by'])]
 class Requisition extends Model
 {
     /**
@@ -44,6 +45,18 @@ class Requisition extends Model
      */
     public const array StatusesAcceptingVehicleInspections = [
         RequisitionStatus::Draft,
+        RequisitionStatus::Submitted,
+        RequisitionStatus::Approved,
+        RequisitionStatus::AdvanceReceived,
+    ];
+
+    /**
+     * From when it is sent until it is finished, the trip keeps its vehicles and equipment occupied on its dates
+     * (docs/reglas-de-negocio.md#vehículos-y-equipos-ocupados).
+     *
+     * @var list<RequisitionStatus>
+     */
+    public const array OccupyingStatuses = [
         RequisitionStatus::Submitted,
         RequisitionStatus::Approved,
         RequisitionStatus::AdvanceReceived,
@@ -200,14 +213,24 @@ class Requisition extends Model
     }
 
     /**
-     * The vehicles the trip uses, taken from its items, sorted by model.
+     * The equipment is chosen like the vehicles are checked: any time before the requisition is finished
+     * (docs/reglas-de-negocio.md#equipos).
+     */
+    public function acceptsEquipment(): bool
+    {
+        return $this->acceptsVehicleInspections();
+    }
+
+    /**
+     * The vehicles the trip uses, the one it takes and those of its fuel items, sorted by model.
      *
      * @return Collection<int, Vehicle>
      */
     public function inspectableVehicles(): Collection
     {
         return Vehicle::query()
-            ->whereIn('id', $this->items()->whereNotNull('vehicle_id')->select('vehicle_id'))
+            ->whereKey($this->vehicle_id)
+            ->orWhereIn('id', $this->items()->whereNotNull('vehicle_id')->select('vehicle_id'))
             ->orderBy('model')
             ->orderBy('id')
             ->get();
@@ -318,6 +341,12 @@ class Requisition extends Model
         return $this->belongsTo(Project::class);
     }
 
+    /** @return BelongsTo<Vehicle, $this> */
+    public function vehicle(): BelongsTo
+    {
+        return $this->belongsTo(Vehicle::class);
+    }
+
     /** @return HasMany<RequisitionItem, $this> */
     public function items(): HasMany
     {
@@ -340,6 +369,16 @@ class Requisition extends Model
     public function vehicleInspections(): HasMany
     {
         return $this->hasMany(VehicleInspection::class);
+    }
+
+    /**
+     * The work equipment the trip asks for.
+     *
+     * @return HasMany<EquipmentLoan, $this>
+     */
+    public function equipmentLoans(): HasMany
+    {
+        return $this->hasMany(EquipmentLoan::class);
     }
 
     /** @return MorphMany<Approval, $this> */

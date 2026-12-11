@@ -41,7 +41,7 @@ class VehicleInspectionFactory extends Factory
             'departure_km' => 45200,
             'departure_fuel_level' => FuelLevel::Full,
         ])->afterCreating(function (VehicleInspection $inspection) use ($result): void {
-            foreach (VehicleCheckPoint::cases() as $point) {
+            foreach (VehicleCheckPoint::asked() as $point) {
                 $inspection->items()->create([
                     'check_point' => $point,
                     'result' => $result,

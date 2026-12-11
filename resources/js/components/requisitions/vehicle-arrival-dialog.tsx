@@ -1,9 +1,17 @@
 import { Form } from '@inertiajs/react';
-import { CircleCheck, Flag, Route, TriangleAlert } from 'lucide-react';
+import {
+    CheckCheck,
+    CircleCheck,
+    Flag,
+    Route,
+    TriangleAlert,
+} from 'lucide-react';
 import { useState } from 'react';
 import { show as arrivalPhoto } from '@/actions/App/Http/Controllers/VehicleArrivalPhotoController';
 import { update as recordArrival } from '@/actions/App/Http/Controllers/VehicleInspectionArrivalController';
 import InputError from '@/components/input-error';
+import { VehicleArticleChecks } from '@/components/requisitions/vehicle-articles';
+import type { ArticleAnswers } from '@/components/requisitions/vehicle-articles';
 import {
     formatKm,
     FuelLevelPicker,
@@ -29,7 +37,8 @@ import type {
 } from '@/types';
 
 /**
- * How the vehicle comes back: the odometer, with the distance driven as it is typed, the fuel and any damage.
+ * How the vehicle comes back: the odometer, with the distance driven as it is typed, the fuel, any damage and what it
+ * carries.
  */
 export function VehicleArrivalDialog({
     open,
@@ -49,6 +58,19 @@ export function VehicleArrivalDialog({
     const [arrivalKm, setArrivalKm] = useState<number | null>(
         inspection.arrival_km,
     );
+    /** What left with the vehicle has to come back with it. */
+    const articles = inspection.articles.filter(
+        ({ departure_status }) =>
+            departure_status !== null && departure_status !== 'missing',
+    );
+    const [answers, setAnswers] = useState<ArticleAnswers>(() =>
+        Object.fromEntries(
+            articles.map((article) => [
+                article.id,
+                article.arrival_status ?? undefined,
+            ]),
+        ),
+    );
     const isMissingDestination =
         inspection.destination_arrival_km === null ||
         inspection.destination_departure_km === null;
@@ -63,7 +85,7 @@ export function VehicleArrivalDialog({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent
                 keepOpenOnOutsideClick
-                className="gap-0 overflow-hidden p-0 sm:max-w-md"
+                className="gap-0 overflow-hidden p-0 sm:max-w-2xl"
             >
                 <DialogHeader className="flex-row items-center gap-4 border-b px-6 py-5 text-left">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-orange/15 text-brand-navy dark:text-brand-orange">
@@ -136,6 +158,49 @@ export function VehicleArrivalDialog({
                                     errors={errors}
                                     disabled={processing}
                                 />
+                                {articles.length > 0 && (
+                                    <section className="grid gap-3">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <h3 className="text-sm font-medium">
+                                                ¿Regresó con lo que llevaba?
+                                            </h3>
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() =>
+                                                    setAnswers(
+                                                        Object.fromEntries(
+                                                            articles.map(
+                                                                (article) => [
+                                                                    article.id,
+                                                                    article.known_status,
+                                                                ],
+                                                            ),
+                                                        ),
+                                                    )
+                                                }
+                                                disabled={processing}
+                                            >
+                                                <CheckCheck />
+                                                Todo regresó como salió
+                                            </Button>
+                                        </div>
+                                        <VehicleArticleChecks
+                                            articles={articles}
+                                            moment="arrival"
+                                            answers={answers}
+                                            onAnswer={(id, status) =>
+                                                setAnswers((current) => ({
+                                                    ...current,
+                                                    [id]: status,
+                                                }))
+                                            }
+                                            errors={errors}
+                                            disabled={processing}
+                                        />
+                                    </section>
+                                )}
                                 <InputError message={errors.requisition} />
                             </div>
 

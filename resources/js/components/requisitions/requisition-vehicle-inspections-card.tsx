@@ -13,6 +13,7 @@ import {
 import { useId, useState } from 'react';
 import { update as reassign } from '@/actions/App/Http/Controllers/VehicleInspectionAssignmentController';
 import { store as assign } from '@/actions/App/Http/Controllers/VehicleInspectionController';
+import { BookingNotes } from '@/components/booking-notes';
 import InputError from '@/components/input-error';
 import { VehicleArrivalDialog } from '@/components/requisitions/vehicle-arrival-dialog';
 import { VehicleDestinationDialog } from '@/components/requisitions/vehicle-destination-dialog';
@@ -33,8 +34,10 @@ import {
 import { cn } from '@/lib/utils';
 import type {
     RequisitionVehicleInspection,
+    TripDates,
     VehicleInspectionDetail,
     VehicleInspectionOptions,
+    VehicleOption,
 } from '@/types';
 
 const inspectedAtFormatter = new Intl.DateTimeFormat('es-MX', {
@@ -56,18 +59,48 @@ function destinationAction(inspection: VehicleInspectionDetail): string {
 }
 
 /**
+ * The points that need attention and the articles that are broken or missing.
+ */
+function findingsOf(
+    inspection: VehicleInspectionDetail,
+    labels: Map<string, string>,
+): { key: string; label: string; comment: string | null }[] {
+    return [
+        ...inspection.items
+            .filter((item) => item.result === 'needs_attention')
+            .map((item) => ({
+                key: `point-${item.id}`,
+                label: labels.get(item.check_point) ?? item.check_point,
+                comment: item.comment,
+            })),
+        ...inspection.articles
+            .filter((article) => article.problem !== null)
+            .map((article) => ({
+                key: `article-${article.id}`,
+                label: `${article.name} (${article.problem})`,
+                comment: article.problem_comment,
+            })),
+    ];
+}
+
+/**
  * The check of each vehicle the trip uses (docs/reglas-de-negocio.md#revisión-del-vehículo). The requester names who
  * checks it; that person fills in the checklist. It never blocks the requisition; the points that need attention are
  * listed here so whoever authorizes sees them.
  */
 export function RequisitionVehicleInspectionsCard({
     requisitionId,
+    trip,
     entries,
+    vehicles,
     options,
     canAssign,
 }: {
     requisitionId: number;
+    trip: TripDates;
     entries: RequisitionVehicleInspection[];
+    /** The vehicles with the other trips that have them occupied; empty once the requisition is sent. */
+    vehicles: VehicleOption[];
     options: VehicleInspectionOptions;
     canAssign: boolean;
 }) {
@@ -128,10 +161,9 @@ export function RequisitionVehicleInspectionsCard({
                 <ul className="grid gap-3">
                     {entries.map((entry) => {
                         const inspection = entry.inspection;
-                        const attentionItems =
-                            inspection?.items.filter(
-                                (item) => item.result === 'needs_attention',
-                            ) ?? [];
+                        const findings = inspection
+                            ? findingsOf(inspection, labels)
+                            : [];
 
                         return (
                             <li
@@ -219,6 +251,15 @@ export function RequisitionVehicleInspectionsCard({
                                     </div>
                                 </div>
 
+                                <BookingNotes
+                                    bookings={
+                                        vehicles.find(
+                                            ({ id }) => id === entry.vehicle.id,
+                                        )?.bookings ?? []
+                                    }
+                                    trip={trip}
+                                />
+
                                 {inspection?.inspected_at && (
                                     <TripReadings
                                         requisitionId={requisitionId}
@@ -250,23 +291,21 @@ export function RequisitionVehicleInspectionsCard({
                                     />
                                 )}
 
-                                {attentionItems.length > 0 && (
+                                {findings.length > 0 && (
                                     <ul className="grid gap-1.5 border-t pt-3 text-sm">
-                                        {attentionItems.map((item) => (
+                                        {findings.map((finding) => (
                                             <li
-                                                key={item.id}
+                                                key={finding.key}
                                                 className="flex gap-2"
                                             >
                                                 <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
                                                 <span>
                                                     <span className="font-medium">
-                                                        {labels.get(
-                                                            item.check_point,
-                                                        ) ?? item.check_point}
+                                                        {finding.label}
                                                     </span>
-                                                    {item.comment && (
+                                                    {finding.comment && (
                                                         <span className="text-muted-foreground">
-                                                            : {item.comment}
+                                                            : {finding.comment}
                                                         </span>
                                                     )}
                                                 </span>

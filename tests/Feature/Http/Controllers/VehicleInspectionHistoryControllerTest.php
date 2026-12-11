@@ -5,11 +5,13 @@ namespace Tests\Feature\Http\Controllers;
 use App\Enums\InspectionResult;
 use App\Enums\Role;
 use App\Enums\VehicleCheckPoint;
+use App\Enums\VehicleItemStatus;
 use App\Models\Requisition;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleInspection;
 use App\Models\VehicleInspectionItem;
+use App\Models\VehicleItem;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -39,6 +41,13 @@ class VehicleInspectionHistoryControllerTest extends TestCase
             'result' => InspectionResult::NeedsAttention,
             'comment' => 'Llanta trasera baja',
         ]);
+        $extinguisher = $recent->itemChecks()->create([
+            'vehicle_item_id' => VehicleItem::factory()->for($this->vehicle)->create()->id,
+            'name' => 'Extintor',
+            'departure_status' => VehicleItemStatus::Good,
+            'arrival_status' => VehicleItemStatus::Missing,
+            'arrival_comment' => 'Se usó en la planta',
+        ]);
         VehicleInspection::factory()->for($this->vehicle)->create();
         $this->filledInspection('2026-11-25', ['vehicle_id' => Vehicle::factory()->create()->id]);
 
@@ -54,7 +63,10 @@ class VehicleInspectionHistoryControllerTest extends TestCase
                 ->where('inspections.0.inspector', 'Raúl Ortega')
                 ->where('inspections.0.inspected_on', '2026-11-20')
                 ->where('inspections.0.arrival_damage', 'Rayón en la puerta')
-                ->where('inspections.0.attention', [['id' => $recent->items()->sole()->id, 'label' => 'Presión y desgaste de los neumáticos', 'comment' => 'Llanta trasera baja']])
+                ->where('inspections.0.attention', [
+                    ['id' => 'point-'.$recent->items()->sole()->id, 'label' => 'Presión y desgaste de los neumáticos', 'comment' => 'Llanta trasera baja'],
+                    ['id' => "article-{$extinguisher->id}", 'label' => 'Extintor (falta al regresar)', 'comment' => 'Se usó en la planta'],
+                ])
                 ->where('inspections.1.id', $older->id)
                 ->where('inspections.1.distance_km', 350)
                 ->where('inspections.1.attention', []));

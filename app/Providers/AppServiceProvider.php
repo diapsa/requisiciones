@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Enums\RequisitionStatus;
+use App\Models\EquipmentLoan;
 use App\Models\ExpenseReport;
 use App\Models\Payment;
 use App\Models\Requisition;
@@ -61,6 +62,10 @@ class AppServiceProvider extends ServiceProvider
                 $subject instanceof ExpenseReport
                 && in_array($ability, ['update', 'delete', 'decide'], true)
             ) {
+                return null;
+            }
+
+            if ($subject instanceof EquipmentLoan) {
                 return null;
             }
 
