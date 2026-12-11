@@ -39,6 +39,7 @@ erDiagram
     expense_types ||--o{ expenses : "classifies"
     expense_types ||--o{ expense_rates : "has"
     vehicles |o--o{ requisition_items : "used in"
+    vehicles |o--o{ requisitions : "taken in"
     requisitions ||--o{ vehicle_inspections : "checks"
     vehicles ||--o{ vehicle_inspections : "inspected in"
     vehicles ||--o{ vehicle_maintenances : "serviced in"
@@ -47,6 +48,13 @@ erDiagram
     users ||--o{ vehicle_inspections : "inspects"
     users ||--o{ vehicle_inspections : "assigns"
     vehicle_inspections ||--|{ vehicle_inspection_items : "contains"
+    vehicles ||--o{ vehicle_items : "carries"
+    vehicle_inspections ||--o{ vehicle_item_checks : "checks"
+    vehicle_items ||--o{ vehicle_item_checks : "checked in"
+    vehicles ||--o{ vehicle_item_events : "logs"
+    vehicle_items ||--o{ vehicle_item_events : "logs"
+    vehicle_inspections |o--o{ vehicle_item_events : "logs"
+    users ||--o{ vehicle_item_events : "causes"
     business_units ||--o{ equipment : "keeps"
     business_units |o--o{ equipment : "keeps the case of"
     business_units ||--o{ equipment_items : "keeps"
@@ -129,6 +137,7 @@ erDiagram
         bigint department_id FK
         bigint business_unit_id FK
         bigint project_id FK
+        bigint vehicle_id FK
         text service_description
         varchar service_location
         date requested_on
@@ -244,6 +253,37 @@ erDiagram
         varchar result
         text comment
         varchar photo_path
+    }
+    vehicle_items {
+        bigint id PK
+        bigint vehicle_id FK
+        varchar name
+        smallint number
+        varchar serial_number
+        varchar status
+        text comments
+        timestamp deleted_at
+    }
+    vehicle_item_checks {
+        bigint id PK
+        bigint vehicle_inspection_id FK
+        bigint vehicle_item_id FK
+        varchar name
+        varchar departure_status
+        text departure_comment
+        varchar arrival_status
+        text arrival_comment
+    }
+    vehicle_item_events {
+        bigint id PK
+        bigint vehicle_id FK
+        bigint vehicle_item_id FK
+        varchar item_name
+        bigint vehicle_inspection_id FK
+        bigint user_id FK
+        varchar type
+        json changes
+        text reason
     }
     equipment {
         bigint id PK
@@ -429,6 +469,7 @@ Tarifas con vigencia, para que un cambio no altere requisiciones anteriores.
 | department_id       | bigint unsigned, FK → departments        | Área                                                           | Área                                   |
 | business_unit_id    | bigint unsigned, FK → business_units     | Unidad de negocio                                              | Folio / unidad de negocio              |
 | project_id          | bigint unsigned, FK → projects           | Proyecto                                                       | Proyecto                               |
+| vehicle_id          | bigint unsigned, FK → vehicles, nulo     | Vehículo de la empresa que se lleva, aunque no pida gasolina   | No está en el Excel                    |
 | service_description | text                                     | Qué se va a hacer                                              | Descripción del servicio               |
 | service_location    | varchar(100), nulo                       | Ciudad del servicio                                            | Ciudad sin etiqueta en la comprobación |
 | requested_on        | date                                     | Fecha de solicitud                                             | Fecha de solicitud                     |
@@ -623,18 +664,18 @@ Qué servicios programados se hicieron en cada mantenimiento. Llave primaria: la
 
 ### vehicle_inspection_items
 
-Un renglón por cada uno de los 25 puntos de la revisión. Índice único en `(vehicle_inspection_id, check_point)`.
+Un renglón por cada uno de los 18 puntos de la revisión. Índice único en `(vehicle_inspection_id, check_point)`.
 
-| Campo                 | Tipo                                      | Descripción                                                                           | Origen |
-| --------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------- | ------ |
-| id                    | bigint unsigned, PK                       |                                                                                       |        |
-| vehicle_inspection_id | bigint unsigned, FK → vehicle_inspections | Revisión                                                                              |        |
-| check_point           | varchar(40)                               | Punto revisado; valores del enum `VehicleCheckPoint` (ver tabla abajo)                |        |
-| result                | varchar(20)                               | `ok` (bien o sí), `needs_attention` (requiere atención o no) o `not_applicable`       |        |
-| comment               | text, nulo                                | Comentario; obligatorio con `needs_attention`, excepto en Documentos y Equipo a bordo |        |
-| photo_path            | varchar(255), nulo                        | Foto opcional (JPG, PNG o WEBP de hasta 10 MB), en el disco privado                   |        |
+| Campo                 | Tipo                                      | Descripción                                                                     | Origen |
+| --------------------- | ----------------------------------------- | ------------------------------------------------------------------------------- | ------ |
+| id                    | bigint unsigned, PK                       |                                                                                 |        |
+| vehicle_inspection_id | bigint unsigned, FK → vehicle_inspections | Revisión                                                                        |        |
+| check_point           | varchar(40)                               | Punto revisado; valores del enum `VehicleCheckPoint` (ver tabla abajo)          |        |
+| result                | varchar(20)                               | `ok` (bien o sí), `needs_attention` (requiere atención o no) o `not_applicable` |        |
+| comment               | text, nulo                                | Comentario; obligatorio con `needs_attention`, excepto en Documentos            |        |
+| photo_path            | varchar(255), nulo                        | Foto opcional (JPG, PNG o WEBP de hasta 10 MB), en el disco privado             |        |
 
-Los puntos son un enum y no un catálogo: la lista es fija y viene de la política de DIAPSA, el orden en pantalla es el del enum y agregar uno no requiere migración. En pantalla se agrupan para llenarlos más rápido en el celular. Los grupos Documentos y Equipo a bordo preguntan si el vehículo lo lleva (`VehicleCheckPoint::isCarried()`); los demás, en qué estado está.
+Los puntos son un enum y no un catálogo: la lista es fija y viene de la política de DIAPSA, el orden en pantalla es el del enum y agregar uno no requiere migración. En pantalla se agrupan para llenarlos más rápido en el celular. El grupo Documentos pregunta si el vehículo lo lleva (`VehicleCheckPoint::isCarried()`); los demás, en qué estado está. Equipo a bordo ya no se pregunta (`VehicleCheckPoint::asked()`): ahora es el inventario del vehículo (`vehicle_item_checks`), y solo lo tienen las revisiones anteriores.
 
 | Grupo               | `check_point`           | En pantalla                                          |
 | ------------------- | ----------------------- | ---------------------------------------------------- |
@@ -663,6 +704,57 @@ Los puntos son un enum y no un catálogo: la lista es fija y viene de la políti
 | Eléctrico y confort | `wipers`                | Limpiaparabrisas y líquido limpiaparabrisas          |
 | Eléctrico y confort | `air_conditioning`      | Aire acondicionado y climatización                   |
 | Ruta                | `planned_route`         | Ruta planeada                                        |
+
+### vehicle_items
+
+Lo que lleva cada vehículo, una fila por pieza (ver [reglas](reglas-de-negocio.md#inventario-del-vehículo)). Los que se dan de baja no se borran (`deleted_at`).
+
+| Campo         | Tipo                           | Descripción                                                         |
+| ------------- | ------------------------------ | ------------------------------------------------------------------- |
+| id            | bigint unsigned, PK            |                                                                     |
+| vehicle_id    | bigint unsigned, FK → vehicles | Vehículo                                                            |
+| name          | varchar(150)                   | Artículo                                                            |
+| number        | smallint unsigned, nulo        | Qué pieza es; vacío si es la única                                  |
+| serial_number | varchar(60), nulo              | Número de serie                                                     |
+| status        | varchar(20)                    | `good` (bueno), `fair` (regular), `poor` (malo) o `missing` (falta) |
+| comments      | text, nulo                     | Comentarios                                                         |
+| created_at    | timestamp                      |                                                                     |
+| updated_at    | timestamp                      |                                                                     |
+| deleted_at    | timestamp, nulo                | Cuándo se dio de baja                                               |
+
+### vehicle_item_checks
+
+Cómo se encontró cada artículo del vehículo al salir a un viaje y al regresar. Único por `(vehicle_inspection_id, vehicle_item_id)`.
+
+| Campo                 | Tipo                                      | Descripción                                                |
+| --------------------- | ----------------------------------------- | ---------------------------------------------------------- |
+| id                    | bigint unsigned, PK                       |                                                            |
+| vehicle_inspection_id | bigint unsigned, FK → vehicle_inspections | Revisión                                                   |
+| vehicle_item_id       | bigint unsigned, FK → vehicle_items       | Artículo                                                   |
+| name                  | varchar(150)                              | Cómo se llamaba en ese viaje                               |
+| departure_status      | varchar(20)                               | Estado al salir: `good`, `fair`, `poor` o `missing`        |
+| departure_comment     | text, nulo                                | Qué pasó, si faltaba o estaba malo                         |
+| arrival_status        | varchar(20), nulo                         | Estado al regresar; vacío si no ha regresado o si no salió |
+| arrival_comment       | text, nulo                                | Qué pasó en el viaje                                       |
+| created_at            | timestamp                                 |                                                            |
+| updated_at            | timestamp                                 |                                                            |
+
+### vehicle_item_events
+
+El historial de lo que lleva cada vehículo. No se edita ni se borra.
+
+| Campo                 | Tipo                                            | Descripción                                                              |
+| --------------------- | ----------------------------------------------- | ------------------------------------------------------------------------ |
+| id                    | bigint unsigned, PK                             |                                                                          |
+| vehicle_id            | bigint unsigned, FK → vehicles                  | Vehículo                                                                 |
+| vehicle_item_id       | bigint unsigned, FK → vehicle_items             | Artículo                                                                 |
+| item_name             | varchar(150)                                    | Cómo se llamaba                                                          |
+| vehicle_inspection_id | bigint unsigned, FK → vehicle_inspections, nulo | Viaje en el que pasó                                                     |
+| user_id               | bigint unsigned, FK → users                     | Quién lo hizo                                                            |
+| type                  | varchar(20)                                     | `added`, `edited`, `departure`, `arrival`, `replaced` o `retired`        |
+| changes               | json                                            | Qué cambió: `[{"field", "from", "to"}]`, con las palabras de ese momento |
+| reason                | text, nulo                                      | Por qué                                                                  |
+| created_at            | timestamp                                       | Cuándo                                                                   |
 
 ### equipment
 
@@ -795,6 +887,8 @@ No se guardan; el sistema los calcula al mostrarlos.
 | PDF de requisición, comprobación o reporte | `document_exports`         |
 | Revisión del vehículo                      | `vehicle_inspections`      |
 | Punto de la revisión del vehículo          | `vehicle_inspection_items` |
+| Artículo del vehículo                      | `vehicle_items`            |
+| Revisión de un artículo del vehículo       | `vehicle_item_checks`      |
 | Equipo                                     | `equipment`                |
 | Artículo del equipo                        | `equipment_items`          |
 | Salida y devolución de un equipo           | `equipment_loans`          |
