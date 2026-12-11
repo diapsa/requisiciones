@@ -18,13 +18,22 @@ import type { EquipmentCondition, EquipmentHistoryEvent } from '@/types';
 /** The filter value for what happened to the equipment itself. */
 const EQUIPMENT = 'equipment';
 
-/** The history keeps the changes in words; these are the ones shown with their color. */
+/** The history keeps the changes in words; these are the ones shown with their color, also as they were first called. */
 const conditions: Record<string, EquipmentCondition> = {
+    Bueno: 'good',
+    Regular: 'fair',
+    Malo: 'poor',
+    Falta: 'missing',
     Buena: 'good',
     Media: 'fair',
     Mala: 'poor',
-    Falta: 'missing',
 };
+
+/** The field of the state, also as it was first called. */
+const conditionFields = ['Estado', 'Condición'];
+
+/** The history keeps the name the field had; the old ones are shown as they are called now. */
+const renamedFields: Record<string, string> = { Condición: 'Estado' };
 
 /** How many are shown before asking for the rest. */
 const FIRST_EVENTS = 10;
@@ -126,10 +135,10 @@ function ChangeValue({
     value: string | null;
 }) {
     if (value === null) {
-        return '—';
+        return null;
     }
 
-    return field === 'Condición' && conditions[value] ? (
+    return conditionFields.includes(field) && conditions[value] ? (
         <ConditionBadge condition={conditions[value]} label={value} />
     ) : (
         <span>{value}</span>
@@ -159,7 +168,7 @@ function EventRow({ event }: { event: EquipmentHistoryEvent }) {
                     key={change.field}
                     className="flex flex-wrap items-center gap-1.5 wrap-anywhere"
                 >
-                    {change.field}:{' '}
+                    {renamedFields[change.field] ?? change.field}:{' '}
                     <ChangeValue field={change.field} value={change.from} /> →{' '}
                     <ChangeValue field={change.field} value={change.to} />
                 </p>

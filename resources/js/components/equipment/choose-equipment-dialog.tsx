@@ -52,7 +52,7 @@ export function ChooseEquipmentDialog({
                     <div className="grid gap-1">
                         <DialogTitle>Equipos del viaje</DialogTitle>
                         <DialogDescription>
-                            Marca los equipos que vas a llevar.
+                            Marca los equipos que se llevan en este viaje.
                         </DialogDescription>
                     </div>
                 </DialogHeader>

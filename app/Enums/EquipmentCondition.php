@@ -18,9 +18,9 @@ enum EquipmentCondition: string
     public function label(): string
     {
         return match ($this) {
-            self::Good => 'Buena',
-            self::Fair => 'Media',
-            self::Poor => 'Mala',
+            self::Good => 'Bueno',
+            self::Fair => 'Regular',
+            self::Poor => 'Malo',
             self::Missing => 'Falta',
         };
     }
@@ -50,7 +50,7 @@ enum EquipmentCondition: string
     }
 
     /**
-     * Options for a select: [['value' => 'good', 'label' => 'Buena'], ...].
+     * Options for a select: [['value' => 'good', 'label' => 'Bueno'], ...].
      *
      * @return list<array{value: string, label: string}>
      */

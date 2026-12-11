@@ -61,7 +61,7 @@ export function PendingSettlementsList({
                     >
                         <div className="grid min-w-0 gap-0.5">
                             <p className="truncate font-semibold">
-                                {settlement.requester ?? '—'}
+                                {settlement.requester}
                             </p>
                             <p className="truncate font-mono text-xs text-muted-foreground">
                                 {settlement.number}

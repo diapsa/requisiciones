@@ -144,12 +144,12 @@
         </div>
     @endif
 
-    <x-pdf.card title="Firmas">
+    <x-pdf.card title="Firmas" keep-together>
         <x-pdf.signatures :signatures="$signatures" />
     </x-pdf.card>
 
     @if ($showHistory)
-        <x-pdf.card title="Historial de autorizaciones">
+        <x-pdf.card keep-together title="Historial de autorizaciones">
             <x-pdf.timeline :approvals="$requisition->approvals" />
         </x-pdf.card>
     @endif
@@ -280,7 +280,7 @@
                         <div><dt>Estado al salir</dt><dd>{{ $loan['departure_condition'] }}</dd></div>
                         <div><dt>Confirmó lo recibido</dt><dd>{{ $loan['confirmed_at']?->format('d/m/Y H:i') ?? match (true) { $loan['handed_out'] === null => '', $loan['returned'] !== null => 'No lo confirmó', default => 'Pendiente' } }}</dd></div>
                         <div><dt>Devuelto</dt><dd>{{ $loan['returned'] }}</dd></div>
-                        <div><dt>Estado al regresar</dt><dd>{{ $loan['return_condition'] }}</dd></div>
+                        <div style="grid-column: span 2;"><dt>Estado al regresar</dt><dd>{{ $loan['return_condition'] }}</dd></div>
                         @if ($loan['confirmation_notes'])
                             <div class="wide"><dt>Notas al recibirlo</dt><dd style="font-weight: 400;">{{ $loan['confirmation_notes'] }}</dd></div>
                         @endif
