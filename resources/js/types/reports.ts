@@ -25,6 +25,7 @@ export type PendingBalanceSituation = 'not_reported' | 'in_review' | 'ready';
 export type PendingBalance = {
     id: number;
     number: string;
+    is_deductible: boolean;
     requester: string | null;
     project: string | null;
     ends_on: string;

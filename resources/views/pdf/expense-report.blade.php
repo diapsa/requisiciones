@@ -10,7 +10,7 @@
 @endphp
 
 <x-pdf.layout
-    :kind="'Comprobación de gastos '.$expenseReport->sequence"
+    :kind="'Comprobación de gastos '.$expenseReport->sequence.($expenseReport->requisition->is_deductible ? '' : ' · NC')"
     :folio="$expenseReport->requisition->number"
     :details="[
         'Solicitante' => $expenseReport->requisition->requester?->name,

@@ -16,7 +16,7 @@
 @endphp
 
 <x-pdf.layout
-    kind="Requisición de viáticos"
+    :kind="$requisition->is_deductible ? 'Requisición de viáticos' : 'Requisición de viáticos · NC'"
     :folio="$requisition->number"
     :details="$details"
     :status="$requisition->status->label()"

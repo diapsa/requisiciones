@@ -1,6 +1,7 @@
 import { Form, Head, setLayoutProps } from '@inertiajs/react';
 import { Send, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
+import { NonDeductibleBadge } from '@/components/requisitions/non-deductible-badge';
 import { destroy } from '@/actions/App/Http/Controllers/ExpenseReports/ExpenseReportController';
 import { store as submit } from '@/actions/App/Http/Controllers/ExpenseReports/ExpenseReportSubmissionController';
 import { store as decide } from '@/actions/App/Http/Controllers/ExpenseReports/ExpenseReportDecisionController';
@@ -48,6 +49,7 @@ export default function ExpenseReportsShow({
     requisition: {
         id: number;
         number: string;
+        is_deductible: boolean;
         requester: string | null;
         starts_on: string;
         ends_on: string;
@@ -92,6 +94,9 @@ export default function ExpenseReportsShow({
                             <span className="font-mono">
                                 {requisition.number}
                             </span>{' '}
+                            {requisition.is_deductible === false && (
+                                <NonDeductibleBadge className="align-middle" />
+                            )}{' '}
                             · viaje{' '}
                             {formatDateRange(
                                 requisition.starts_on,

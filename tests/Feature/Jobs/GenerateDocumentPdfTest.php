@@ -229,6 +229,34 @@ class GenerateDocumentPdfTest extends TestCase
         Pdf::assertSee('Gasolinera del Norte');
     }
 
+    public function test_the_pdfs_of_a_non_deductible_requisition_say_nc(): void
+    {
+        Pdf::fake();
+        $expense = Expense::factory()->create();
+        $requisition = $expense->expenseReport->requisition;
+        $requisition->update(['is_deductible' => false]);
+        $requisitionExport = DocumentExport::factory()->for($requisition, 'exportable')->create();
+        $reportExport = DocumentExport::factory()->for($expense->expenseReport, 'exportable')->create(['type' => DocumentType::ExpenseReport]);
+
+        GenerateDocumentPdf::dispatchSync($requisitionExport);
+        GenerateDocumentPdf::dispatchSync($reportExport);
+
+        Pdf::assertSaved(fn ($pdf, string $path): bool => $path === $requisitionExport->refresh()->path
+            && str_contains($pdf->html, 'Requisición de viáticos · NC'));
+        Pdf::assertSaved(fn ($pdf, string $path): bool => $path === $reportExport->refresh()->path
+            && str_contains($pdf->html, "Comprobación de gastos {$expense->expenseReport->sequence} · NC"));
+    }
+
+    public function test_the_pdf_of_a_deductible_requisition_does_not_say_nc(): void
+    {
+        Pdf::fake();
+        $export = DocumentExport::factory()->for(Requisition::factory(), 'exportable')->create();
+
+        GenerateDocumentPdf::dispatchSync($export);
+
+        Pdf::assertDontSee('· NC');
+    }
+
     public function test_cannot_print_a_requisition_deleted_after_the_request_and_marks_it_failed(): void
     {
         Pdf::fake();

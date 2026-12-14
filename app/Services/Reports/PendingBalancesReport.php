@@ -20,7 +20,7 @@ class PendingBalancesReport
 
     /**
      * @return array{
-     *     requisitions: list<array{id: int, number: string, requester: string|null, project: string|null, ends_on: string, due_on: string, is_overdue: bool, situation: string, deposited: string, spent: string, pending_balance: string}>,
+     *     requisitions: list<array{id: int, number: string, is_deductible: bool, requester: string|null, project: string|null, ends_on: string, due_on: string, is_overdue: bool, situation: string, deposited: string, spent: string, pending_balance: string}>,
      *     summary: array{unreported: string, overdue: int, ready: int},
      * }
      */
@@ -42,6 +42,7 @@ class PendingBalancesReport
                 return [
                     'id' => $requisition->id,
                     'number' => $requisition->number,
+                    'is_deductible' => $requisition->is_deductible,
                     'requester' => $requisition->requester?->name,
                     'project' => $requisition->project?->name,
                     'ends_on' => $requisition->ends_on->toDateString(),

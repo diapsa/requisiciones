@@ -1,12 +1,15 @@
 import { Link } from '@inertiajs/react';
 import { ArrowRight, Clock } from 'lucide-react';
 import { InitialsAvatar } from '@/components/initials-avatar';
+import { NonDeductibleBadge } from '@/components/requisitions/non-deductible-badge';
 import { formatCurrency, formatDaysAgo } from '@/lib/catalogs';
 
 export type PendingDecision = {
     id: number;
     href: string;
     title: string;
+    /** An NC requisition, or a report of one, shows the NC tag next to its title. */
+    isNonDeductible?: boolean;
     requester: string | null;
     detail?: string;
     stage?: string | null;
@@ -39,8 +42,13 @@ export function PendingDecisionList({
                                 <span className="truncate font-semibold">
                                     {decision.requester ?? 'Sin solicitante'}
                                 </span>
-                                <span className="truncate font-mono text-xs text-muted-foreground">
-                                    {decision.title}
+                                <span className="flex min-w-0 items-center gap-1.5">
+                                    <span className="truncate font-mono text-xs text-muted-foreground">
+                                        {decision.title}
+                                    </span>
+                                    {decision.isNonDeductible && (
+                                        <NonDeductibleBadge className="shrink-0" />
+                                    )}
                                 </span>
                                 {decision.detail && (
                                     <span className="truncate text-muted-foreground">

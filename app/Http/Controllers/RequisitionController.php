@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\CalculationMethod;
 use App\Enums\EquipmentCondition;
 use App\Enums\FuelLevel;
 use App\Enums\InspectionResult;
@@ -88,6 +89,7 @@ class RequisitionController extends Controller
                 ->through(fn (Requisition $requisition): array => [
                     'id' => $requisition->id,
                     'number' => $requisition->number,
+                    'is_deductible' => $requisition->is_deductible,
                     'status' => $requisition->status->value,
                     'status_label' => $requisition->status->label(),
                     'requester' => $requisition->requester?->name,
@@ -150,6 +152,7 @@ class RequisitionController extends Controller
             'requisition' => [
                 'id' => $requisition->id,
                 'number' => $requisition->number,
+                'is_deductible' => $requisition->is_deductible,
                 'status' => $requisition->status->value,
                 'status_label' => $requisition->status->label(),
                 'requester' => $requisition->requester?->name,
@@ -296,6 +299,7 @@ class RequisitionController extends Controller
                     'department_id' => $requisition->department_id,
                     'bank_account_id' => $requisition->bank_account_id,
                     'vehicle_id' => $requisition->vehicle_id,
+                    'is_deductible' => $requisition->is_deductible,
                     'service_description' => $requisition->service_description,
                     'starts_on' => $requisition->starts_on->toDateString(),
                     'ends_on' => $requisition->ends_on->toDateString(),
@@ -444,6 +448,7 @@ class RequisitionController extends Controller
         return [
             'expenseTypes' => ExpenseType::query()
                 ->where('is_requestable', true)
+                ->unless($requisition->is_deductible, fn (Builder $query) => $query->where('calculation_method', '!=', CalculationMethod::FuelByDistance))
                 ->with(['expenseRates' => fn (HasMany $query) => $query->validOn($requisition->requested_on)->orderBy('name')])
                 ->orderBy('sort_order')
                 ->get()

@@ -77,6 +77,7 @@ class ExpenseReportController extends Controller
             'requisition' => [
                 'id' => $requisition->id,
                 'number' => $requisition->number,
+                'is_deductible' => $requisition->is_deductible,
                 'requester' => $requisition->requester?->name,
                 'starts_on' => $requisition->starts_on->toDateString(),
                 'ends_on' => $requisition->ends_on->toDateString(),

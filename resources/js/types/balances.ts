@@ -1,6 +1,7 @@
 export type PendingDeposit = {
     id: number;
     number: string;
+    is_deductible: boolean;
     requester: string | null;
     project: { code: string; name: string } | null;
     starts_on: string;
@@ -14,6 +15,7 @@ export type PendingDeposit = {
 export type PendingSettlement = {
     id: number;
     number: string;
+    is_deductible: boolean;
     requester: string | null;
     project: { code: string; name: string } | null;
     advances: string;

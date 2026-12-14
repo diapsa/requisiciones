@@ -37,7 +37,16 @@ class RequisitionFactory extends Factory
             'requested_on' => now()->toDateString(),
             'starts_on' => now()->addDays(3)->toDateString(),
             'ends_on' => now()->addDays(5)->toDateString(),
+            'is_deductible' => true,
             'status' => RequisitionStatus::Draft,
         ];
+    }
+
+    /**
+     * An NC requisition: its expenses have no invoice and its deposit comes from another account.
+     */
+    public function nonDeductible(): static
+    {
+        return $this->state(fn (): array => ['is_deductible' => false]);
     }
 }

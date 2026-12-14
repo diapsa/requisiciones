@@ -10,6 +10,7 @@ use App\Enums\Role;
 use App\Models\BankAccount;
 use App\Models\BusinessUnit;
 use App\Models\Department;
+use App\Models\EquipmentLoan;
 use App\Models\ExpenseRate;
 use App\Models\ExpenseType;
 use App\Models\Payment;
@@ -18,6 +19,7 @@ use App\Models\Requisition;
 use App\Models\RequisitionItem;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Models\VehicleInspection;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
@@ -65,6 +67,20 @@ class RequisitionControllerTest extends TestCase
                 ->where('requisitions.data.0.total', '1500.50')
                 ->has('formOptions.bankAccounts', 1)
             );
+    }
+
+    public function test_the_list_and_the_detail_tell_a_non_deductible_requisition(): void
+    {
+        $requester = $this->userWithRole(Role::Requester);
+        $requisition = Requisition::factory()->for($requester, 'requester')->nonDeductible()->create();
+
+        $this->actingAs($requester)
+            ->get(route('requisitions.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('requisitions.data.0.is_deductible', false));
+
+        $this->actingAs($requester)
+            ->get(route('requisitions.show', $requisition))
+            ->assertInertia(fn (Assert $page) => $page->where('requisition.is_deductible', false));
     }
 
     public function test_managers_and_administrators_list_every_requisition_by_default(): void
@@ -253,6 +269,107 @@ class RequisitionControllerTest extends TestCase
         $this->assertNull($requisition->refresh()->vehicle_id);
     }
 
+    public function test_a_draft_is_deductible_unless_marked_otherwise(): void
+    {
+        $requester = $this->userWithRole(Role::Requester);
+        $bankAccount = BankAccount::factory()->for($requester)->create();
+
+        $this->actingAs($requester)->post(route('requisitions.store'), $this->validPayload($bankAccount))->assertSessionHasNoErrors();
+
+        $this->assertTrue(Requisition::query()->sole()->is_deductible);
+    }
+
+    public function test_creates_a_non_deductible_draft_without_a_vehicle(): void
+    {
+        $requester = $this->userWithRole(Role::Requester);
+        $bankAccount = BankAccount::factory()->for($requester)->create();
+        $vehicle = Vehicle::factory()->create();
+
+        $this->actingAs($requester)
+            ->post(route('requisitions.store'), [...$this->validPayload($bankAccount), 'is_deductible' => '0', 'vehicle_id' => (string) $vehicle->id])
+            ->assertSessionHasNoErrors();
+
+        $requisition = Requisition::query()->sole();
+        $this->assertFalse($requisition->is_deductible);
+        $this->assertNull($requisition->vehicle_id);
+    }
+
+    public function test_turning_a_draft_into_non_deductible_drops_its_vehicle(): void
+    {
+        $requester = $this->userWithRole(Role::Requester);
+        $bankAccount = BankAccount::factory()->for($requester)->create();
+        $vehicle = Vehicle::factory()->create();
+        $payload = [...$this->validPayload($bankAccount), 'vehicle_id' => (string) $vehicle->id];
+        $this->actingAs($requester)->post(route('requisitions.store'), $payload)->assertSessionHasNoErrors();
+        $requisition = Requisition::query()->sole();
+
+        $this->actingAs($requester)
+            ->put(route('requisitions.update', $requisition), [...$payload, 'is_deductible' => '0'])
+            ->assertSessionHasNoErrors();
+
+        $requisition->refresh();
+        $this->assertFalse($requisition->is_deductible);
+        $this->assertNull($requisition->vehicle_id);
+    }
+
+    public function test_turning_a_draft_into_non_deductible_drops_the_pending_check_of_its_vehicle(): void
+    {
+        $requester = $this->userWithRole(Role::Requester);
+        $bankAccount = BankAccount::factory()->for($requester)->create();
+        $vehicle = Vehicle::factory()->create();
+        $payload = [...$this->validPayload($bankAccount), 'vehicle_id' => (string) $vehicle->id];
+        $this->actingAs($requester)->post(route('requisitions.store'), $payload)->assertSessionHasNoErrors();
+        $requisition = Requisition::query()->sole();
+        $inspection = VehicleInspection::factory()->for($requisition)->for($vehicle)->create();
+
+        $this->actingAs($requester)
+            ->put(route('requisitions.update', $requisition), [...$payload, 'is_deductible' => '0'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertModelMissing($inspection);
+        $this->assertNull($requisition->refresh()->vehicle_id);
+    }
+
+    public function test_a_draft_whose_vehicle_was_already_checked_cannot_become_non_deductible(): void
+    {
+        $requester = $this->userWithRole(Role::Requester);
+        $bankAccount = BankAccount::factory()->for($requester)->create();
+        $vehicle = Vehicle::factory()->create();
+        $payload = [...$this->validPayload($bankAccount), 'vehicle_id' => (string) $vehicle->id];
+        $this->actingAs($requester)->post(route('requisitions.store'), $payload)->assertSessionHasNoErrors();
+        $requisition = Requisition::query()->sole();
+        $inspection = VehicleInspection::factory()->for($requisition)->for($vehicle)->withAllPoints()->create();
+
+        $this->actingAs($requester)
+            ->put(route('requisitions.update', $requisition), [...$payload, 'is_deductible' => '0'])
+            ->assertSessionHasErrors(['is_deductible' => 'El vehículo ya se revisó para este viaje; haz la NC en una requisición aparte.']);
+
+        $this->assertModelExists($inspection);
+        $this->assertSame($vehicle->id, $requisition->refresh()->vehicle_id);
+    }
+
+    #[TestWith(['fuel', 'Quita las partidas de gasolina antes de marcarla como NC.'])]
+    #[TestWith(['equipment', 'Pide a quien administra los equipos que los quite antes de marcarla como NC.'])]
+    public function test_a_draft_with_fuel_or_equipment_cannot_become_non_deductible(string $whatItTakes, string $message): void
+    {
+        $requester = $this->userWithRole(Role::Requester);
+        $bankAccount = BankAccount::factory()->for($requester)->create();
+        $this->actingAs($requester)->post(route('requisitions.store'), $this->validPayload($bankAccount))->assertSessionHasNoErrors();
+        $requisition = Requisition::query()->sole();
+
+        if ($whatItTakes === 'fuel') {
+            RequisitionItem::factory()->for($requisition)->create(['vehicle_id' => Vehicle::factory()]);
+        } else {
+            EquipmentLoan::factory()->for($requisition)->create();
+        }
+
+        $this->actingAs($requester)
+            ->put(route('requisitions.update', $requisition), [...$this->validPayload($bankAccount), 'is_deductible' => '0'])
+            ->assertSessionHasErrors(['is_deductible' => $message]);
+
+        $this->assertTrue($requisition->refresh()->is_deductible);
+    }
+
     /**
      * @param  array<string, string>  $overrides
      */
@@ -279,6 +396,8 @@ class RequisitionControllerTest extends TestCase
             'unknown project' => [['project_id' => '999'], 'project_id', 'Elige un proyecto de la lista.'],
             'missing description' => [['service_description' => ''], 'service_description', 'Describe el servicio.'],
             'ends before it starts' => [['starts_on' => '2026-12-10', 'ends_on' => '2026-12-09'], 'ends_on', 'La fecha de fin no puede ser anterior a la de inicio.'],
+            'missing whether it is deductible' => [['is_deductible' => ''], 'is_deductible', 'Elige si la requisición es comprobable.'],
+            'deductible is not yes or no' => [['is_deductible' => 'maybe'], 'is_deductible', 'Elige si la requisición es comprobable.'],
         ];
     }
 
@@ -300,7 +419,7 @@ class RequisitionControllerTest extends TestCase
     public function test_the_requester_sees_their_draft_and_can_edit_it(): void
     {
         $requester = $this->userWithRole(Role::Requester);
-        $requisition = Requisition::factory()->for($requester, 'requester')->create();
+        $requisition = Requisition::factory()->for($requester, 'requester')->nonDeductible()->create();
 
         $this->actingAs($requester)
             ->get(route('requisitions.show', $requisition))
@@ -312,6 +431,7 @@ class RequisitionControllerTest extends TestCase
                 ->where('can.delete', true)
                 ->where('editForm.values.id', $requisition->id)
                 ->where('editForm.values.sequence', $requisition->sequence)
+                ->where('editForm.values.is_deductible', false)
                 ->has('editForm.options.bankAccounts', 1)
             );
     }
@@ -346,6 +466,21 @@ class RequisitionControllerTest extends TestCase
                 ->has('itemForm.vehicles', 1)
                 ->where('itemForm.vehicles.0.model', 'Nissan Versa')
                 ->where('itemForm.tripDays', 3)
+            );
+    }
+
+    public function test_a_non_deductible_draft_does_not_offer_fuel(): void
+    {
+        $requester = $this->userWithRole(Role::Requester);
+        $requisition = Requisition::factory()->for($requester, 'requester')->nonDeductible()->create();
+        ExpenseType::factory()->create(['code' => 'fuel', 'calculation_method' => CalculationMethod::FuelByDistance, 'sort_order' => 1]);
+        ExpenseType::factory()->create(['code' => 'meals', 'calculation_method' => CalculationMethod::PerPersonMeals, 'sort_order' => 2]);
+
+        $this->actingAs($requester)
+            ->get(route('requisitions.show', $requisition))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('itemForm.expenseTypes', 1)
+                ->where('itemForm.expenseTypes.0.code', 'meals')
             );
     }
 
@@ -530,6 +665,7 @@ class RequisitionControllerTest extends TestCase
             'service_description' => 'Revisión de equipo en planta',
             'starts_on' => '2026-12-07',
             'ends_on' => '2026-12-09',
+            'is_deductible' => '1',
         ];
     }
 
