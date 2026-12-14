@@ -25,8 +25,8 @@ class VehicleInspectionHistoryController extends Controller
                 ->with(['requisition:id,number,service_description', 'inspector:id,name', 'items', 'itemChecks'])
                 ->latest('inspected_at')
                 ->latest('id')
-                ->get()
-                ->map(fn (VehicleInspection $inspection): array => [
+                ->paginate(self::PER_PAGE)
+                ->through(fn (VehicleInspection $inspection): array => [
                     'id' => $inspection->id,
                     'requisition_id' => $inspection->requisition_id,
                     'number' => $inspection->requisition?->number,

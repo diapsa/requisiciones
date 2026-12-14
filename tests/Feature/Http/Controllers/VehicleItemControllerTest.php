@@ -3,6 +3,7 @@
 namespace Tests\Feature\Http\Controllers;
 
 use App\Enums\Role;
+use App\Enums\VehicleItemEventType;
 use App\Enums\VehicleItemStatus;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -21,6 +22,41 @@ class VehicleItemControllerTest extends TestCase
     private Vehicle $vehicle;
 
     private VehicleItem $jack;
+
+    public function test_the_history_shows_25_per_page_and_can_show_only_one_article(): void
+    {
+        $cone = VehicleItem::factory()->for($this->vehicle)->create(['name' => 'Cono']);
+        $record = fn (VehicleItem $item) => $this->vehicle->itemEvents()->create([
+            'vehicle_item_id' => $item->id,
+            'item_name' => $item->name,
+            'user_id' => $this->coordinator->id,
+            'type' => VehicleItemEventType::Edited,
+            'changes' => [],
+        ]);
+
+        foreach (range(1, 25) as $time) {
+            $record($this->jack);
+        }
+
+        $record($cone);
+
+        $this->actingAs($this->coordinator)
+            ->get(route('vehicles.items.index', $this->vehicle))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('events.data', 25)
+                ->where('events.total', 26)
+                ->where('historySubjects', [
+                    ['value' => (string) $cone->id, 'label' => 'Cono'],
+                    ['value' => (string) $this->jack->id, 'label' => 'Gato'],
+                ])
+            );
+
+        $this->get(route('vehicles.items.index', [$this->vehicle, 'history' => $cone->id]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('events.data', 1)
+                ->where('events.data.0.item_name', 'Cono')
+            );
+    }
 
     protected function setUp(): void
     {
@@ -59,11 +95,11 @@ class VehicleItemControllerTest extends TestCase
                 ->has('items', 2)
                 ->where('items.0.name', 'Cono')
                 ->where('items.0.status', 'poor')
-                ->has('events', 1)
-                ->where('events.0.type_label', 'Alta')
-                ->where('events.0.item_name', 'Cono')
-                ->where('events.0.user', 'Ana Ruiz')
-                ->where('events.0.trip', null));
+                ->has('events.data', 1)
+                ->where('events.data.0.type_label', 'Alta')
+                ->where('events.data.0.item_name', 'Cono')
+                ->where('events.data.0.user', 'Ana Ruiz')
+                ->where('events.data.0.trip', null));
     }
 
     public function test_each_piece_has_its_own_status(): void
@@ -86,7 +122,7 @@ class VehicleItemControllerTest extends TestCase
                 ->where('items.2.name', 'Llanta')
                 ->where('items.2.number', 2)
                 ->where('items.2.status', 'poor')
-                ->where('events.0.item_name', 'Llanta 2')
+                ->where('events.data.0.item_name', 'Llanta 2')
                 ->where('vehicle.items_to_replace_count', 1));
     }
 
@@ -169,9 +205,9 @@ class VehicleItemControllerTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->has('items', 0)
                 ->where('vehicle.items_to_replace_count', 0)
-                ->where('events.0.type_label', 'Baja')
-                ->where('events.0.item_name', 'Gato')
-                ->where('events.0.reason', 'Este modelo no lo lleva.'));
+                ->where('events.data.0.type_label', 'Baja')
+                ->where('events.data.0.item_name', 'Gato')
+                ->where('events.data.0.reason', 'Este modelo no lo lleva.'));
     }
 
     public function test_an_article_of_another_vehicle_is_not_found(): void

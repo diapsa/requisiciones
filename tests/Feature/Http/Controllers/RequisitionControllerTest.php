@@ -93,16 +93,34 @@ class RequisitionControllerTest extends TestCase
                 ->get(route('requisitions.index'))
                 ->assertInertia(fn (Assert $page) => $page
                     ->where('scope', 'all')
-                    ->where('scopes.0.value', 'all')
-                    ->where('scopes.1.value', 'own')
                     ->has('requisitions.data', 2)
                     ->where('requisitions.data.1.requester', 'Daniel Herrera')
                 );
-
-            $this->actingAs($viewer)
-                ->get(route('requisitions.index', ['scope' => 'own']))
-                ->assertInertia(fn (Assert $page) => $page->has('requisitions.data', 0));
         }
+    }
+
+    public function test_whoever_sees_every_requisition_only_gets_mine_once_they_have_one(): void
+    {
+        $admin = $this->userWithRole(Role::Admin);
+        Requisition::factory()->create();
+
+        $this->actingAs($admin)
+            ->get(route('requisitions.index', ['scope' => 'own']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('scope', 'all')
+                ->where('scopes', [['value' => 'all', 'label' => 'Todas']])
+                ->has('requisitions.data', 1)
+            );
+
+        Requisition::factory()->for($admin, 'requester')->create();
+
+        $this->actingAs($admin)
+            ->get(route('requisitions.index', ['scope' => 'own']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('scope', 'own')
+                ->where('scopes', [['value' => 'all', 'label' => 'Todas'], ['value' => 'own', 'label' => 'Mías']])
+                ->has('requisitions.data', 1)
+            );
     }
 
     public function test_a_coordinator_lists_every_requisition_by_default_and_can_list_only_their_own(): void
@@ -185,18 +203,144 @@ class RequisitionControllerTest extends TestCase
             );
     }
 
+    public function test_the_list_filters_by_project_type_and_trip_dates_and_counts_with_them(): void
+    {
+        $project = Project::factory()->create();
+        $inDecember = Requisition::factory()->for($project)->create(['starts_on' => '2026-12-10', 'ends_on' => '2026-12-12', 'status' => RequisitionStatus::Submitted]);
+        $intoDecember = Requisition::factory()->for($project)->create(['starts_on' => '2026-11-28', 'ends_on' => '2026-12-02']);
+        Requisition::factory()->for($project)->create(['starts_on' => '2026-11-01', 'ends_on' => '2026-11-05']);
+        Requisition::factory()->for($project)->nonDeductible()->create(['starts_on' => '2026-12-10', 'ends_on' => '2026-12-12']);
+        Requisition::factory()->create(['starts_on' => '2026-12-10', 'ends_on' => '2026-12-12']);
+
+        $this->actingAs($this->userWithRole(Role::Manager))
+            ->get(route('requisitions.index', ['project' => $project->id, 'type' => 'deductible', 'from' => '2026-12-01', 'to' => '2026-12-31']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('filters.project', $project->id)
+                ->where('filters.type', 'deductible')
+                ->where('filters.from', '2026-12-01')
+                ->where('filters.to', '2026-12-31')
+                ->where('requisitions.data', fn (Collection $requisitions): bool => $requisitions->pluck('id')->sort()->values()->all() === [$inDecember->id, $intoDecember->id])
+                ->where('statuses.0.count', 1)
+                ->where('statuses.1.count', 1)
+            );
+    }
+
+    public function test_the_list_finds_the_non_deductible_requisitions(): void
+    {
+        $nonDeductible = Requisition::factory()->nonDeductible()->create();
+        Requisition::factory()->create();
+
+        $this->actingAs($this->userWithRole(Role::Manager))
+            ->get(route('requisitions.index', ['type' => 'nc']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('requisitions.data', 1)
+                ->where('requisitions.data.0.id', $nonDeductible->id)
+            );
+    }
+
+    #[TestWith(['requester'])]
+    #[TestWith(['business_unit'])]
+    #[TestWith(['department'])]
+    public function test_whoever_sees_every_requisition_filters_by_requester_business_unit_or_department(string $filter): void
+    {
+        $match = Requisition::factory()->create();
+        Requisition::factory()->create();
+        $value = match ($filter) {
+            'requester' => $match->requester_id,
+            'business_unit' => $match->business_unit_id,
+            'department' => $match->department_id,
+        };
+
+        $this->actingAs($this->userWithRole(Role::Coordinator))
+            ->get(route('requisitions.index', [$filter => $value]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where("filters.{$filter}", $value)
+                ->has('requisitions.data', 1)
+                ->where('requisitions.data.0.id', $match->id)
+            );
+    }
+
+    public function test_the_filters_of_every_requisition_do_not_apply_to_mine(): void
+    {
+        $requester = $this->userWithRole(Role::Requester);
+        Requisition::factory()->for($requester, 'requester')->create();
+
+        $this->actingAs($requester)
+            ->get(route('requisitions.index', ['requester' => 9999, 'business_unit' => 9999, 'department' => 9999]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('filters.requester', null)
+                ->where('filters.business_unit', null)
+                ->where('filters.department', null)
+                ->has('requisitions.data', 1)
+                ->where('filterOptions.requesters', [])
+                ->where('filterOptions.businessUnits', [])
+                ->where('filterOptions.departments', [])
+            );
+    }
+
+    public function test_ignores_filters_it_does_not_understand(): void
+    {
+        Requisition::factory()->count(2)->create();
+
+        $this->actingAs($this->userWithRole(Role::Manager))
+            ->get(route('requisitions.index', ['project' => 'abc', 'type' => 'otro', 'from' => '2026-02-31', 'to' => 'mañana']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('filters.project', null)
+                ->where('filters.type', null)
+                ->where('filters.from', null)
+                ->where('filters.to', null)
+                ->has('requisitions.data', 2)
+            );
+    }
+
+    public function test_the_filters_offer_only_what_the_requisitions_of_the_scope_use(): void
+    {
+        $requester = $this->userWithRole(Role::Requester, ['name' => 'Valeria Soto']);
+        $ownProject = Project::factory()->create(['code' => 'ACEROS', 'name' => 'Aceros del Norte']);
+        Requisition::factory()->for($requester, 'requester')->for($ownProject)->create();
+        $other = Requisition::factory()->for(User::factory()->create(['name' => 'Daniel Herrera']), 'requester')->create();
+
+        $this->actingAs($requester)
+            ->get(route('requisitions.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('filterOptions.projects', [['id' => $ownProject->id, 'code' => 'ACEROS', 'name' => 'Aceros del Norte']])
+            );
+
+        $this->actingAs($this->userWithRole(Role::Manager))
+            ->get(route('requisitions.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('filterOptions.projects', 2)
+                ->where('filterOptions.requesters', [
+                    ['id' => $other->requester_id, 'name' => 'Daniel Herrera'],
+                    ['id' => $requester->id, 'name' => 'Valeria Soto'],
+                ])
+                ->has('filterOptions.departments', 2)
+                ->has('filterOptions.businessUnits', 2)
+            );
+    }
+
+    public function test_the_business_unit_filter_is_offered_only_with_more_than_one(): void
+    {
+        $businessUnit = BusinessUnit::factory()->create();
+        Requisition::factory()->count(2)->for($businessUnit)->create();
+
+        $this->actingAs($this->userWithRole(Role::Manager))
+            ->get(route('requisitions.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('filterOptions.businessUnits', []));
+    }
+
     public function test_the_pages_of_the_list_keep_the_filters(): void
     {
         $oldest = Requisition::factory()->create(['status' => RequisitionStatus::Submitted]);
-        Requisition::factory()->count(15)->create(['status' => RequisitionStatus::Submitted]);
+        Requisition::factory()->count(25)->create(['status' => RequisitionStatus::Submitted]);
         Requisition::factory()->create(['status' => RequisitionStatus::Draft]);
         $manager = $this->userWithRole(Role::Manager);
 
         $nextPage = $this->actingAs($manager)
             ->get(route('requisitions.index', ['status' => 'submitted']))
             ->assertInertia(fn (Assert $page) => $page
-                ->has('requisitions.data', 15)
-                ->where('requisitions.total', 16)
+                ->has('requisitions.data', 25)
+                ->where('requisitions.total', 26)
             )
             ->inertiaProps('requisitions.next_page_url');
 

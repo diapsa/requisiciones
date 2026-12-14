@@ -128,7 +128,7 @@ function DepositForm({
 
                         <div className="grid gap-4 sm:grid-cols-2">
                             <div className="grid content-start gap-2">
-                                <Label htmlFor="deposit-amount">
+                                <Label htmlFor="deposit-amount" required>
                                     Importe recibido
                                 </Label>
                                 <div className="relative">
@@ -165,7 +165,7 @@ function DepositForm({
                             </div>
 
                             <div className="grid content-start gap-2">
-                                <Label htmlFor="deposit-paid-on">
+                                <Label htmlFor="deposit-paid-on" required>
                                     Fecha en que lo recibiste
                                 </Label>
                                 <Input
@@ -190,7 +190,10 @@ function DepositForm({
                             </div>
 
                             <div className="grid content-start gap-2">
-                                <Label htmlFor="deposit-payment-method">
+                                <Label
+                                    htmlFor="deposit-payment-method"
+                                    required
+                                >
                                     Cómo lo recibiste
                                 </Label>
                                 <Select
@@ -235,10 +238,7 @@ function DepositForm({
 
                             <div className="grid content-start gap-2">
                                 <Label htmlFor="deposit-reference">
-                                    Referencia{' '}
-                                    <span className="font-normal text-muted-foreground">
-                                        (opcional)
-                                    </span>
+                                    Referencia
                                 </Label>
                                 <Input
                                     id="deposit-reference"
@@ -318,7 +318,9 @@ function ProofField({
 
     return (
         <div className="grid content-start gap-2 sm:col-span-2">
-            <Label htmlFor="deposit-proof">Comprobante</Label>
+            <Label htmlFor="deposit-proof" required>
+                Comprobante
+            </Label>
             <label
                 className={cn(
                     'flex cursor-pointer items-center gap-3 rounded-lg border border-dashed px-4 py-3 text-sm transition-colors focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/70 hover:bg-muted/50',

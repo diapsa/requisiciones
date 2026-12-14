@@ -80,6 +80,32 @@ export type Vehicle = {
     items_to_replace_count: number;
     bookings: Booking[];
     service_warnings: ScheduledService[];
+    insurance_expires_on: string | null;
+    verification_expires_on: string | null;
+    /** Insurance or verification close to expiring or already expired; empty for an inactive vehicle. */
+    document_warnings: DocumentWarning[];
+};
+
+/**
+ * Insurance or verification that expires within 15 days, or already expired. remaining_days is negative once it
+ * expired. It only warns.
+ */
+export type DocumentWarning = {
+    document: 'insurance' | 'verification';
+    name: string;
+    expires_on: string;
+    remaining_days: number;
+    status: 'soon' | 'overdue';
+};
+
+/**
+ * A vehicle with insurance or verification close to expiring or already expired, for the panel.
+ */
+export type VehicleWithExpiringDocuments = {
+    id: number;
+    model: string;
+    plate_number: string | null;
+    document_warnings: DocumentWarning[];
 };
 
 /**

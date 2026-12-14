@@ -29,8 +29,9 @@ class VehicleMaintenanceController extends Controller
                 ->with(['registeredBy:id,name', 'scheduledServices' => fn (BelongsToMany $services) => $services->orderBy('name')])
                 ->latest('performed_on')
                 ->latest('id')
-                ->get()
-                ->map(fn (VehicleMaintenance $maintenance): array => [
+                ->paginate(self::PER_PAGE)
+                ->fragment('maintenances')
+                ->through(fn (VehicleMaintenance $maintenance): array => [
                     'id' => $maintenance->id,
                     'type' => $maintenance->type->value,
                     'type_label' => $maintenance->type->label(),

@@ -13,10 +13,13 @@ use App\Models\EquipmentEvent;
 use App\Models\EquipmentItem;
 use App\Models\EquipmentLoan;
 use App\Models\User;
+use App\Services\Equipment\ListHistorySubjects;
 use App\Services\Equipment\SaveEquipment;
 use App\Services\Requisitions\ListBookings;
 use Illuminate\Container\Attributes\CurrentUser;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -68,10 +71,12 @@ class EquipmentController extends Controller
     }
 
     /**
-     * An equipment with the articles it includes, the trips it has gone on and its history, the most recent first.
+     * An equipment with the articles it includes, the trips it has gone on and its history, the most recent first. The
+     * trips and the history each go a page at a time, and the history can show only what happened to one part.
      */
-    public function show(Equipment $equipment): Response
+    public function show(Request $request, Equipment $equipment, ListHistorySubjects $listHistorySubjects): Response
     {
+        $history = $listHistorySubjects->handle($equipment->events(), 'equipment_item_id', $request->string('history')->toString(), 'Solo el equipo');
         $equipment->load(['businessUnit:id,name', 'caseBusinessUnit:id,name', 'openLoan.requisition' => ['requester:id,name', 'project:id,name']]);
         $trip = $equipment->openLoan?->requisition;
 
@@ -115,8 +120,10 @@ class EquipmentController extends Controller
                 ->with(['requisition' => ['requester:id,name', 'project:id,name']])
                 ->latest('handed_out_at')
                 ->latest('id')
-                ->get()
-                ->map(fn (EquipmentLoan $loan): array => [
+                ->paginate(self::PER_PAGE, pageName: 'loans_page')
+                ->withQueryString()
+                ->fragment('loans')
+                ->through(fn (EquipmentLoan $loan): array => [
                     'id' => $loan->id,
                     'requisition_id' => $loan->requisition_id,
                     'number' => $loan->requisition?->number,
@@ -130,9 +137,12 @@ class EquipmentController extends Controller
                 ]),
             'events' => $equipment->events()
                 ->with(['user:id,name', 'loan.requisition.requester:id,name'])
+                ->when($history['subject'] !== null, fn (Builder $query) => $query->where('equipment_item_id', $history['item_id']))
                 ->latest('id')
-                ->get()
-                ->map(fn (EquipmentEvent $event): array => [
+                ->paginate(self::PER_PAGE, pageName: ListHistorySubjects::PageName)
+                ->withQueryString()
+                ->fragment('history')
+                ->through(fn (EquipmentEvent $event): array => [
                     ...$event->only(['id', 'item_name', 'changes', 'reason']),
                     'item_id' => $event->equipment_item_id,
                     'type_label' => $event->type->label(),
@@ -144,6 +154,8 @@ class EquipmentController extends Controller
                         'requester' => $event->loan->requisition->requester?->name,
                     ],
                 ]),
+            'historySubject' => $history['subject'],
+            'historySubjects' => $history['subjects'],
             'formOptions' => $this->formOptions(),
         ]);
     }

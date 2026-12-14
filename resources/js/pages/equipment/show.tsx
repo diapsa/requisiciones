@@ -13,6 +13,7 @@ import { show as calibration } from '@/actions/App/Http/Controllers/EquipmentCal
 import { destroy } from '@/actions/App/Http/Controllers/EquipmentController';
 import { destroy as retireArticle } from '@/actions/App/Http/Controllers/EquipmentItemController';
 import { store as replaceArticle } from '@/actions/App/Http/Controllers/EquipmentReplacementController';
+import { Pagination } from '@/components/pagination';
 import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog';
 import { EmptyState } from '@/components/empty-state';
 import {
@@ -39,6 +40,8 @@ import type {
     EquipmentFormOptions,
     EquipmentHistoryEvent,
     EquipmentTrip,
+    HistorySubject,
+    Paginated,
 } from '@/types';
 
 /**
@@ -49,12 +52,16 @@ export default function EquipmentShow({
     items,
     loans,
     events,
+    historySubject,
+    historySubjects,
     formOptions,
 }: {
     equipment: EquipmentDetail;
     items: EquipmentArticle[];
-    loans: EquipmentTrip[];
-    events: EquipmentHistoryEvent[];
+    loans: Paginated<EquipmentTrip>;
+    events: Paginated<EquipmentHistoryEvent>;
+    historySubject: string | null;
+    historySubjects: HistorySubject[];
     formOptions: EquipmentFormOptions;
 }) {
     const [isFormOpen, setIsFormOpen] = useState(false);
@@ -245,22 +252,31 @@ export default function EquipmentShow({
                     )}
                 </section>
 
-                <section aria-labelledby="loans-title" className="grid gap-3">
+                <section
+                    id="loans"
+                    aria-labelledby="loans-title"
+                    className="grid scroll-mt-4 gap-3"
+                >
                     <SectionHeading id="loans-title" title="Salidas" />
-                    {loans.length === 0 ? (
+                    {loans.data.length === 0 ? (
                         <p className="text-sm text-muted-foreground">
                             Todavía no ha salido a ningún servicio.
                         </p>
                     ) : (
                         <ul className="grid gap-2">
-                            {loans.map((loan) => (
+                            {loans.data.map((loan) => (
                                 <LoanRow key={loan.id} loan={loan} />
                             ))}
                         </ul>
                     )}
+                    <Pagination label="Páginas de salidas" page={loans} />
                 </section>
 
-                <EquipmentHistory events={events} />
+                <EquipmentHistory
+                    events={events}
+                    subject={historySubject}
+                    subjects={historySubjects}
+                />
             </div>
 
             {isFormOpen && (

@@ -11,7 +11,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Label, RequiredMark } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { REQUESTER, roleAppearance } from '@/lib/users';
 import { cn } from '@/lib/utils';
@@ -103,7 +103,9 @@ function UserForm({
                     <div className="scrollbar-subtle grid max-h-[calc(100dvh-17rem)] gap-6 overflow-y-auto px-6 py-5 sm:max-h-[calc(100dvh-13rem)]">
                         <div className="grid gap-4 sm:grid-cols-2">
                             <div className="grid content-start gap-2">
-                                <Label htmlFor="user-name">Nombre</Label>
+                                <Label htmlFor="user-name" required>
+                                    Nombre
+                                </Label>
                                 <Input
                                     id="user-name"
                                     name="name"
@@ -127,7 +129,9 @@ function UserForm({
                             </div>
 
                             <div className="grid content-start gap-2">
-                                <Label htmlFor="user-email">Correo</Label>
+                                <Label htmlFor="user-email" required>
+                                    Correo
+                                </Label>
                                 <Input
                                     id="user-email"
                                     name="email"
@@ -160,6 +164,7 @@ function UserForm({
                         >
                             <legend className="mb-2 text-sm font-medium">
                                 Rol
+                                <RequiredMark />
                             </legend>
                             <div className="grid gap-2 sm:grid-cols-2">
                                 {roles.map((role) => {

@@ -46,6 +46,19 @@ class ExpenseReportControllerTest extends TestCase
         $this->meals = ExpenseType::factory()->create(['name' => 'Comida', 'sort_order' => 1]);
     }
 
+    public function test_the_expense_reports_index_shows_25_per_page_with_the_total(): void
+    {
+        ExpenseReport::factory()->count(26)->create();
+
+        $this->actingAs(User::factory()->create()->assignRole(Role::Manager))->get('/expense-reports')
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('expenseReports.data', 25)
+                ->where('expenseReports.from', 1)
+                ->where('expenseReports.to', 25)
+                ->where('expenseReports.total', 26)
+            );
+    }
+
     public function test_the_expense_reports_index_lists_only_reports_the_user_can_view(): void
     {
         $ownReport = ExpenseReport::factory()->for($this->requisition)->create();

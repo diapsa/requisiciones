@@ -49,7 +49,6 @@ export function ReplaceArticleButton({ item, form }: ArticleActionProps) {
                     form={`replace-${item.id}`}
                     name="serial_number"
                     label="Número de serie del nuevo"
-                    optional
                     maxLength={60}
                     disabled={processing}
                     error={errors.serial_number}

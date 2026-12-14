@@ -15,7 +15,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
+import { Label, RequiredMark } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { LabelledInput } from '@/components/vehicles/labelled-input';
 import { today } from '@/lib/catalogs';
@@ -84,6 +84,7 @@ export function MaintenanceFormDialog({
                                 <fieldset className="sm:col-span-2">
                                     <legend className="mb-2 text-sm font-medium">
                                         Tipo
+                                        <RequiredMark />
                                     </legend>
                                     <div className="grid grid-cols-2 gap-2">
                                         {types.map((type) => (
@@ -181,7 +182,10 @@ export function MaintenanceFormDialog({
                                 )}
 
                                 <div className="grid gap-2 sm:col-span-2">
-                                    <Label htmlFor="maintenance-description">
+                                    <Label
+                                        htmlFor="maintenance-description"
+                                        required
+                                    >
                                         ¿Qué se le hizo?
                                     </Label>
                                     <textarea
@@ -204,7 +208,6 @@ export function MaintenanceFormDialog({
                                     form="maintenance"
                                     name="workshop"
                                     label="Taller"
-                                    optional
                                     maxLength={150}
                                     defaultValue={maintenance?.workshop ?? ''}
                                     disabled={processing}
@@ -214,7 +217,6 @@ export function MaintenanceFormDialog({
                                     form="maintenance"
                                     name="cost"
                                     label="Costo"
-                                    optional
                                     type="number"
                                     inputMode="decimal"
                                     min={0}
@@ -228,7 +230,6 @@ export function MaintenanceFormDialog({
                                         form="maintenance"
                                         name="receipt"
                                         label="Factura o foto"
-                                        optional
                                         type="file"
                                         accept=".pdf,.jpg,.jpeg,.png,.webp"
                                         hint={

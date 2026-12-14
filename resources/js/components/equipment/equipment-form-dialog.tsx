@@ -110,7 +110,6 @@ export function EquipmentFormDialog({
                                         {...field}
                                         name="brand"
                                         label="Marca"
-                                        optional
                                         maxLength={100}
                                         defaultValue={equipment?.brand ?? ''}
                                         error={errors.brand}
@@ -119,7 +118,6 @@ export function EquipmentFormDialog({
                                         {...field}
                                         name="model"
                                         label="Modelo"
-                                        optional
                                         maxLength={100}
                                         defaultValue={equipment?.model ?? ''}
                                         error={errors.model}
@@ -128,7 +126,6 @@ export function EquipmentFormDialog({
                                         {...field}
                                         name="serial_number"
                                         label="Número de serie"
-                                        optional
                                         maxLength={60}
                                         defaultValue={
                                             equipment?.serial_number ?? ''
@@ -182,7 +179,6 @@ export function EquipmentFormDialog({
                                         {...field}
                                         name="purchased_on"
                                         label="Fecha de compra"
-                                        optional
                                         type="date"
                                         max={today()}
                                         defaultValue={
@@ -195,7 +191,6 @@ export function EquipmentFormDialog({
                                             {...field}
                                             name="supplier"
                                             label="Proveedor"
-                                            optional
                                             maxLength={150}
                                             defaultValue={
                                                 equipment?.supplier ?? ''
@@ -208,7 +203,6 @@ export function EquipmentFormDialog({
                                             {...field}
                                             name="calibration"
                                             label="Calibración"
-                                            optional
                                             type="file"
                                             accept=".pdf,.jpg,.jpeg,.png,.webp"
                                             hint={
@@ -221,10 +215,7 @@ export function EquipmentFormDialog({
                                     </div>
                                     <div className="grid gap-2 sm:col-span-2">
                                         <Label htmlFor="equipment-comments">
-                                            Comentarios{' '}
-                                            <span className="font-normal text-muted-foreground">
-                                                (opcional)
-                                            </span>
+                                            Comentarios
                                         </Label>
                                         <textarea
                                             id="equipment-comments"

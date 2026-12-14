@@ -1,4 +1,5 @@
 import { Form } from '@inertiajs/react';
+import { RequiredMark } from '@/components/ui/label';
 import {
     CheckCheck,
     CircleCheck,
@@ -269,6 +270,7 @@ function DamageFields({
             <fieldset className="grid gap-1.5">
                 <legend className="mb-1.5 text-sm font-medium">
                     ¿Regresó con algún daño?
+                    <RequiredMark />
                 </legend>
                 <div className="grid grid-cols-2 gap-2">
                     {damageAnswers.map((option) => (
@@ -307,6 +309,7 @@ function DamageFields({
                             className="text-xs font-medium"
                         >
                             ¿Qué daño tiene?
+                            <RequiredMark />
                         </label>
                         <textarea
                             id="arrival-damage"
