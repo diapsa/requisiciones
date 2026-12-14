@@ -115,7 +115,7 @@ export default function PendingEquipment({
 
                 <PendingSection
                     id="to-replace"
-                    title="Faltan o están en mala condición"
+                    title="Faltan o están en mal estado"
                     count={toReplace.length}
                 >
                     {toReplace.map((entry) => (

@@ -107,7 +107,7 @@ function InspectionItem({ inspection }: { inspection: InspectionRecord }) {
             )}
 
             <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
-                <Detail label="Revisó" value={inspection.inspector ?? '—'} />
+                <Detail label="Revisó" value={inspection.inspector} />
                 <Detail
                     label="Salida"
                     value={formatKm(inspection.departure_km)}
@@ -156,7 +156,7 @@ function Detail({
     isNumber = false,
 }: {
     label: string;
-    value: string;
+    value: string | null;
     isNumber?: boolean;
 }) {
     return (

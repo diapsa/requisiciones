@@ -78,11 +78,12 @@ class RequisitionPolicy
     }
 
     /**
-     * The requester chooses the equipment the trip takes, until the requisition is finished.
+     * Whoever looks after the equipment assigns it to the trip, their own included, from the draft until the
+     * requisition is finished (docs/reglas-de-negocio.md#equipos).
      */
     public function chooseEquipment(User $user, Requisition $requisition): bool
     {
-        return $requisition->requester_id === $user->id
+        return $user->can('manage equipment')
             && $requisition->acceptsEquipment();
     }
 

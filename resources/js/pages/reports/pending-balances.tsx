@@ -167,9 +167,7 @@ function BalanceRow({ requisition }: { requisition: PendingBalance }) {
                 >
                     {requisition.number}
                 </Link>
-                <div className="font-medium">
-                    {requisition.requester ?? '—'}
-                </div>
+                <div className="font-medium">{requisition.requester}</div>
                 {requisition.project && (
                     <div className="text-muted-foreground">
                         {requisition.project}

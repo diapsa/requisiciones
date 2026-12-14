@@ -60,7 +60,7 @@ class EquipmentTrackingTest extends TestCase
                 ->where('events.0.item_name', 'Batería')
                 ->where('events.0.user', 'Ana Ruiz')
                 ->where('events.0.reason', 'No está en la caja fuerte.')
-                ->where('events.0.changes', [['field' => 'Condición', 'from' => 'Buena', 'to' => 'Falta']]));
+                ->where('events.0.changes', [['field' => 'Estado', 'from' => 'Bueno', 'to' => 'Falta']]));
     }
 
     public function test_saving_an_article_without_changes_adds_nothing_to_the_history(): void
@@ -297,7 +297,7 @@ class EquipmentTrackingTest extends TestCase
         $event = EquipmentEvent::query()->sole();
         $this->assertSame(EquipmentEventType::Replaced, $event->type);
         $this->assertEqualsCanonicalizing([
-            ['field' => 'Condición', 'from' => 'Falta', 'to' => 'Buena'],
+            ['field' => 'Estado', 'from' => 'Falta', 'to' => 'Bueno'],
             ['field' => 'Número de serie', 'from' => 'VIEJA', 'to' => 'NUEVA'],
         ], $event->changes);
     }

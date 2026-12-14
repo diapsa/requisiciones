@@ -76,7 +76,7 @@ const kmFormatter = new Intl.NumberFormat('es-MX');
  * "45,200 km", or a dash while the reading is missing.
  */
 export function formatKm(km: number | null): string {
-    return km === null ? '—' : `${kmFormatter.format(km)} km`;
+    return km === null ? '' : `${kmFormatter.format(km)} km`;
 }
 
 /**
@@ -872,7 +872,7 @@ function FuelReading({
     const selected = levels.find((option) => option.value === level);
 
     if (!selected) {
-        return '—';
+        return null;
     }
 
     return (

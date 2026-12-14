@@ -122,7 +122,7 @@ export function EquipmentItemFormDialog({
                                     <LabelledSelect
                                         {...field}
                                         name="condition"
-                                        label="Condición"
+                                        label="Estado"
                                         options={options.conditions}
                                         defaultValue={condition}
                                         onChange={setCondition}

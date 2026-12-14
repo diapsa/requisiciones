@@ -21,7 +21,7 @@ export function InitialsAvatar({
                 className,
             )}
         >
-            {name ? getInitials(name) : '—'}
+            {name && getInitials(name)}
         </span>
     );
 }

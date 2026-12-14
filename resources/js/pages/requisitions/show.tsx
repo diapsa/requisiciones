@@ -237,10 +237,10 @@ export default function RequisitionsShow({
                                 </span>
                             </Detail>
                             <Detail label="Proyecto">
-                                {requisition.project?.name ?? '—'}
+                                {requisition.project?.name}
                             </Detail>
                             <Detail label="Cuenta para el depósito">
-                                {requisition.bank_account ?? '—'}
+                                {requisition.bank_account}
                             </Detail>
                         </dl>
                     </CardContent>
@@ -362,15 +362,15 @@ export default function RequisitionsShow({
                                     <Detail label="Proyecto">
                                         {requisition.project
                                             ? `${requisition.project.code} · ${requisition.project.name}`
-                                            : '—'}
+                                            : null}
                                     </Detail>
                                     <Detail label="Unidad de negocio">
                                         {requisition.business_unit
                                             ? `${requisition.business_unit.code} · ${requisition.business_unit.name}`
-                                            : '—'}
+                                            : null}
                                     </Detail>
                                     <Detail label="Área">
-                                        {requisition.department ?? '—'}
+                                        {requisition.department}
                                     </Detail>
                                 </dl>
                             </CardContent>

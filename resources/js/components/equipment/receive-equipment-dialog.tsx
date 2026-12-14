@@ -103,7 +103,7 @@ export function ReceiveEquipmentDialog({
                                     legend="¿Cómo regresó el equipo?"
                                     hint={
                                         loan.departure_condition_label
-                                            ? `Salió en condición ${loan.departure_condition_label.toLowerCase()}`
+                                            ? `Al salir: ${loan.departure_condition_label}`
                                             : undefined
                                     }
                                     conditions={conditions}
@@ -150,7 +150,7 @@ export function ReceiveEquipmentDialog({
                                                             item.was_received ===
                                                             false
                                                                 ? `${requester} dice que no lo recibió`
-                                                                : `Salió en condición ${item.condition_out_label.toLowerCase()}`
+                                                                : `Al salir: ${item.condition_out_label}`
                                                         }
                                                         conditions={conditions}
                                                         value={answers[item.id]}

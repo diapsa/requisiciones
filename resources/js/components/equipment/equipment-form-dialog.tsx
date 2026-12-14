@@ -138,7 +138,7 @@ export function EquipmentFormDialog({
                                     <LabelledSelect
                                         {...field}
                                         name="condition"
-                                        label="Condición"
+                                        label="Estado"
                                         options={options.conditions}
                                         defaultValue={condition}
                                         onChange={setCondition}
@@ -270,7 +270,7 @@ export function EquipmentFormDialog({
                                     {needsReason && (
                                         <ChangeReasonField
                                             id="equipment-reason"
-                                            label="¿Por qué cambias la condición o si está activo?"
+                                            label="¿Por qué cambias el estado o si está activo?"
                                             disabled={processing}
                                             error={errors.reason}
                                         />

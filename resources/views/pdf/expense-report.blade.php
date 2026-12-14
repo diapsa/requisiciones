@@ -123,12 +123,12 @@
         </table>
     </x-pdf.card>
 
-    <x-pdf.card title="Firmas">
+    <x-pdf.card title="Firmas" keep-together>
         <x-pdf.signatures :signatures="$signatures" />
     </x-pdf.card>
 
     @if ($showHistory)
-        <x-pdf.card title="Historial de revisión">
+        <x-pdf.card keep-together title="Historial de revisión">
             <x-pdf.timeline :approvals="$expenseReport->approvals" />
         </x-pdf.card>
     @endif

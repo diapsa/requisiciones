@@ -69,7 +69,7 @@ class SaveEquipmentRequest extends FormRequest
             'business_unit_id.*' => 'Elige en qué ciudad está el equipo.',
             'place.*' => 'Elige en qué lugar se guarda.',
             'case_business_unit_id.*' => 'Elige en qué ciudad está el maletín.',
-            'condition.*' => 'Elige la condición del equipo.',
+            'condition.*' => 'Elige el estado del equipo.',
             'purchased_on.before_or_equal' => 'La fecha de compra no puede ser posterior a hoy.',
             'purchased_on.*' => 'Escribe la fecha de compra.',
             'supplier.max' => 'El proveedor no puede tener más de 150 caracteres.',

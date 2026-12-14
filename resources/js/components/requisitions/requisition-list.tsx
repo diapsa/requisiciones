@@ -75,7 +75,7 @@ export function RequisitionList({
                             </span>
                             {showsRequester && (
                                 <span className="order-4 col-span-2 truncate @4xl:order-none @4xl:col-span-1">
-                                    {requisition.requester ?? '—'}
+                                    {requisition.requester}
                                 </span>
                             )}
                             <span className="order-5 text-muted-foreground tabular-nums @4xl:order-none @4xl:text-foreground">

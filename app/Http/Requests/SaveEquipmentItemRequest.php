@@ -52,7 +52,7 @@ class SaveEquipmentItemRequest extends FormRequest
             'quantity.*' => 'Escribe cuántos son, en números enteros.',
             'business_unit_id.*' => 'Elige en qué ciudad está el artículo.',
             'place.*' => 'Elige en qué lugar se guarda.',
-            'condition.*' => 'Elige la condición del artículo.',
+            'condition.*' => 'Elige el estado del artículo.',
             'comments.max' => 'Los comentarios no pueden tener más de 1,000 caracteres.',
             'reason.required' => 'Explica por qué lo cambias.',
             'reason.max' => 'El motivo no puede tener más de 500 caracteres.',

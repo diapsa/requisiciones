@@ -196,7 +196,7 @@ class EquipmentControllerTest extends TestCase
             'repeated serial number' => [['serial_number' => '111'], 'serial_number', 'Ya hay un equipo con ese número de serie.'],
             'unknown city' => [['business_unit_id' => 999], 'business_unit_id', 'Elige en qué ciudad está el equipo.'],
             'unknown place' => [['place' => 'field'], 'place', 'Elige en qué lugar se guarda.'],
-            'unknown condition' => [['condition' => 'new'], 'condition', 'Elige la condición del equipo.'],
+            'unknown condition' => [['condition' => 'new'], 'condition', 'Elige el estado del equipo.'],
             'bought in the future' => [['purchased_on' => '2999-01-01'], 'purchased_on', 'La fecha de compra no puede ser posterior a hoy.'],
             'calibration that is not a document' => [['calibration' => UploadedFile::fake()->create('calibracion.xlsx')], 'calibration', 'La calibración debe ser PDF, JPG, PNG o WEBP.'],
         ];
@@ -254,7 +254,7 @@ class EquipmentControllerTest extends TestCase
                 'quantity' => 'Escribe cuántos son, en números enteros.',
                 'business_unit_id' => 'Elige en qué ciudad está el artículo.',
                 'place' => 'Elige en qué lugar se guarda.',
-                'condition' => 'Elige la condición del artículo.',
+                'condition' => 'Elige el estado del artículo.',
             ]);
 
         $this->assertDatabaseCount('equipment_items', 0);

@@ -151,7 +151,7 @@ class BuildDocumentPdf
      * The equipment the trip takes and the articles it carries (docs/reglas-de-negocio.md#equipos). Once handed out, the
      * articles are the ones that left, with how they came back; before, the ones its catalog says it includes.
      *
-     * @return list<array{name: string|null, description: string|null, serial_number: string|null, status: string, handed_out: string|null, departure_condition: string|null, confirmed_at: CarbonInterface|null, confirmation_notes: string|null, returned: string|null, return_condition: string|null, return_notes: string|null, articles: list<array{name: string, quantity: int, departure: string, received: string, arrival: string, comment: string|null}>}>
+     * @return list<array{name: string|null, description: string|null, serial_number: string|null, status: string, handed_out: string|null, departure_condition: string|null, confirmed_at: CarbonInterface|null, confirmation_notes: string|null, returned: string|null, return_condition: string|null, return_notes: string|null, articles: list<array{name: string, quantity: int, departure: string|null, received: string|null, arrival: string|null, comment: string|null}>}>
      */
     private function equipment(Requisition $requisition): array
     {
@@ -181,17 +181,17 @@ class BuildDocumentPdf
                         'received' => match ($item->was_received) {
                             true => 'Sí',
                             false => 'No',
-                            null => '—',
+                            null => null,
                         },
-                        'arrival' => $item->condition_in?->label() ?? '—',
+                        'arrival' => $item->condition_in?->label(),
                         'comment' => $item->comment,
                     ])->all()
                     : ($loan->equipment === null ? [] : $loan->equipment->items->sortBy('id')->map(fn (EquipmentItem $item): array => [
                         'name' => $item->name,
                         'quantity' => $item->quantity,
-                        'departure' => '—',
-                        'received' => '—',
-                        'arrival' => '—',
+                        'departure' => null,
+                        'received' => null,
+                        'arrival' => null,
                         'comment' => null,
                     ])->all())),
             ])
@@ -203,7 +203,7 @@ class BuildDocumentPdf
      * (docs/reglas-de-negocio.md#revisión-del-vehículo). A vehicle nobody has checked yet is listed as pending.
      * The photos are embedded, because Chrome cannot read the private disk.
      *
-     * @return list<array{vehicle: string, inspector: string|null, inspected_at: CarbonInterface|null, departure_km: int|null, fuel_level: string|null, destination_arrival_km: int|null, destination_departure_km: int|null, arrival_km: int|null, arrival_fuel_level: string|null, arrival_damage: string|null, arrival_photo: string|null, outbound_km: int|null, local_km: int|null, return_km: int|null, distance_km: int|null, notes: string|null, attention_count: int, points: list<array{label: string, group: string, is_carried: bool, result: InspectionResult, comment: string|null, photo: string|null}>, articles: list<array{name: string, departure: string, arrival: string, comment: string}>}>
+     * @return list<array{vehicle: string, inspector: string|null, inspected_at: CarbonInterface|null, departure_km: int|null, fuel_level: string|null, destination_arrival_km: int|null, destination_departure_km: int|null, arrival_km: int|null, arrival_fuel_level: string|null, arrival_damage: string|null, arrival_photo: string|null, outbound_km: int|null, local_km: int|null, return_km: int|null, distance_km: int|null, notes: string|null, attention_count: int, points: list<array{label: string, group: string, is_carried: bool, result: InspectionResult, comment: string|null, photo: string|null}>, articles: list<array{name: string, departure: string|null, arrival: string|null, comment: string}>}>
      */
     private function vehicleInspections(Requisition $requisition): array
     {
@@ -244,8 +244,8 @@ class BuildDocumentPdf
                 'articles' => array_values(($inspection === null ? collect() : $inspection->itemChecks)
                     ->map(fn (VehicleItemCheck $check): array => [
                         'name' => $check->name,
-                        'departure' => $check->departure_status?->label() ?? '—',
-                        'arrival' => $check->arrival_status?->label() ?? '—',
+                        'departure' => $check->departure_status?->label(),
+                        'arrival' => $check->arrival_status?->label(),
                         'comment' => collect([$check->departure_comment, $check->arrival_comment])->filter()->unique()->implode(' · '),
                     ])
                     ->all()),
