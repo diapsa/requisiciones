@@ -20,7 +20,9 @@ export function ChangeReasonField({
 }) {
     return (
         <div className="grid gap-2 sm:col-span-full">
-            <Label htmlFor={id}>{label}</Label>
+            <Label htmlFor={id} required>
+                {label}
+            </Label>
             <textarea
                 id={id}
                 name="reason"

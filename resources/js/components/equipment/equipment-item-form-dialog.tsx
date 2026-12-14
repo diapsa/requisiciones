@@ -159,7 +159,6 @@ export function EquipmentItemFormDialog({
                                         {...field}
                                         name="brand"
                                         label="Marca"
-                                        optional
                                         maxLength={100}
                                         defaultValue={item?.brand ?? ''}
                                         error={errors.brand}
@@ -168,17 +167,13 @@ export function EquipmentItemFormDialog({
                                         {...field}
                                         name="model"
                                         label="Modelo"
-                                        optional
                                         maxLength={100}
                                         defaultValue={item?.model ?? ''}
                                         error={errors.model}
                                     />
                                     <div className="grid gap-2 sm:col-span-2">
                                         <Label htmlFor="equipment-item-comments">
-                                            Comentarios{' '}
-                                            <span className="font-normal text-muted-foreground">
-                                                (opcional)
-                                            </span>
+                                            Comentarios
                                         </Label>
                                         <textarea
                                             id="equipment-item-comments"

@@ -157,6 +157,7 @@ export function SubmitRequisitionDialog({
                                         />
                                         <Label
                                             htmlFor="submit-terms"
+                                            required
                                             className="leading-snug font-normal"
                                         >
                                             Leí y acepto estas políticas.

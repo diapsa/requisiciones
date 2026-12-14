@@ -134,7 +134,7 @@ function ItemForm({
                 <>
                     <div className="scrollbar-subtle grid max-h-[calc(100dvh-17rem)] grid-cols-1 gap-5 overflow-y-auto px-6 py-5 sm:max-h-[calc(100dvh-13rem)]">
                         <div className="grid gap-2">
-                            <Label htmlFor="item-expense-type">
+                            <Label htmlFor="item-expense-type" required>
                                 Tipo de gasto
                             </Label>
                             <Select
@@ -429,7 +429,9 @@ function FuelFields({
     return (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid grid-cols-1 content-start gap-2 sm:col-span-2">
-                <Label htmlFor="item-vehicle">Vehículo</Label>
+                <Label htmlFor="item-vehicle" required>
+                    Vehículo
+                </Label>
                 <Select
                     name="vehicle_id"
                     value={vehicleId || undefined}
@@ -552,14 +554,8 @@ function TextField({
         <div
             className={cn('grid content-start gap-2', wide && 'sm:col-span-2')}
         >
-            <Label htmlFor={id}>
+            <Label htmlFor={id} required={!optional}>
                 {label}
-                {optional && (
-                    <span className="font-normal text-muted-foreground">
-                        {' '}
-                        (opcional)
-                    </span>
-                )}
             </Label>
             <Input
                 id={id}
@@ -600,7 +596,9 @@ function NumberField({
 
     return (
         <div className="grid content-start gap-2">
-            <Label htmlFor={id}>{label}</Label>
+            <Label htmlFor={id} required>
+                {label}
+            </Label>
             <Input
                 id={id}
                 name={name}
@@ -652,7 +650,9 @@ function PriceField({
 
     return (
         <div className="grid content-start gap-2">
-            <Label htmlFor={id}>{label}</Label>
+            <Label htmlFor={id} required>
+                {label}
+            </Label>
             <div className="relative">
                 <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-muted-foreground">
                     $

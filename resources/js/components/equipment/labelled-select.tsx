@@ -45,13 +45,8 @@ export function LabelledSelect({
 
     return (
         <div className="grid content-start gap-2">
-            <Label htmlFor={id}>
-                {label}{' '}
-                {emptyLabel && (
-                    <span className="font-normal text-muted-foreground">
-                        (opcional)
-                    </span>
-                )}
+            <Label htmlFor={id} required={!emptyLabel}>
+                {label}
             </Label>
             <input
                 type="hidden"

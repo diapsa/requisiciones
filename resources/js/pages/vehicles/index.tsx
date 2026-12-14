@@ -369,7 +369,9 @@ function VehicleForm({
                     {({ processing, errors }) => (
                         <>
                             <div className="grid gap-2">
-                                <Label htmlFor="vehicle-model">Modelo</Label>
+                                <Label htmlFor="vehicle-model" required>
+                                    Modelo
+                                </Label>
                                 <Input
                                     id="vehicle-model"
                                     name="model"
@@ -395,10 +397,7 @@ function VehicleForm({
 
                             <div className="grid gap-2">
                                 <Label htmlFor="vehicle-plate-number">
-                                    Placas{' '}
-                                    <span className="font-normal text-muted-foreground">
-                                        (opcional)
-                                    </span>
+                                    Placas
                                 </Label>
                                 <Input
                                     id="vehicle-plate-number"
@@ -425,7 +424,10 @@ function VehicleForm({
 
                             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                                 <div className="grid content-start gap-2">
-                                    <Label htmlFor="vehicle-tank-capacity">
+                                    <Label
+                                        htmlFor="vehicle-tank-capacity"
+                                        required
+                                    >
                                         Tanque (litros)
                                     </Label>
                                     <Input
@@ -457,7 +459,10 @@ function VehicleForm({
                                 </div>
 
                                 <div className="grid content-start gap-2">
-                                    <Label htmlFor="vehicle-km-per-liter">
+                                    <Label
+                                        htmlFor="vehicle-km-per-liter"
+                                        required
+                                    >
                                         Rendimiento (km/L)
                                     </Label>
                                     <Input
@@ -489,7 +494,10 @@ function VehicleForm({
 
                             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                                 <div className="grid content-start gap-2">
-                                    <Label htmlFor="vehicle-insurance-expires-on">
+                                    <Label
+                                        htmlFor="vehicle-insurance-expires-on"
+                                        required
+                                    >
                                         Vence el seguro
                                     </Label>
                                     <Input
@@ -519,7 +527,7 @@ function VehicleForm({
 
                                 <div className="grid content-start gap-2">
                                     <Label htmlFor="vehicle-verification-expires-on">
-                                        Vence la verificación (opcional)
+                                        Vence la verificación
                                     </Label>
                                     <Input
                                         id="vehicle-verification-expires-on"

@@ -191,7 +191,7 @@ function BusinessUnitForm({
                     {({ processing, errors }) => (
                         <>
                             <div className="grid gap-2">
-                                <Label htmlFor="business-unit-code">
+                                <Label htmlFor="business-unit-code" required>
                                     Clave
                                 </Label>
                                 <Input
@@ -219,7 +219,7 @@ function BusinessUnitForm({
                             </div>
 
                             <div className="grid gap-2">
-                                <Label htmlFor="business-unit-name">
+                                <Label htmlFor="business-unit-name" required>
                                     Nombre
                                 </Label>
                                 <Input

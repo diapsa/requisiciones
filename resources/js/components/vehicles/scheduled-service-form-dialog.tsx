@@ -1,4 +1,5 @@
 import { Form } from '@inertiajs/react';
+import { RequiredMark } from '@/components/ui/label';
 import { CalendarClock } from 'lucide-react';
 import {
     store,
@@ -101,6 +102,7 @@ export function ScheduledServiceFormDialog({
                                 <fieldset>
                                     <legend className="text-sm font-semibold">
                                         ¿Cada cuánto toca?
+                                        <RequiredMark />
                                     </legend>
                                     <p className="mt-1 mb-3 text-sm text-muted-foreground">
                                         Llena uno o los dos. Se avisa con lo que

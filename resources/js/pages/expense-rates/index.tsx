@@ -271,7 +271,10 @@ function ExpenseRateForm({
                     {({ processing, errors }) => (
                         <>
                             <div className="grid gap-2">
-                                <Label htmlFor="expense-rate-expense-type">
+                                <Label
+                                    htmlFor="expense-rate-expense-type"
+                                    required
+                                >
                                     Tipo de gasto
                                 </Label>
                                 <Select
@@ -319,7 +322,7 @@ function ExpenseRateForm({
                             </div>
 
                             <div className="grid gap-2">
-                                <Label htmlFor="expense-rate-name">
+                                <Label htmlFor="expense-rate-name" required>
                                     Nombre
                                 </Label>
                                 <Input
@@ -345,7 +348,7 @@ function ExpenseRateForm({
                             </div>
 
                             <div className="grid gap-2">
-                                <Label htmlFor="expense-rate-amount">
+                                <Label htmlFor="expense-rate-amount" required>
                                     Monto (MXN)
                                 </Label>
                                 <Input
@@ -373,7 +376,10 @@ function ExpenseRateForm({
 
                             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                                 <div className="grid content-start gap-2">
-                                    <Label htmlFor="expense-rate-valid-from">
+                                    <Label
+                                        htmlFor="expense-rate-valid-from"
+                                        required
+                                    >
                                         Vigente desde
                                     </Label>
                                     <Input
@@ -402,10 +408,7 @@ function ExpenseRateForm({
 
                                 <div className="grid content-start gap-2">
                                     <Label htmlFor="expense-rate-valid-until">
-                                        Hasta{' '}
-                                        <span className="font-normal text-muted-foreground">
-                                            (opcional)
-                                        </span>
+                                        Hasta
                                     </Label>
                                     <Input
                                         id="expense-rate-valid-until"

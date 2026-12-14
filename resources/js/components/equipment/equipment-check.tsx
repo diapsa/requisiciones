@@ -42,13 +42,8 @@ export function EquipmentCheck({
                 error={errors.condition}
             />
             <div className="grid gap-2">
-                <Label htmlFor="equipment-check-notes">
-                    Observaciones{' '}
-                    {!needsComment && (
-                        <span className="font-normal text-muted-foreground">
-                            (opcional)
-                        </span>
-                    )}
+                <Label htmlFor="equipment-check-notes" required={needsComment}>
+                    Observaciones
                 </Label>
                 <textarea
                     id="equipment-check-notes"
@@ -91,7 +86,9 @@ export function ArticleCheck({
             />
             {needsComment && (
                 <div className="grid gap-2">
-                    <Label htmlFor={commentId}>¿Qué pasó?</Label>
+                    <Label htmlFor={commentId} required>
+                        ¿Qué pasó?
+                    </Label>
                     <Input
                         id={commentId}
                         name={`items[${id}][comment]`}
