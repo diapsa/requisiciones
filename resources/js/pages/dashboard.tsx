@@ -22,6 +22,7 @@ import { RequisitionList } from '@/components/requisitions/requisition-list';
 import { SectionHeading } from '@/components/section-heading';
 import { Button } from '@/components/ui/button';
 import { DueServices } from '@/components/vehicles/due-services';
+import { ExpiringDocuments } from '@/components/vehicles/expiring-documents';
 import { formatCurrency } from '@/lib/catalogs';
 import { dashboard } from '@/routes';
 import { index as authorizationsIndex } from '@/routes/authorizations';
@@ -38,6 +39,7 @@ import type {
     PendingVehicleArrival,
     RequisitionListItem,
     VehicleWithDueServices,
+    VehicleWithExpiringDocuments,
 } from '@/types';
 
 const todayFormatter = new Intl.DateTimeFormat('es-MX', {
@@ -157,6 +159,7 @@ export default function Dashboard({
     assignedInspections,
     pendingArrivals,
     dueServices,
+    expiringDocuments,
     unconfirmedEquipment,
     pendingEquipment,
     recentRequisitions,
@@ -169,6 +172,7 @@ export default function Dashboard({
     assignedInspections: AssignedVehicleInspection[];
     pendingArrivals: PendingVehicleArrival[];
     dueServices: VehicleWithDueServices[];
+    expiringDocuments: VehicleWithExpiringDocuments[];
     unconfirmedEquipment: EquipmentToConfirm[];
     /** Null for whoever does not look after the equipment. */
     pendingEquipment: PendingEquipmentCounts | null;
@@ -219,6 +223,10 @@ export default function Dashboard({
 
                 {dueServices.length > 0 && (
                     <DueServices vehicles={dueServices} />
+                )}
+
+                {expiringDocuments.length > 0 && (
+                    <ExpiringDocuments vehicles={expiringDocuments} />
                 )}
 
                 {unconfirmedEquipment.length > 0 && (

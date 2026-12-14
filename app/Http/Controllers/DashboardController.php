@@ -15,6 +15,7 @@ use App\Services\Equipment\ListPendingEquipment;
 use App\Services\VehicleInspections\ListAssignedInspections;
 use App\Services\VehicleInspections\ListPendingArrivals;
 use App\Services\Vehicles\ListDueServices;
+use App\Services\Vehicles\ListExpiringDocuments;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Container\Attributes\CurrentUser;
@@ -38,7 +39,8 @@ class DashboardController extends Controller
 
     /**
      * The panel of the signed-in user: their own pending work, vehicle checks and equipment for everyone, plus the
-     * authorizations, the money to move, the vehicle services and the equipment to look after for the roles that handle them.
+     * authorizations, the money to move, the vehicle services, insurance and verification and the equipment to look after
+     * for the roles that handle them.
      */
     public function index(
         #[CurrentUser] User $user,
@@ -46,6 +48,7 @@ class DashboardController extends Controller
         ListAssignedInspections $listAssignedInspections,
         ListPendingArrivals $listPendingArrivals,
         ListDueServices $listDueServices,
+        ListExpiringDocuments $listExpiringDocuments,
         ListPendingEquipment $listPendingEquipment,
     ): Response {
         $attention = $this->attention($user);
@@ -61,6 +64,7 @@ class DashboardController extends Controller
             'assignedInspections' => $listAssignedInspections->handle($user),
             'pendingArrivals' => $listPendingArrivals->handle($user),
             'dueServices' => $user->can('manage vehicle maintenances') ? $listDueServices->handle() : [],
+            'expiringDocuments' => $user->can('manage vehicle maintenances') ? $listExpiringDocuments->handle() : [],
             'unconfirmedEquipment' => EquipmentLoan::query()
                 ->awaitingConfirmationBy($user)
                 ->with(['equipment:id,name', 'requisition:id,number'])
