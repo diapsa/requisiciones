@@ -24,3 +24,11 @@ Schedule::command('vehicles:notify-due-services')
     ->withoutOverlapping()
     ->onOneServer()
     ->runInBackground();
+
+Schedule::command('vehicles:notify-expiring-documents')
+    ->daily()
+    ->at('08:00')
+    ->timezone('America/Monterrey')
+    ->withoutOverlapping()
+    ->onOneServer()
+    ->runInBackground();

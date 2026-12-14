@@ -106,6 +106,10 @@ erDiagram
         decimal tank_capacity_liters
         decimal km_per_liter
         boolean is_active
+        date insurance_expires_on
+        date verification_expires_on
+        varchar insurance_last_notice
+        varchar verification_last_notice
     }
     expense_types {
         bigint id PK
@@ -413,14 +417,18 @@ Cuentas del empleado para depósitos y reembolsos. No se editan: si cambia la cu
 
 ### vehicles
 
-| Campo                | Tipo                      | Descripción          | Origen                         |
-| -------------------- | ------------------------- | -------------------- | ------------------------------ |
-| id                   | bigint unsigned, PK       |                      |                                |
-| model                | varchar(100)              | Modelo del vehículo  | Etiqueta del concepto Traslado |
-| plate_number         | varchar(20), nulo         | Placas               |                                |
-| tank_capacity_liters | decimal(6,2)              | Capacidad del tanque | Auto litros del tanque         |
-| km_per_liter         | decimal(6,2)              | Rendimiento          | Eficiencia km/L                |
-| is_active            | boolean, por defecto true | Si se puede elegir   |                                |
+| Campo                    | Tipo                      | Descripción                                                         | Origen                         |
+| ------------------------ | ------------------------- | ------------------------------------------------------------------- | ------------------------------ |
+| id                       | bigint unsigned, PK       |                                                                     |                                |
+| model                    | varchar(100)              | Modelo del vehículo                                                 | Etiqueta del concepto Traslado |
+| plate_number             | varchar(20), nulo         | Placas                                                              |                                |
+| tank_capacity_liters     | decimal(6,2)              | Capacidad del tanque                                                | Auto litros del tanque         |
+| km_per_liter             | decimal(6,2)              | Rendimiento                                                         | Eficiencia km/L                |
+| is_active                | boolean, por defecto true | Si se puede elegir                                                  |                                |
+| insurance_expires_on     | date, nulo                | Último día en que vale el seguro. Obligatorio en el formulario      |                                |
+| verification_expires_on  | date, nulo                | Último día en que vale la verificación                              |                                |
+| insurance_last_notice    | varchar(30), nulo         | Último aviso del seguro que se mandó por correo (`soon:2027-01-15`) |                                |
+| verification_last_notice | varchar(30), nulo         | Último aviso de la verificación que se mandó por correo             |                                |
 
 ### expense_types
 

@@ -11,6 +11,7 @@ use App\Models\ExpenseReport;
 use App\Models\Payment;
 use App\Models\Requisition;
 use App\Models\User;
+use App\Models\Vehicle;
 use App\Models\VehicleInspection;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -183,6 +184,31 @@ class DashboardControllerTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('approvals', fn (mixed $approvals): bool => ($approvals !== null) === $seesApprovals)
                 ->where('balances', fn (mixed $balances): bool => ($balances !== null) === $seesBalances));
+    }
+
+    public function test_lists_the_active_vehicles_whose_insurance_or_verification_is_close_to_expiring(): void
+    {
+        $this->travelTo('2026-12-14 10:00:00');
+        $coordinator = User::factory()->create()->assignRole(Role::Coordinator);
+        Vehicle::factory()->create(['model' => 'Toyota Hilux', 'insurance_expires_on' => '2026-12-29']);
+        Vehicle::factory()->create(['model' => 'Nissan NP300', 'insurance_expires_on' => '2027-06-30', 'verification_expires_on' => '2026-12-14']);
+        Vehicle::factory()->create(['model' => 'Chevrolet Aveo', 'insurance_expires_on' => '2026-12-30']);
+        Vehicle::factory()->inactive()->create(['model' => 'Volkswagen Saveiro', 'insurance_expires_on' => '2026-11-30']);
+
+        $this->actingAs($coordinator)
+            ->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('expiringDocuments', 2)
+                ->where('expiringDocuments.0.model', 'Nissan NP300')
+                ->where('expiringDocuments.0.document_warnings', [
+                    ['document' => 'verification', 'name' => 'Verificación', 'expires_on' => '2026-12-14', 'remaining_days' => 0, 'status' => 'soon'],
+                ])
+                ->where('expiringDocuments.1.model', 'Toyota Hilux')
+                ->where('expiringDocuments.1.document_warnings.0.remaining_days', 15));
+
+        $this->actingAs($this->requester)
+            ->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page->where('expiringDocuments', []));
     }
 
     public function test_the_manager_sees_the_same_totals_as_in_deposits_and_balances(): void
