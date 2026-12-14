@@ -63,6 +63,17 @@ En `approvable_type` se guardan alias cortos (`requisition`, `expense_report`, `
 - **Vehículos y equipos**: quedan libres para otros viajes, y el equipo que no ha salido se quita del viaje. El que ya se entregó sigue pendiente de devolver; se avisa al cancelar y aparece en los pendientes de Equipos.
 - Una requisición cancelada no se reactiva: si el viaje vuelve, se hace una nueva.
 
+## Requisiciones NC
+
+Lo que no tiene factura (fondas, Airbnb…) se paga desde otra cuenta de la empresa, así que va en una requisición aparte, marcada como **NC** (no comprobable). Se guarda en `requisitions.is_deductible`, que es falso en la NC.
+
+- **Cuándo**: al crear la requisición se pregunta «¿Es comprobable?». Un viaje puede llevar dos requisiciones en el mismo proyecto, la comprobable y la NC, o solo una cuando todo es de un tipo.
+- **Igual que las demás**: los mismos tipos de gasto, autorizaciones, comprobación, saldo y cierre. Cada una lleva su propio depósito, desde su cuenta.
+- **Sin vehículo, gasolina ni equipos**: los aparta la comprobable. La NC no pregunta qué vehículo se lleva, no ofrece el traslado con gasolina y no se le asignan equipos, así que no [ocupa](#vehículos-y-equipos-ocupados) nada en sus fechas.
+- **Cambiarla**: mientras es borrador se puede pasar de comprobable a NC y al revés. Al pasarla a NC se le quita el vehículo; si ya tiene partidas de gasolina o equipos asignados, primero hay que quitarlos.
+- **Al comprobar**: sus gastos se registran como nota o sin comprobante, con su justificación, igual que cualquier gasto sin factura.
+- **Dónde se ve**: la etiqueta «NC» junto al folio en las listas, el detalle, las autorizaciones y comprobaciones por revisar, los depósitos y saldos, el reporte de saldos pendientes y la comprobación. En el PDF el título dice «Requisición de viáticos · NC» o «Comprobación de gastos N · NC».
+
 ## Tipos de gasto
 
 Catálogo inicial de `expense_types`. Cada concepto de la requisición corresponde a una columna de la comprobación, por eso es un solo catálogo.
@@ -299,7 +310,3 @@ Desde «Reportes» en el menú de Operación. Se descargan en Excel (.xlsx) con 
 - **Quién**: los gerentes y el administrador (permiso `view reports`).
 - **Gasto por proyecto**: por cada proyecto, cuántas requisiciones hubo y cuánto se autorizó, se depositó (solo anticipos) y se comprobó (solo gastos de comprobaciones aprobadas), y la diferencia entre lo autorizado y lo comprobado; también por tipo de gasto. El periodo es por la fecha en que se pidió la requisición (`requested_on`) y, si no se elige, es el mes en curso. Cuentan las requisiciones autorizadas, con depósito o cerradas; las borradores, enviadas, rechazadas y canceladas no.
 - **Saldos pendientes**: al día de hoy, las requisiciones sin cerrar que tienen el anticipo depositado o alguna comprobación, con lo depositado, lo comprobado y el saldo. Dice si están sin comprobar, en revisión o listas para cerrar, y marca como vencidas las que siguen sin comprobar después del [plazo](#plazo-para-comprobar). Las que solo esperan el depósito están en «Depósitos y saldos».
-
-## Por confirmar con administración
-
-1. ¿Qué debe sumar exactamente "Total sin Airbnb"?
