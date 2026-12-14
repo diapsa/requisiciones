@@ -27,6 +27,7 @@ class StoreRequisitionRequest extends FormRequest
                     ->where('user_id', $this->requesterId())
                     ->where('is_active', true)),
             ],
+            'is_deductible' => ['required', 'boolean'],
             'vehicle_id' => ['nullable', 'integer', Rule::exists('vehicles', 'id')->where('is_active', true)],
             'service_description' => ['required', 'string', 'max:2000'],
             'starts_on' => ['required', 'date_format:Y-m-d'],
@@ -54,6 +55,7 @@ class StoreRequisitionRequest extends FormRequest
             'bank_account_id.required' => 'Elige la cuenta donde se hará el depósito.',
             'bank_account_id.integer' => 'Elige una de las cuentas activas del solicitante.',
             'bank_account_id.exists' => 'Elige una de las cuentas activas del solicitante.',
+            'is_deductible.*' => 'Elige si la requisición es comprobable.',
             'vehicle_id.*' => 'Elige un vehículo activo de la lista.',
             'service_description.required' => 'Describe el servicio.',
             'service_description.max' => 'La descripción no puede tener más de 2000 caracteres.',
@@ -66,18 +68,22 @@ class StoreRequisitionRequest extends FormRequest
     }
 
     /**
-     * The validated trip data with the types the requisition actions expect.
+     * The validated trip data with the types the requisition actions expect. An NC requisition takes no vehicle
+     * (docs/reglas-de-negocio.md#requisiciones-nc), so whatever came is dropped.
      *
-     * @return array{department_id: int, business_unit_id: int, project_id: int, bank_account_id: int, vehicle_id: int|null, service_description: string, starts_on: string, ends_on: string}
+     * @return array{department_id: int, business_unit_id: int, project_id: int, bank_account_id: int, vehicle_id: int|null, is_deductible: bool, service_description: string, starts_on: string, ends_on: string}
      */
     public function requisitionAttributes(): array
     {
+        $isDeductible = $this->boolean('is_deductible');
+
         return [
             'department_id' => $this->integer('department_id'),
             'business_unit_id' => $this->integer('business_unit_id'),
             'project_id' => $this->integer('project_id'),
             'bank_account_id' => $this->integer('bank_account_id'),
-            'vehicle_id' => $this->filled('vehicle_id') ? $this->integer('vehicle_id') : null,
+            'vehicle_id' => $isDeductible && $this->filled('vehicle_id') ? $this->integer('vehicle_id') : null,
+            'is_deductible' => $isDeductible,
             'service_description' => $this->string('service_description')->trim()->toString(),
             'starts_on' => $this->string('starts_on')->toString(),
             'ends_on' => $this->string('ends_on')->toString(),

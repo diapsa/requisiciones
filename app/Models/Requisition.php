@@ -29,6 +29,7 @@ use Illuminate\Validation\ValidationException;
  * @property CarbonImmutable $starts_on
  * @property CarbonImmutable $ends_on
  * @property int|null $vehicle_id The company vehicle the trip takes, whether or not it asks for fuel.
+ * @property bool $is_deductible False for an NC requisition: its expenses have no invoice and its deposit comes from another account.
  * @property string|null $approved_amount
  * @property CarbonImmutable|null $submitted_at
  * @property CarbonImmutable|null $terms_accepted_at
@@ -38,7 +39,7 @@ use Illuminate\Validation\ValidationException;
  * @property int|null $cancelled_by
  * @property string|null $cancellation_reason
  */
-#[Fillable(['number', 'sequence', 'requester_id', 'bank_account_id', 'department_id', 'business_unit_id', 'project_id', 'vehicle_id', 'service_description', 'service_location', 'requested_on', 'starts_on', 'ends_on', 'status', 'approved_amount', 'submitted_at', 'terms_accepted_at', 'closed_at', 'closed_by', 'cancelled_at', 'cancelled_by', 'cancellation_reason'])]
+#[Fillable(['number', 'sequence', 'requester_id', 'bank_account_id', 'department_id', 'business_unit_id', 'project_id', 'vehicle_id', 'is_deductible', 'service_description', 'service_location', 'requested_on', 'starts_on', 'ends_on', 'status', 'approved_amount', 'submitted_at', 'terms_accepted_at', 'closed_at', 'closed_by', 'cancelled_at', 'cancelled_by', 'cancellation_reason'])]
 class Requisition extends Model
 {
     /**
@@ -77,6 +78,7 @@ class Requisition extends Model
             'starts_on' => 'date',
             'ends_on' => 'date',
             'status' => RequisitionStatus::class,
+            'is_deductible' => 'boolean',
             'approved_amount' => 'decimal:2',
             'submitted_at' => 'datetime',
             'terms_accepted_at' => 'datetime',

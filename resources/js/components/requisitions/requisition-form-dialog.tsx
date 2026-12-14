@@ -1,5 +1,11 @@
 import { Form } from '@inertiajs/react';
-import { FilePen, FilePlus2, Hash } from 'lucide-react';
+import {
+    FilePen,
+    FilePlus2,
+    Hash,
+    ReceiptText,
+    StickyNote,
+} from 'lucide-react';
 import { useState } from 'react';
 import {
     store,
@@ -27,6 +33,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { cn } from '@/lib/utils';
 import type {
     CodeOption,
     RequisitionFormOptions,
@@ -45,6 +52,27 @@ const textareaClassName =
  * The answer of a trip that does not take a company vehicle.
  */
 const NO_VEHICLE = 'none';
+
+/**
+ * Whether the expenses will have an invoice. An NC requisition has its deposit from another account and takes neither
+ * vehicle nor equipment (docs/reglas-de-negocio.md#requisiciones-nc).
+ */
+const deductibleAnswers = [
+    {
+        value: '1',
+        label: 'Sí, con factura',
+        hint: 'Los gastos se comprueban con factura.',
+        icon: ReceiptText,
+        tone: 'border-emerald-600 bg-emerald-600/10 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300',
+    },
+    {
+        value: '0',
+        label: 'No, es NC',
+        hint: 'Lo que no tiene factura, como Airbnb o fondas. Su depósito sale de otra cuenta y no lleva vehículo ni equipos.',
+        icon: StickyNote,
+        tone: 'border-amber-600 bg-amber-500/15 text-amber-800 dark:border-amber-400 dark:text-amber-300',
+    },
+];
 
 /**
  * Create a draft, or change the trip data of one, without leaving the page.
@@ -116,6 +144,9 @@ function RequisitionForm({
     const [projectId, setProjectId] = useState(
         initialValue(requisition?.project_id, options.projects),
     );
+    const [isDeductible, setIsDeductible] = useState(
+        requisition?.is_deductible ?? true,
+    );
     const [trip, setTrip] = useState({
         starts_on: requisition?.starts_on ?? '',
         ends_on: requisition?.ends_on ?? '',
@@ -157,6 +188,12 @@ function RequisitionForm({
                         {!hasBankAccount && <MissingBankAccountNotice />}
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <DeductibleField
+                                isDeductible={isDeductible}
+                                onChange={setIsDeductible}
+                                error={errors.is_deductible}
+                                disabled={processing}
+                            />
                             <CatalogSelect
                                 id="requisition-business-unit"
                                 name="business_unit_id"
@@ -275,13 +312,17 @@ function RequisitionForm({
                                 error={errors.ends_on}
                                 disabled={processing}
                             />
-                            <VehicleField
-                                vehicles={options.vehicles}
-                                trip={trip}
-                                savedId={requisition && requisition.vehicle_id}
-                                error={errors.vehicle_id}
-                                disabled={processing}
-                            />
+                            {isDeductible && (
+                                <VehicleField
+                                    vehicles={options.vehicles}
+                                    trip={trip}
+                                    savedId={
+                                        requisition && requisition.vehicle_id
+                                    }
+                                    error={errors.vehicle_id}
+                                    disabled={processing}
+                                />
+                            )}
                         </div>
                     </div>
 
@@ -417,6 +458,59 @@ function DateField({
             />
             <InputError id={`${id}-error`} message={error} />
         </div>
+    );
+}
+
+/**
+ * Comprobable or NC, as two large buttons; the hint under them says what the chosen one means.
+ */
+function DeductibleField({
+    isDeductible,
+    onChange,
+    error,
+    disabled,
+}: {
+    isDeductible: boolean;
+    onChange: (isDeductible: boolean) => void;
+    error?: string;
+    disabled: boolean;
+}) {
+    const answer = isDeductible ? '1' : '0';
+    const chosen = deductibleAnswers.find((option) => option.value === answer);
+
+    return (
+        <fieldset className="grid gap-1.5 sm:col-span-2">
+            <legend className="mb-1.5 text-sm font-medium">
+                ¿Es comprobable?
+            </legend>
+            <div className="grid grid-cols-2 gap-2">
+                {deductibleAnswers.map((option) => (
+                    <label
+                        key={option.value}
+                        className={cn(
+                            'relative flex h-12 cursor-pointer items-center justify-center gap-1.5 rounded-xl border bg-card text-sm font-medium text-muted-foreground transition-colors select-none focus-within:ring-[3px] focus-within:ring-ring/70 hover:bg-muted/60',
+                            answer === option.value &&
+                                cn('border-2 font-semibold', option.tone),
+                            disabled && 'pointer-events-none opacity-50',
+                        )}
+                    >
+                        <input
+                            type="radio"
+                            name="is_deductible"
+                            value={option.value}
+                            checked={answer === option.value}
+                            onChange={() => onChange(option.value === '1')}
+                            disabled={disabled}
+                            className="sr-only"
+                        />
+                        <option.icon className="size-4 shrink-0" />
+                        {option.label}
+                    </label>
+                ))}
+            </div>
+            <p className="text-xs text-muted-foreground">{chosen?.hint}</p>
+            <InputError message={error} />
+        </fieldset>
     );
 }
 

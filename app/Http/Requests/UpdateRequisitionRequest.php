@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Requisition;
+use Illuminate\Validation\Validator;
 
 class UpdateRequisitionRequest extends StoreRequisitionRequest
 {
@@ -12,6 +13,29 @@ class UpdateRequisitionRequest extends StoreRequisitionRequest
     public function authorize(): bool
     {
         return $this->user()?->can('update', $this->requisition()) ?? false;
+    }
+
+    /**
+     * An NC requisition takes neither fuel nor equipment, so a draft that already has them has to drop them first
+     * (docs/reglas-de-negocio.md#requisiciones-nc).
+     *
+     * @return array<int, callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                $requisition = $this->requisition();
+
+                if (
+                    ! $validator->errors()->has('is_deductible')
+                    && ! $this->boolean('is_deductible')
+                    && ($requisition->items()->whereNotNull('vehicle_id')->exists() || $requisition->equipmentLoans()->exists())
+                ) {
+                    $validator->errors()->add('is_deductible', 'Quita la gasolina y los equipos antes de marcarla como NC.');
+                }
+            },
+        ];
     }
 
     /**

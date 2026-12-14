@@ -92,6 +92,7 @@ export type RequisitionFormValues = {
     department_id: number;
     bank_account_id: number;
     vehicle_id: number | null;
+    is_deductible: boolean;
     service_description: string;
     starts_on: string;
     ends_on: string;
