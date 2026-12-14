@@ -32,6 +32,22 @@ class VehicleMaintenanceControllerTest extends TestCase
         $this->vehicle = Vehicle::factory()->create(['model' => 'Nissan NP300']);
     }
 
+    public function test_the_history_shows_25_maintenances_per_page_and_its_links_go_back_to_it(): void
+    {
+        VehicleMaintenance::factory()->count(26)->for($this->vehicle)->create();
+
+        $nextPage = $this->actingAs($this->admin)
+            ->get(route('vehicles.maintenances.index', $this->vehicle))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('maintenances.data', 25)
+                ->where('maintenances.total', 26)
+            )
+            ->inertiaProps('maintenances.next_page_url');
+
+        $this->assertIsString($nextPage);
+        $this->assertStringEndsWith('#maintenances', $nextPage);
+    }
+
     public function test_the_administrator_registers_a_maintenance_with_its_receipt_and_sees_the_history(): void
     {
         Storage::fake('local');
@@ -55,9 +71,9 @@ class VehicleMaintenanceControllerTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('vehicles/maintenances')
                 ->where('vehicle.current_km', 45000)
-                ->where('maintenances.0.description', 'Cambio de aceite y filtros')
-                ->where('maintenances.0.has_receipt', true)
-                ->where('maintenances.0.registered_by', 'Ana Ruiz'));
+                ->where('maintenances.data.0.description', 'Cambio de aceite y filtros')
+                ->where('maintenances.data.0.has_receipt', true)
+                ->where('maintenances.data.0.registered_by', 'Ana Ruiz'));
 
         $this->get(route('vehicles.maintenances.receipt', [$this->vehicle, $maintenance]))
             ->assertOk()

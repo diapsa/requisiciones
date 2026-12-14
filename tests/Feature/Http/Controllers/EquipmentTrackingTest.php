@@ -44,6 +44,63 @@ class EquipmentTrackingTest extends TestCase
         $this->battery = EquipmentItem::factory()->for($this->equipment)->create(['name' => 'Batería']);
     }
 
+    public function test_the_history_shows_25_per_page_and_only_what_happened_to_the_chosen_part(): void
+    {
+        $charger = EquipmentItem::factory()->for($this->equipment)->create(['name' => 'Cargador']);
+        $record = fn (?EquipmentItem $item, ?string $name) => $this->equipment->events()->create([
+            'equipment_item_id' => $item?->id,
+            'item_name' => $name,
+            'user_id' => $this->coordinator->id,
+            'type' => EquipmentEventType::Edited,
+            'changes' => [],
+        ]);
+
+        foreach (range(1, 26) as $time) {
+            $record($this->battery, 'Batería');
+        }
+
+        $record($charger, 'Cargador viejo');
+        $record($charger, 'Cargador');
+        $record(null, null);
+
+        $nextPage = $this->actingAs($this->coordinator)
+            ->get(route('equipment.show', $this->equipment))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('events.data', 25)
+                ->where('events.total', 29)
+                ->where('historySubject', null)
+                ->where('historySubjects', [
+                    ['value' => 'equipment', 'label' => 'Solo el equipo'],
+                    ['value' => (string) $this->battery->id, 'label' => 'Batería'],
+                    ['value' => (string) $charger->id, 'label' => 'Cargador'],
+                ])
+            )
+            ->inertiaProps('events.next_page_url');
+
+        $this->assertIsString($nextPage);
+        $this->assertStringContainsString('history_page=2', $nextPage);
+        $this->assertStringEndsWith('#history', $nextPage);
+
+        $this->get(route('equipment.show', [$this->equipment, 'history' => $charger->id]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('historySubject', (string) $charger->id)
+                ->has('events.data', 2)
+                ->where('events.data.0.item_name', 'Cargador')
+            );
+
+        $this->get(route('equipment.show', [$this->equipment, 'history' => 'equipment']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('events.data', 1)
+                ->where('events.data.0.item_id', null)
+            );
+
+        $this->get(route('equipment.show', [$this->equipment, 'history' => 999999]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('historySubject', null)
+                ->where('events.total', 29)
+            );
+    }
+
     public function test_the_history_says_who_changed_an_article_and_why(): void
     {
         $this->actingAs($this->coordinator)
@@ -55,12 +112,12 @@ class EquipmentTrackingTest extends TestCase
 
         $this->get(route('equipment.show', $this->equipment))
             ->assertInertia(fn (Assert $page) => $page
-                ->has('events', 1)
-                ->where('events.0.type_label', 'Edición')
-                ->where('events.0.item_name', 'Batería')
-                ->where('events.0.user', 'Ana Ruiz')
-                ->where('events.0.reason', 'No está en la caja fuerte.')
-                ->where('events.0.changes', [['field' => 'Estado', 'from' => 'Bueno', 'to' => 'Falta']]));
+                ->has('events.data', 1)
+                ->where('events.data.0.type_label', 'Edición')
+                ->where('events.data.0.item_name', 'Batería')
+                ->where('events.data.0.user', 'Ana Ruiz')
+                ->where('events.data.0.reason', 'No está en la caja fuerte.')
+                ->where('events.data.0.changes', [['field' => 'Estado', 'from' => 'Bueno', 'to' => 'Falta']]));
     }
 
     public function test_saving_an_article_without_changes_adds_nothing_to_the_history(): void
@@ -133,9 +190,9 @@ class EquipmentTrackingTest extends TestCase
         $this->get(route('equipment.show', $this->equipment))
             ->assertInertia(fn (Assert $page) => $page
                 ->has('items', 0)
-                ->where('events.0.type_label', 'Baja')
-                ->where('events.0.item_name', 'Batería')
-                ->where('events.0.reason', 'Ya no carga.'));
+                ->where('events.data.0.type_label', 'Baja')
+                ->where('events.data.0.item_name', 'Batería')
+                ->where('events.data.0.reason', 'Ya no carga.'));
     }
 
     public function test_what_comes_back_wrong_stays_in_the_history_with_the_trip(): void

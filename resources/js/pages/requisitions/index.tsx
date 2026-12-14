@@ -13,6 +13,7 @@ import { RequisitionList } from '@/components/requisitions/requisition-list';
 import { Button } from '@/components/ui/button';
 import { index } from '@/routes/requisitions';
 import type {
+    Paginated,
     AssignedVehicleInspection,
     PendingVehicleArrival,
     RequisitionFilters as Filters,
@@ -55,14 +56,7 @@ export default function RequisitionsIndex({
     assignedInspections,
     pendingArrivals,
 }: {
-    requisitions: {
-        data: RequisitionListItem[];
-        prev_page_url: string | null;
-        next_page_url: string | null;
-        from: number | null;
-        to: number | null;
-        total: number;
-    };
+    requisitions: Paginated<RequisitionListItem>;
     scope: RequisitionScope;
     scopes: RequisitionScopeOption[];
     filters: Filters;
@@ -174,11 +168,7 @@ export default function RequisitionsIndex({
 
                 <Pagination
                     label="Páginas de requisiciones"
-                    previous={requisitions.prev_page_url}
-                    next={requisitions.next_page_url}
-                    from={requisitions.from}
-                    to={requisitions.to}
-                    total={requisitions.total}
+                    page={requisitions}
                 />
             </div>
 

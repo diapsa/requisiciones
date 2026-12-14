@@ -1,6 +1,7 @@
 import { Head, Link, setLayoutProps } from '@inertiajs/react';
 import { ClipboardCheck, TriangleAlert } from 'lucide-react';
 import { EmptyState } from '@/components/empty-state';
+import { Pagination } from '@/components/pagination';
 import { formatKm } from '@/components/requisitions/vehicle-inspection-dialog';
 import { SectionHeading } from '@/components/section-heading';
 import { Badge } from '@/components/ui/badge';
@@ -9,7 +10,7 @@ import { formatDate } from '@/lib/catalogs';
 import { show as showRequisition } from '@/routes/requisitions';
 import { index as vehiclesIndex } from '@/routes/vehicles';
 import { index } from '@/routes/vehicles/inspections';
-import type { VehicleHeading } from '@/types';
+import type { Paginated, VehicleHeading } from '@/types';
 
 type InspectionRecord = {
     id: number;
@@ -33,7 +34,7 @@ export default function VehicleInspections({
     inspections,
 }: {
     vehicle: VehicleHeading;
-    inspections: InspectionRecord[];
+    inspections: Paginated<InspectionRecord>;
 }) {
     setLayoutProps({
         breadcrumbs: [
@@ -57,7 +58,7 @@ export default function VehicleInspections({
                         id="inspections-title"
                         title="Cómo se encontró en cada viaje"
                     />
-                    {inspections.length === 0 ? (
+                    {inspections.data.length === 0 ? (
                         <EmptyState
                             icon={ClipboardCheck}
                             title="Todavía no hay revisiones"
@@ -65,7 +66,7 @@ export default function VehicleInspections({
                         />
                     ) : (
                         <ul className="grid gap-3">
-                            {inspections.map((inspection) => (
+                            {inspections.data.map((inspection) => (
                                 <InspectionItem
                                     key={inspection.id}
                                     inspection={inspection}
@@ -73,6 +74,10 @@ export default function VehicleInspections({
                             ))}
                         </ul>
                     )}
+                    <Pagination
+                        label="Páginas de revisiones"
+                        page={inspections}
+                    />
                 </section>
             </div>
         </>

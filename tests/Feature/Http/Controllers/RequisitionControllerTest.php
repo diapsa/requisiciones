@@ -188,15 +188,15 @@ class RequisitionControllerTest extends TestCase
     public function test_the_pages_of_the_list_keep_the_filters(): void
     {
         $oldest = Requisition::factory()->create(['status' => RequisitionStatus::Submitted]);
-        Requisition::factory()->count(15)->create(['status' => RequisitionStatus::Submitted]);
+        Requisition::factory()->count(25)->create(['status' => RequisitionStatus::Submitted]);
         Requisition::factory()->create(['status' => RequisitionStatus::Draft]);
         $manager = $this->userWithRole(Role::Manager);
 
         $nextPage = $this->actingAs($manager)
             ->get(route('requisitions.index', ['status' => 'submitted']))
             ->assertInertia(fn (Assert $page) => $page
-                ->has('requisitions.data', 15)
-                ->where('requisitions.total', 16)
+                ->has('requisitions.data', 25)
+                ->where('requisitions.total', 26)
             )
             ->inertiaProps('requisitions.next_page_url');
 

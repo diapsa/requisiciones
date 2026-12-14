@@ -15,11 +15,13 @@ import { Button } from '@/components/ui/button';
 import { MaintenanceFormDialog } from '@/components/vehicles/maintenance-form-dialog';
 import { ScheduledServiceFormDialog } from '@/components/vehicles/scheduled-service-form-dialog';
 import { ScheduledServiceList } from '@/components/vehicles/scheduled-service-list';
+import { Pagination } from '@/components/pagination';
 import { VehicleHeader } from '@/components/vehicles/vehicle-header';
 import { formatCurrency, formatDate } from '@/lib/catalogs';
 import { index as vehiclesIndex } from '@/routes/vehicles';
 import { index } from '@/routes/vehicles/maintenances';
 import type {
+    Paginated,
     ScheduledService,
     VehicleHeading,
     VehicleMaintenance,
@@ -36,7 +38,7 @@ export default function VehicleMaintenances({
 }: {
     vehicle: VehicleHeading;
     services: ScheduledService[];
-    maintenances: VehicleMaintenance[];
+    maintenances: Paginated<VehicleMaintenance>;
     types: { value: string; label: string }[];
 }) {
     const [isFormOpen, setIsFormOpen] = useState(false);
@@ -121,8 +123,9 @@ export default function VehicleMaintenances({
                 </section>
 
                 <section
+                    id="maintenances"
                     aria-labelledby="maintenance-history-title"
-                    className="grid gap-3"
+                    className="grid scroll-mt-4 gap-3"
                 >
                     <SectionHeading
                         id="maintenance-history-title"
@@ -138,7 +141,7 @@ export default function VehicleMaintenances({
                             Registrar mantenimiento
                         </Button>
                     </SectionHeading>
-                    {maintenances.length === 0 ? (
+                    {maintenances.data.length === 0 ? (
                         <EmptyState
                             icon={Wrench}
                             title="Todavía no hay mantenimientos"
@@ -146,7 +149,7 @@ export default function VehicleMaintenances({
                         />
                     ) : (
                         <ul className="grid gap-3">
-                            {maintenances.map((maintenance) => (
+                            {maintenances.data.map((maintenance) => (
                                 <li
                                     key={maintenance.id}
                                     className="flex items-start gap-4 rounded-xl border bg-card p-4"
@@ -242,6 +245,10 @@ export default function VehicleMaintenances({
                             ))}
                         </ul>
                     )}
+                    <Pagination
+                        label="Páginas de mantenimientos"
+                        page={maintenances}
+                    />
                 </section>
             </div>
 
@@ -251,7 +258,9 @@ export default function VehicleMaintenances({
                 onOpenChange={setIsFormOpen}
                 vehicleId={vehicle.id}
                 vehicleName={name}
-                maintenance={maintenances.find(({ id }) => id === editingId)}
+                maintenance={maintenances.data.find(
+                    ({ id }) => id === editingId,
+                )}
                 services={services}
                 initialServiceId={doneServiceId}
                 types={types}

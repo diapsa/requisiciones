@@ -10,10 +10,13 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleItem;
 use App\Models\VehicleItemEvent;
+use App\Services\Equipment\ListHistorySubjects;
 use App\Services\Vehicles\AddVehicleItem;
 use App\Services\Vehicles\TrackVehicleItem;
 use Illuminate\Container\Attributes\CurrentUser;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -21,10 +24,13 @@ use Inertia\Response;
 class VehicleItemController extends Controller
 {
     /**
-     * What a vehicle carries and everything that has happened to it, the most recent first.
+     * What a vehicle carries and everything that has happened to it, the most recent first, a page at a time and, when
+     * asked, only what happened to one article.
      */
-    public function index(Vehicle $vehicle): Response
+    public function index(Request $request, Vehicle $vehicle, ListHistorySubjects $listHistorySubjects): Response
     {
+        $history = $listHistorySubjects->handle($vehicle->itemEvents(), 'vehicle_item_id', $request->string('history')->toString(), null);
+
         return Inertia::render('vehicles/inventory', [
             'vehicle' => $vehicle->header(),
             'items' => $vehicle->items()
@@ -34,9 +40,12 @@ class VehicleItemController extends Controller
                 ->map(fn (VehicleItem $item): array => $item->only(['id', 'name', 'number', 'serial_number', 'status', 'comments'])),
             'events' => $vehicle->itemEvents()
                 ->with(['user:id,name', 'vehicleInspection.requisition.requester:id,name'])
+                ->when($history['item_id'] !== null, fn (Builder $query) => $query->where('vehicle_item_id', $history['item_id']))
                 ->latest('id')
-                ->get()
-                ->map(function (VehicleItemEvent $event): array {
+                ->paginate(self::PER_PAGE, pageName: ListHistorySubjects::PageName)
+                ->withQueryString()
+                ->fragment('history')
+                ->through(function (VehicleItemEvent $event): array {
                     $trip = $event->vehicleInspection?->requisition;
 
                     return [
@@ -52,6 +61,8 @@ class VehicleItemController extends Controller
                         ],
                     ];
                 }),
+            'historySubject' => $history['subject'],
+            'historySubjects' => $history['subjects'],
         ]);
     }
 

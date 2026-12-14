@@ -168,7 +168,31 @@ class EquipmentControllerTest extends TestCase
                 ->where('equipment.trip.number', $trip->number)
                 ->where('equipment.trip.requester', 'Luis Peña')
                 ->where('items.0.condition_label', 'Falta')
-                ->has('loans', 1));
+                ->has('loans.data', 1));
+    }
+
+    public function test_the_trips_of_an_equipment_show_25_per_page_apart_from_its_history(): void
+    {
+        $equipment = Equipment::factory()->create();
+        EquipmentLoan::factory()->count(26)->for($equipment)->out()->create();
+
+        $nextPage = $this->actingAs($this->coordinator)
+            ->get(route('equipment.show', $equipment))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('loans.data', 25)
+                ->where('loans.total', 26)
+            )
+            ->inertiaProps('loans.next_page_url');
+
+        $this->assertIsString($nextPage);
+        $this->assertStringContainsString('loans_page=2', $nextPage);
+        $this->assertStringEndsWith('#loans', $nextPage);
+
+        $this->get($nextPage)
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('loans.data', 1)
+                ->where('events.current_page', 1)
+            );
     }
 
     /**
