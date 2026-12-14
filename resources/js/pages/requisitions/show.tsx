@@ -162,7 +162,7 @@ export default function RequisitionsShow({
                             <h1 className="font-mono text-xl font-semibold tracking-tight wrap-anywhere sm:text-2xl">
                                 {requisition.number}
                             </h1>
-                            {!requisition.is_deductible && (
+                            {requisition.is_deductible === false && (
                                 <NonDeductibleBadge />
                             )}
                             <RequisitionStatusBadge

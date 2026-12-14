@@ -40,7 +40,7 @@ export function PendingDepositsList({
                                     <span className="truncate font-mono text-xs text-muted-foreground">
                                         {deposit.number}
                                     </span>
-                                    {!deposit.is_deductible && (
+                                    {deposit.is_deductible === false && (
                                         <NonDeductibleBadge className="shrink-0" />
                                     )}
                                 </p>

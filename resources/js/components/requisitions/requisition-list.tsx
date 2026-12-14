@@ -71,7 +71,7 @@ export function RequisitionList({
                                     <span className="truncate font-mono text-[0.8125rem] font-semibold tracking-tight">
                                         {requisition.number}
                                     </span>
-                                    {!requisition.is_deductible && (
+                                    {requisition.is_deductible === false && (
                                         <NonDeductibleBadge className="shrink-0" />
                                     )}
                                 </span>

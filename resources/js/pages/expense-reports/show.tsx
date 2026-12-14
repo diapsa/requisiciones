@@ -94,7 +94,7 @@ export default function ExpenseReportsShow({
                             <span className="font-mono">
                                 {requisition.number}
                             </span>{' '}
-                            {!requisition.is_deductible && (
+                            {requisition.is_deductible === false && (
                                 <NonDeductibleBadge className="align-middle" />
                             )}{' '}
                             · viaje{' '}

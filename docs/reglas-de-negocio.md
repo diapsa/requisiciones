@@ -70,7 +70,7 @@ Lo que no tiene factura (fondas, Airbnb…) se paga desde otra cuenta de la empr
 - **Cuándo**: al crear la requisición se pregunta «¿Es comprobable?». Un viaje puede llevar dos requisiciones en el mismo proyecto, la comprobable y la NC, o solo una cuando todo es de un tipo.
 - **Igual que las demás**: los mismos tipos de gasto, autorizaciones, comprobación, saldo y cierre. Cada una lleva su propio depósito, desde su cuenta.
 - **Sin vehículo, gasolina ni equipos**: los aparta la comprobable. La NC no pregunta qué vehículo se lleva, no ofrece el traslado con gasolina y no se le asignan equipos, así que no [ocupa](#vehículos-y-equipos-ocupados) nada en sus fechas.
-- **Cambiarla**: mientras es borrador se puede pasar de comprobable a NC y al revés. Al pasarla a NC se le quita el vehículo; si ya tiene partidas de gasolina o equipos asignados, primero hay que quitarlos.
+- **Cambiarla**: mientras es borrador se puede pasar de comprobable a NC y al revés. Al pasarla a NC se le quita el vehículo y, si nadie lo ha revisado, también a quien lo iba a revisar. Si ya tiene partidas de gasolina, primero las quita el solicitante; si tiene equipos asignados, los quita quien administra los equipos. Si el vehículo ya se revisó, la NC se hace en una requisición aparte.
 - **Al comprobar**: sus gastos se registran como nota o sin comprobante, con su justificación, igual que cualquier gasto sin factura.
 - **Dónde se ve**: la etiqueta «NC» junto al folio en las listas, el detalle, las autorizaciones y comprobaciones por revisar, los depósitos y saldos, el reporte de saldos pendientes y la comprobación. En el PDF el título dice «Requisición de viáticos · NC» o «Comprobación de gastos N · NC».
 

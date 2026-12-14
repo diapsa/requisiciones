@@ -68,7 +68,7 @@ export function PendingSettlementsList({
                                 <span className="truncate font-mono text-xs text-muted-foreground">
                                     {settlement.number}
                                 </span>
-                                {!settlement.is_deductible && (
+                                {settlement.is_deductible === false && (
                                     <NonDeductibleBadge className="shrink-0" />
                                 )}
                             </p>

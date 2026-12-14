@@ -317,7 +317,9 @@ function RequisitionForm({
                                     vehicles={options.vehicles}
                                     trip={trip}
                                     savedId={
-                                        requisition && requisition.vehicle_id
+                                        requisition?.is_deductible
+                                            ? requisition.vehicle_id
+                                            : undefined
                                     }
                                     error={errors.vehicle_id}
                                     disabled={processing}

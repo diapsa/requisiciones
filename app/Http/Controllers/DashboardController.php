@@ -180,6 +180,7 @@ class DashboardController extends Controller
             ->map(fn (Requisition $requisition): array => [
                 'id' => $requisition->id,
                 'number' => $requisition->number,
+                'is_deductible' => $requisition->is_deductible,
                 'status' => $requisition->status->value,
                 'status_label' => $requisition->status->label(),
                 'requester' => $user->name,

@@ -52,7 +52,8 @@ export default function AuthorizationsIndex({
                                 id: requisition.id,
                                 href: show.url(requisition),
                                 title: requisition.number,
-                                isNonDeductible: !requisition.is_deductible,
+                                isNonDeductible:
+                                    requisition.is_deductible === false,
                                 requester: requisition.requester,
                                 detail: `${formatDateRange(requisition.starts_on, requisition.ends_on)} · ${requisition.service_description}`,
                                 stage: requisition.stage,
@@ -90,7 +91,7 @@ export default function AuthorizationsIndex({
                                 ]
                                     .filter(Boolean)
                                     .join(' · '),
-                                isNonDeductible: !report.is_deductible,
+                                isNonDeductible: report.is_deductible === false,
                                 requester: report.requester,
                                 stage: report.stage,
                                 submittedAt: report.submitted_at,

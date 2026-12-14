@@ -169,7 +169,7 @@ function BalanceRow({ requisition }: { requisition: PendingBalance }) {
                     >
                         {requisition.number}
                     </Link>
-                    {!requisition.is_deductible && (
+                    {requisition.is_deductible === false && (
                         <NonDeductibleBadge className="shrink-0" />
                     )}
                 </div>

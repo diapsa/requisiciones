@@ -16,8 +16,9 @@ class UpdateRequisitionRequest extends StoreRequisitionRequest
     }
 
     /**
-     * An NC requisition takes neither fuel nor equipment, so a draft that already has them has to drop them first
-     * (docs/reglas-de-negocio.md#requisiciones-nc).
+     * An NC requisition takes neither fuel, nor equipment, nor a vehicle check, so a draft that already has them has to
+     * drop them first. Only whoever manages the equipment can take it off, and a check already filled in stays with
+     * the trip (docs/reglas-de-negocio.md#requisiciones-nc).
      *
      * @return array<int, callable(Validator): void>
      */
@@ -25,14 +26,18 @@ class UpdateRequisitionRequest extends StoreRequisitionRequest
     {
         return [
             function (Validator $validator): void {
+                if ($validator->errors()->has('is_deductible') || $this->boolean('is_deductible')) {
+                    return;
+                }
+
                 $requisition = $this->requisition();
 
-                if (
-                    ! $validator->errors()->has('is_deductible')
-                    && ! $this->boolean('is_deductible')
-                    && ($requisition->items()->whereNotNull('vehicle_id')->exists() || $requisition->equipmentLoans()->exists())
-                ) {
-                    $validator->errors()->add('is_deductible', 'Quita la gasolina y los equipos antes de marcarla como NC.');
+                if ($requisition->items()->whereNotNull('vehicle_id')->exists()) {
+                    $validator->errors()->add('is_deductible', 'Quita las partidas de gasolina antes de marcarla como NC.');
+                } elseif ($requisition->equipmentLoans()->exists()) {
+                    $validator->errors()->add('is_deductible', 'Pide a quien administra los equipos que los quite antes de marcarla como NC.');
+                } elseif ($requisition->vehicleInspections()->whereNotNull('inspected_at')->exists()) {
+                    $validator->errors()->add('is_deductible', 'El vehículo ya se revisó para este viaje; haz la NC en una requisición aparte.');
                 }
             },
         ];

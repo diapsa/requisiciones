@@ -113,6 +113,21 @@ class DashboardControllerTest extends TestCase
         );
     }
 
+    public function test_the_recent_requisitions_tell_which_one_is_non_deductible(): void
+    {
+        $deductible = $this->requisition(RequisitionStatus::Submitted);
+        $nonDeductible = $this->requisition(RequisitionStatus::Submitted);
+        $nonDeductible->update(['is_deductible' => false]);
+
+        $recent = $this->actingAs($this->requester)
+            ->get(route('dashboard'))
+            ->inertiaProps('recentRequisitions');
+
+        $isDeductibleById = array_column($recent, 'is_deductible', 'id');
+        $this->assertTrue($isDeductibleById[$deductible->id]);
+        $this->assertFalse($isDeductibleById[$nonDeductible->id]);
+    }
+
     public function test_lists_the_vehicles_the_user_still_has_to_check(): void
     {
         $pending = VehicleInspection::factory()->for($this->requester, 'inspector')->create();
