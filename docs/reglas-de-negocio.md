@@ -263,6 +263,14 @@ Cada vehículo del catálogo lleva sus servicios programados y su historial de m
 - **Correo**: cada día a las 8:00 se revisan los vehículos activos y se escribe a quienes atienden los mantenimientos (administrador, gerentes y coordinadores) y ya activaron su cuenta. Cada servicio se avisa una vez cuando está por vencer y otra cuando vence; al registrarlo, vuelve a empezar. Si el correo no se pudo enviar a nadie, se intenta al día siguiente. Lo envía `php artisan vehicles:notify-due-services`, que necesita el programador de tareas de Laravel (`php artisan schedule:run` cada minuto) y un servidor de correo configurado.
 - **Borrar**: al borrar un servicio programado, sus mantenimientos se quedan en el historial. Un vehículo con mantenimientos no se puede borrar; se desactiva.
 
+## Seguro y verificación
+
+Cada vehículo guarda cuándo vence su seguro y su verificación (`vehicles.insurance_expires_on` y `vehicles.verification_expires_on`). La fecha es el último día en que el documento vale.
+
+- **Quién**: los captura el administrador al dar de alta o editar el vehículo. El seguro es obligatorio; la verificación, opcional. A los vehículos que ya existían se les pide el seguro la próxima vez que se editen.
+- **Avisos**: cuando faltan 15 días o menos, y cuando ya venció (desde el día siguiente a la fecha). El día en que vence todavía cuenta como «vence hoy». Se ven en «Vehículos» y en el panel de quienes atienden los vehículos (administrador, gerentes y coordinadores). No bloquean nada ni se avisa de los vehículos inactivos.
+- **Correo**: cada día a las 8:00 se escribe a esas mismas personas, si ya activaron su cuenta. Cada documento se avisa una vez cuando está por vencer y otra cuando vence; al cambiar la fecha, vuelve a empezar. Si el correo no se pudo enviar a nadie, se intenta al día siguiente. Lo envía `php artisan vehicles:notify-expiring-documents`, con el programador de tareas, igual que el de [mantenimientos](#mantenimientos).
+
 ## Vehículos y equipos ocupados
 
 Para que dos viajes no cuenten con lo mismo, al **enviar** una requisición sus vehículos y equipos quedan ocupados en las fechas del viaje.
