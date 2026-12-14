@@ -74,7 +74,7 @@ class ListPendingEquipment
             ->map(fn (EquipmentItem $item): array => [
                 'equipment_id' => $item->equipment_id,
                 'equipment' => $item->equipment?->name,
-                'item' => $item->only(['id', 'name', 'quantity', 'serial_number']),
+                'item' => $item->only(['id', 'name', 'serial_number']),
                 'condition' => $item->condition->value,
                 'condition_label' => $item->condition->label(),
                 'report' => $this->report($item->lastConditionEvent),

@@ -24,7 +24,7 @@ class EquipmentItemFactory extends Factory
         return [
             'equipment_id' => Equipment::factory(),
             'name' => 'Base de cargador',
-            'quantity' => 1,
+            'serial_number' => fake()->unique()->bothify('SN-#####'),
             'business_unit_id' => BusinessUnit::factory(),
             'place' => EquipmentPlace::CarryingCase,
             'condition' => EquipmentCondition::Good,

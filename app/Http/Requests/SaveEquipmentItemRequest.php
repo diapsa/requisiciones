@@ -24,10 +24,12 @@ class SaveEquipmentItemRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:150'],
-            'serial_number' => ['nullable', 'string', 'max:60'],
+            'serial_number' => [
+                'required', 'string', 'max:60',
+                Rule::unique('equipment_items', 'serial_number')->ignore($this->route('item'))->withoutTrashed(),
+            ],
             'brand' => ['nullable', 'string', 'max:100'],
             'model' => ['nullable', 'string', 'max:100'],
-            'quantity' => ['required', 'integer', 'min:1', 'max:9999'],
             'business_unit_id' => ['required', 'integer', Rule::exists('business_units', 'id')],
             'place' => ['required', Rule::enum(EquipmentPlace::class)],
             'condition' => ['required', Rule::enum(EquipmentCondition::class)],
@@ -46,10 +48,11 @@ class SaveEquipmentItemRequest extends FormRequest
         return [
             'name.required' => 'Escribe qué artículo es.',
             'name.max' => 'El artículo no puede tener más de 150 caracteres.',
+            'serial_number.required' => 'Escribe el número de serie de la pieza. Si no trae, ponle una etiqueta con un número propio.',
             'serial_number.max' => 'El número de serie no puede tener más de 60 caracteres.',
+            'serial_number.unique' => 'Ese número de serie ya lo tiene otro artículo.',
             'brand.max' => 'La marca no puede tener más de 100 caracteres.',
             'model.max' => 'El modelo no puede tener más de 100 caracteres.',
-            'quantity.*' => 'Escribe cuántos son, en números enteros.',
             'business_unit_id.*' => 'Elige en qué ciudad está el artículo.',
             'place.*' => 'Elige en qué lugar se guarda.',
             'condition.*' => 'Elige el estado del artículo.',
@@ -78,13 +81,14 @@ class SaveEquipmentItemRequest extends FormRequest
     }
 
     /**
-     * Whether a saved article changes its condition or how many there are.
+     * Whether a saved article changes its condition or the serial number it already had.
      */
     private function needsReason(): bool
     {
         $item = $this->route('item');
 
         return $item instanceof EquipmentItem
-            && ($this->input('condition') !== $item->condition->value || $this->integer('quantity') !== $item->quantity);
+            && ($this->input('condition') !== $item->condition->value
+                || ($item->serial_number !== null && $this->input('serial_number') !== $item->serial_number));
     }
 }

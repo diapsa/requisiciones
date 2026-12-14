@@ -216,7 +216,7 @@ class EquipmentControllerTest extends TestCase
         $equipment = Equipment::factory()->create();
         $article = [
             'name' => 'Batería Li',
-            'quantity' => 2,
+            'serial_number' => 'BT-0001',
             'business_unit_id' => $this->city->id,
             'place' => 'office',
             'condition' => 'good',
@@ -228,10 +228,25 @@ class EquipmentControllerTest extends TestCase
             ->assertRedirect(route('equipment.show', $equipment));
         $item = $equipment->items()->sole();
         $this->assertSame('Batería Li', $item->name);
+        $this->assertSame('BT-0001', $item->serial_number);
 
         $this->put(route('equipment.items.update', [$equipment, $item]), [...$article, 'name' => 'Batería de litio'])
             ->assertSessionHasNoErrors();
         $this->assertSame('Batería de litio', $item->refresh()->name);
+    }
+
+    public function test_two_articles_do_not_share_a_serial_number(): void
+    {
+        $taken = EquipmentItem::factory()->create(['serial_number' => 'BT-0001']);
+        $equipment = Equipment::factory()->create();
+        $article = ['name' => 'Batería', 'serial_number' => 'BT-0001', 'business_unit_id' => $this->city->id, 'place' => 'office', 'condition' => 'good'];
+
+        $this->actingAs($this->coordinator)
+            ->post(route('equipment.items.store', $equipment), $article)
+            ->assertSessionHasErrors(['serial_number' => 'Ese número de serie ya lo tiene otro artículo.']);
+
+        $taken->delete();
+        $this->post(route('equipment.items.store', $equipment), $article)->assertSessionHasNoErrors();
     }
 
     public function test_an_article_of_another_equipment_is_not_found(): void
@@ -248,10 +263,10 @@ class EquipmentControllerTest extends TestCase
     public function test_rejects_an_invalid_article(): void
     {
         $this->actingAs($this->coordinator)
-            ->post(route('equipment.items.store', Equipment::factory()->create()), ['name' => '', 'quantity' => 0])
+            ->post(route('equipment.items.store', Equipment::factory()->create()), ['name' => '', 'serial_number' => ''])
             ->assertSessionHasErrors([
                 'name' => 'Escribe qué artículo es.',
-                'quantity' => 'Escribe cuántos son, en números enteros.',
+                'serial_number' => 'Escribe el número de serie de la pieza. Si no trae, ponle una etiqueta con un número propio.',
                 'business_unit_id' => 'Elige en qué ciudad está el artículo.',
                 'place' => 'Elige en qué lugar se guarda.',
                 'condition' => 'Elige el estado del artículo.',

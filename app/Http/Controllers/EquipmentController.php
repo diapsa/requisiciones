@@ -103,7 +103,7 @@ class EquipmentController extends Controller
                 ->orderBy('id')
                 ->get()
                 ->map(fn (EquipmentItem $item): array => [
-                    ...$item->only(['id', 'name', 'serial_number', 'brand', 'model', 'quantity', 'business_unit_id', 'comments']),
+                    ...$item->only(['id', 'name', 'serial_number', 'brand', 'model', 'business_unit_id', 'comments']),
                     'city' => $item->businessUnit?->name,
                     'place' => $item->place->value,
                     'place_label' => $item->place->label(),
