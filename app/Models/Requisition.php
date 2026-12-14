@@ -231,11 +231,11 @@ class Requisition extends Model
 
     /**
      * The equipment is chosen like the vehicles are checked: any time before the requisition is finished
-     * (docs/reglas-de-negocio.md#equipos).
+     * (docs/reglas-de-negocio.md#equipos). An NC requisition takes none: it goes in the deductible one of the trip.
      */
     public function acceptsEquipment(): bool
     {
-        return $this->acceptsVehicleInspections();
+        return $this->is_deductible && $this->acceptsVehicleInspections();
     }
 
     /**

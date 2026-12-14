@@ -418,6 +418,21 @@ class RequisitionControllerTest extends TestCase
             );
     }
 
+    public function test_a_non_deductible_draft_does_not_offer_fuel(): void
+    {
+        $requester = $this->userWithRole(Role::Requester);
+        $requisition = Requisition::factory()->for($requester, 'requester')->nonDeductible()->create();
+        ExpenseType::factory()->create(['code' => 'fuel', 'calculation_method' => CalculationMethod::FuelByDistance, 'sort_order' => 1]);
+        ExpenseType::factory()->create(['code' => 'meals', 'calculation_method' => CalculationMethod::PerPersonMeals, 'sort_order' => 2]);
+
+        $this->actingAs($requester)
+            ->get(route('requisitions.show', $requisition))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('itemForm.expenseTypes', 1)
+                ->where('itemForm.expenseTypes.0.code', 'meals')
+            );
+    }
+
     public function test_any_coordinator_and_a_manager_can_see_it_but_not_edit_it(): void
     {
         $coordinator = $this->userWithRole(Role::Coordinator);

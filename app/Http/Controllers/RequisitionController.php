@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\CalculationMethod;
 use App\Enums\EquipmentCondition;
 use App\Enums\FuelLevel;
 use App\Enums\InspectionResult;
@@ -445,6 +446,7 @@ class RequisitionController extends Controller
         return [
             'expenseTypes' => ExpenseType::query()
                 ->where('is_requestable', true)
+                ->unless($requisition->is_deductible, fn (Builder $query) => $query->where('calculation_method', '!=', CalculationMethod::FuelByDistance))
                 ->with(['expenseRates' => fn (HasMany $query) => $query->validOn($requisition->requested_on)->orderBy('name')])
                 ->orderBy('sort_order')
                 ->get()

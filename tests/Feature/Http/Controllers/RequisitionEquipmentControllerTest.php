@@ -129,6 +129,19 @@ class RequisitionEquipmentControllerTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_equipment_cannot_be_assigned_to_a_non_deductible_requisition(): void
+    {
+        $this->requisition->update(['is_deductible' => false]);
+
+        $this->actingAs($this->coordinator)
+            ->put(route('requisitions.equipment.update', $this->requisition), ['equipment' => [$this->equipment->id]])
+            ->assertForbidden();
+
+        $this->actingAs($this->coordinator)
+            ->get(route('requisitions.show', $this->requisition))
+            ->assertInertia(fn (Assert $page) => $page->where('equipmentOptions', null));
+    }
+
     public function test_whoever_assigns_sees_which_sent_trips_have_each_equipment_occupied(): void
     {
         $lastDay = $this->requisition->ends_on;

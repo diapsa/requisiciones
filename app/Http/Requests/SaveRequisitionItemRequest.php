@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Enums\CalculationMethod;
 use App\Models\ExpenseType;
 use App\Models\Requisition;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -34,7 +35,12 @@ class SaveRequisitionItemRequest extends FormRequest
         $money = ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999'];
 
         return [
-            'expense_type_id' => ['required', 'integer', Rule::exists('expense_types', 'id')->where('is_requestable', true)],
+            'expense_type_id' => [
+                'required',
+                'integer',
+                Rule::exists('expense_types', 'id')->where('is_requestable', true),
+                $this->fuelOnlyWhenDeductible(...),
+            ],
             ...match ($this->expenseType()?->calculation_method) {
                 CalculationMethod::FuelByDistance => [
                     'vehicle_id' => ['required', 'integer', Rule::exists('vehicles', 'id')->where('is_active', true)],
@@ -139,6 +145,17 @@ class SaveRequisitionItemRequest extends FormRequest
     /**
      * The requestable expense type the item is for, looked up once.
      */
+    /**
+     * Fuel needs a vehicle and gas stations always invoice, so it goes in the deductible requisition of the trip
+     * (docs/reglas-de-negocio.md#requisiciones-nc).
+     */
+    private function fuelOnlyWhenDeductible(string $attribute, mixed $value, Closure $fail): void
+    {
+        if (! $this->requisition()->is_deductible && $this->expenseType()?->calculation_method === CalculationMethod::FuelByDistance) {
+            $fail('La gasolina va en la requisición comprobable.');
+        }
+    }
+
     private function expenseType(): ?ExpenseType
     {
         return $this->expenseType ??= ExpenseType::query()
