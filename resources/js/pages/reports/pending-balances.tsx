@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { CircleCheck } from 'lucide-react';
 import { EmptyState } from '@/components/empty-state';
+import { NonDeductibleBadge } from '@/components/requisitions/non-deductible-badge';
 import { PageHeader } from '@/components/page-header';
 import {
     ExcelDownloadButton,
@@ -161,12 +162,17 @@ function BalanceRow({ requisition }: { requisition: PendingBalance }) {
     return (
         <tr>
             <td className="px-4 py-3">
-                <Link
-                    href={show(requisition.id)}
-                    className="font-mono font-medium underline-offset-4 hover:underline"
-                >
-                    {requisition.number}
-                </Link>
+                <div className="flex min-w-0 items-center gap-1.5">
+                    <Link
+                        href={show(requisition.id)}
+                        className="font-mono font-medium underline-offset-4 hover:underline"
+                    >
+                        {requisition.number}
+                    </Link>
+                    {!requisition.is_deductible && (
+                        <NonDeductibleBadge className="shrink-0" />
+                    )}
+                </div>
                 <div className="font-medium">{requisition.requester}</div>
                 {requisition.project && (
                     <div className="text-muted-foreground">

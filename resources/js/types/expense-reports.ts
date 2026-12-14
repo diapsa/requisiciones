@@ -15,6 +15,7 @@ export type ExpenseReportReviewItem = {
     id: number;
     sequence: number;
     requisition: string | null;
+    is_deductible: boolean;
     requester: string | null;
     submitted_at: string | null;
     stage: string | null;

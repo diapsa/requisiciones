@@ -1,6 +1,7 @@
 import { Head, setLayoutProps } from '@inertiajs/react';
 import { Ban, Pencil } from 'lucide-react';
 import { useState } from 'react';
+import { NonDeductibleBadge } from '@/components/requisitions/non-deductible-badge';
 import { destroy } from '@/actions/App/Http/Controllers/RequisitionController';
 import { store as decide } from '@/actions/App/Http/Controllers/RequisitionDecisionController';
 import { store as requestPdf } from '@/actions/App/Http/Controllers/RequisitionPdfController';
@@ -161,6 +162,9 @@ export default function RequisitionsShow({
                             <h1 className="font-mono text-xl font-semibold tracking-tight wrap-anywhere sm:text-2xl">
                                 {requisition.number}
                             </h1>
+                            {!requisition.is_deductible && (
+                                <NonDeductibleBadge />
+                            )}
                             <RequisitionStatusBadge
                                 status={requisition.status}
                                 label={requisition.status_label}

@@ -70,6 +70,7 @@ export type RequisitionStatusOption = {
 export type RequisitionListItem = {
     id: number;
     number: string;
+    is_deductible: boolean;
     status: RequisitionStatus;
     status_label: string;
     requester: string | null;
@@ -101,6 +102,7 @@ export type RequisitionFormValues = {
 export type RequisitionDetail = {
     id: number;
     number: string;
+    is_deductible: boolean;
     status: RequisitionStatus;
     status_label: string;
     requester: string | null;
@@ -266,6 +268,7 @@ export type RequisitionApproval = {
 export type AuthorizationListItem = {
     id: number;
     number: string;
+    is_deductible: boolean;
     requester: string | null;
     project: Pick<CodeOption, 'code' | 'name'> | null;
     service_description: string;

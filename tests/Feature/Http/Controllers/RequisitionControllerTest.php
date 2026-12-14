@@ -68,6 +68,20 @@ class RequisitionControllerTest extends TestCase
             );
     }
 
+    public function test_the_list_and_the_detail_tell_a_non_deductible_requisition(): void
+    {
+        $requester = $this->userWithRole(Role::Requester);
+        $requisition = Requisition::factory()->for($requester, 'requester')->nonDeductible()->create();
+
+        $this->actingAs($requester)
+            ->get(route('requisitions.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('requisitions.data.0.is_deductible', false));
+
+        $this->actingAs($requester)
+            ->get(route('requisitions.show', $requisition))
+            ->assertInertia(fn (Assert $page) => $page->where('requisition.is_deductible', false));
+    }
+
     public function test_managers_and_administrators_list_every_requisition_by_default(): void
     {
         Requisition::factory()->for(User::factory()->create(['name' => 'Daniel Herrera']), 'requester')->create();

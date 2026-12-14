@@ -89,6 +89,7 @@ class RequisitionController extends Controller
                 ->through(fn (Requisition $requisition): array => [
                     'id' => $requisition->id,
                     'number' => $requisition->number,
+                    'is_deductible' => $requisition->is_deductible,
                     'status' => $requisition->status->value,
                     'status_label' => $requisition->status->label(),
                     'requester' => $requisition->requester?->name,
@@ -151,6 +152,7 @@ class RequisitionController extends Controller
             'requisition' => [
                 'id' => $requisition->id,
                 'number' => $requisition->number,
+                'is_deductible' => $requisition->is_deductible,
                 'status' => $requisition->status->value,
                 'status_label' => $requisition->status->label(),
                 'requester' => $requisition->requester?->name,

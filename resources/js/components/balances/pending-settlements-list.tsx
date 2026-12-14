@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { NonDeductibleBadge } from '@/components/requisitions/non-deductible-badge';
 import { formatCurrency } from '@/lib/catalogs';
 import { show } from '@/routes/requisitions';
 import type { PendingSettlement } from '@/types';
@@ -63,8 +64,13 @@ export function PendingSettlementsList({
                             <p className="truncate font-semibold">
                                 {settlement.requester}
                             </p>
-                            <p className="truncate font-mono text-xs text-muted-foreground">
-                                {settlement.number}
+                            <p className="flex min-w-0 items-center gap-1.5">
+                                <span className="truncate font-mono text-xs text-muted-foreground">
+                                    {settlement.number}
+                                </span>
+                                {!settlement.is_deductible && (
+                                    <NonDeductibleBadge className="shrink-0" />
+                                )}
                             </p>
                             {settlement.project && (
                                 <p className="truncate text-muted-foreground">

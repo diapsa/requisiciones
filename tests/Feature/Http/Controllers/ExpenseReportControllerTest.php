@@ -121,6 +121,7 @@ class ExpenseReportControllerTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('expense-reports/show')
+                ->where('requisition.is_deductible', true)
                 ->where('expenseReport.total', '1500.00')
                 ->where('expenses.0.expense_type', 'Comida')
                 ->where('budget.rows', [[

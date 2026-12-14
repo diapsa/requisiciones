@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { ChevronRight } from 'lucide-react';
+import { NonDeductibleBadge } from '@/components/requisitions/non-deductible-badge';
 import { store as requestPdf } from '@/actions/App/Http/Controllers/RequisitionPdfController';
 import { DocumentPdfButton } from '@/components/document-pdf-button';
 import { RequisitionStatusBadge } from '@/components/requisitions/requisition-status-badge';
@@ -66,8 +67,13 @@ export function RequisitionList({
                             )}
                         >
                             <span className="contents min-w-0 gap-0.5 @4xl:grid">
-                                <span className="order-1 truncate font-mono text-[0.8125rem] font-semibold tracking-tight">
-                                    {requisition.number}
+                                <span className="order-1 flex min-w-0 items-center gap-1.5">
+                                    <span className="truncate font-mono text-[0.8125rem] font-semibold tracking-tight">
+                                        {requisition.number}
+                                    </span>
+                                    {!requisition.is_deductible && (
+                                        <NonDeductibleBadge className="shrink-0" />
+                                    )}
                                 </span>
                                 <span className="order-3 col-span-2 line-clamp-2 text-muted-foreground">
                                     {requisition.service_description}

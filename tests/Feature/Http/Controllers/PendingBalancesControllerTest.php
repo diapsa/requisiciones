@@ -38,6 +38,7 @@ class PendingBalancesControllerTest extends TestCase
     {
         $deposited = $this->requisition('2026-12-05', '1000.00');
         $reimbursable = $this->requisition('2026-12-05', null, ExpenseReportStatus::Approved, '300.00');
+        $reimbursable->update(['is_deductible' => false]);
 
         $this->requisition('2026-12-05', null);
         $this->requisition('2026-12-05', '1000.00')->update(['status' => RequisitionStatus::Closed]);
@@ -50,6 +51,8 @@ class PendingBalancesControllerTest extends TestCase
 
         $this->assertEqualsCanonicalizing([$deposited->id, $reimbursable->id], array_column($requisitions, 'id'));
         $this->assertSame('-300.00', array_column($requisitions, 'pending_balance', 'id')[$reimbursable->id]);
+        $this->assertTrue(array_column($requisitions, 'is_deductible', 'id')[$deposited->id]);
+        $this->assertFalse(array_column($requisitions, 'is_deductible', 'id')[$reimbursable->id]);
     }
 
     public function test_tells_where_each_requisition_stands_and_whether_its_deadline_passed(): void
