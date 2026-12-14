@@ -53,9 +53,6 @@ class RequisitionController extends Controller
 {
     public function __construct(private ListBookings $listBookings) {}
 
-    /** How many requisitions each page of the list shows. */
-    private const PER_PAGE = 15;
-
     /**
      * The requisitions in the chosen scope that match the search and the status, newest first, and the options of the
      * "new requisition" dialog. A scope the user cannot use falls back to their default one, so nothing outside the

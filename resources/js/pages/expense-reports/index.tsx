@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { formatCurrency } from '@/lib/catalogs';
 import { index, show } from '@/routes/expense-reports';
 import { index as requisitionsIndex } from '@/routes/requisitions';
-import type { ExpenseReportSummary } from '@/types';
+import type { ExpenseReportSummary, Paginated } from '@/types';
 
 type ExpenseReportListItem = Omit<ExpenseReportSummary, 'submitted_at'> & {
     requisition_number: string | null;
@@ -18,17 +18,9 @@ type ExpenseReportListItem = Omit<ExpenseReportSummary, 'submitted_at'> & {
 export default function ExpenseReportsIndex({
     expenseReports,
 }: {
-    expenseReports: {
-        data: ExpenseReportListItem[];
-        prev_page_url: string | null;
-        next_page_url: string | null;
-    };
+    expenseReports: Paginated<ExpenseReportListItem>;
 }) {
-    const {
-        data,
-        prev_page_url: previous,
-        next_page_url: next,
-    } = expenseReports;
+    const { data } = expenseReports;
 
     return (
         <>
@@ -94,8 +86,7 @@ export default function ExpenseReportsIndex({
 
                 <Pagination
                     label="Páginas de comprobaciones"
-                    previous={previous}
-                    next={next}
+                    page={expenseReports}
                 />
             </div>
         </>

@@ -1,26 +1,19 @@
 import { Link } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import type { Paginated } from '@/types';
 
 /**
- * Previous and next page of a list, with the rows on screen when the server counts them.
+ * Previous and next page of a list, with the rows on screen. Nothing when the list fits in one page.
  */
 export function Pagination({
     label,
-    previous,
-    next,
-    from,
-    to,
-    total,
+    page,
 }: {
     label: string;
-    previous: string | null;
-    next: string | null;
-    from?: number | null;
-    to?: number | null;
-    total?: number;
+    page: Paginated<unknown>;
 }) {
-    if (!previous && !next) {
+    if (!page.prev_page_url && !page.next_page_url) {
         return null;
     }
 
@@ -30,16 +23,16 @@ export function Pagination({
             className="flex flex-wrap items-center justify-between gap-3"
         >
             <p className="text-sm text-muted-foreground tabular-nums">
-                {from && to && total !== undefined
-                    ? `${from}–${to} de ${total}`
+                {page.from && page.to
+                    ? `${page.from}–${page.to} de ${page.total}`
                     : ''}
             </p>
             <div className="flex gap-2">
-                <PageButton href={previous}>
+                <PageButton href={page.prev_page_url}>
                     <ChevronLeft />
                     Anterior
                 </PageButton>
-                <PageButton href={next}>
+                <PageButton href={page.next_page_url}>
                     Siguiente
                     <ChevronRight />
                 </PageButton>

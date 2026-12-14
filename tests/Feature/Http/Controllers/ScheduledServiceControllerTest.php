@@ -170,7 +170,7 @@ class ScheduledServiceControllerTest extends TestCase
 
         $this->get(route('vehicles.maintenances.index', $this->vehicle))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('maintenances.0.services', [['id' => $oil->id, 'name' => 'Cambio de aceite']])
+                ->where('maintenances.data.0.services', [['id' => $oil->id, 'name' => 'Cambio de aceite']])
                 ->where('services.0.name', 'Frenos')
                 ->where('services.0.status', 'overdue')
                 ->where('services.1.name', 'Cambio de aceite')

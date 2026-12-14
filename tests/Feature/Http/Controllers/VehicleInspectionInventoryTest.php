@@ -87,11 +87,11 @@ class VehicleInspectionInventoryTest extends TestCase
         $this->actingAs(User::factory()->create()->assignRole(Role::Manager))
             ->get(route('vehicles.items.index', $this->inspection->vehicle_id))
             ->assertInertia(fn (Assert $page) => $page
-                ->has('events', 1)
-                ->where('events.0.type_label', 'Revisión al salir')
-                ->where('events.0.reason', 'No está en la cajuela')
-                ->where('events.0.changes', [['field' => 'Estado', 'from' => 'Bueno', 'to' => 'Falta']])
-                ->where('events.0.trip.requester', 'Luis Peña'));
+                ->has('events.data', 1)
+                ->where('events.data.0.type_label', 'Revisión al salir')
+                ->where('events.data.0.reason', 'No está en la cajuela')
+                ->where('events.data.0.changes', [['field' => 'Estado', 'from' => 'Bueno', 'to' => 'Falta']])
+                ->where('events.data.0.trip.requester', 'Luis Peña'));
     }
 
     public function test_what_was_already_missing_needs_no_explanation_and_is_not_news(): void

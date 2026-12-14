@@ -117,6 +117,11 @@ export type EquipmentTrip = {
 /**
  * Something that happened to an equipment or to one of its articles.
  */
+/**
+ * What a history can be narrowed to: "equipment" for the equipment itself, or the id of one of its articles.
+ */
+export type HistorySubject = { value: string; label: string };
+
 export type EquipmentHistoryEvent = {
     id: number;
     type_label: string;

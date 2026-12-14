@@ -1,8 +1,7 @@
-import { Link } from '@inertiajs/react';
-import { useState } from 'react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { ConditionBadge } from '@/components/equipment/condition-badge';
+import { Pagination } from '@/components/pagination';
 import { SectionHeading } from '@/components/section-heading';
-import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import {
     Select,
@@ -13,10 +12,12 @@ import {
 } from '@/components/ui/select';
 import { ALL } from '@/lib/users';
 import { show as showRequisition } from '@/routes/requisitions';
-import type { EquipmentCondition, EquipmentHistoryEvent } from '@/types';
-
-/** The filter value for what happened to the equipment itself. */
-const EQUIPMENT = 'equipment';
+import type {
+    EquipmentCondition,
+    EquipmentHistoryEvent,
+    HistorySubject,
+    Paginated,
+} from '@/types';
 
 /** The history keeps the changes in words; these are the ones shown with their color, also as they were first called. */
 const conditions: Record<string, EquipmentCondition> = {
@@ -35,47 +36,60 @@ const conditionFields = ['Estado', 'Condición'];
 /** The history keeps the name the field had; the old ones are shown as they are called now. */
 const renamedFields: Record<string, string> = { Condición: 'Estado' };
 
-/** How many are shown before asking for the rest. */
-const FIRST_EVENTS = 10;
-
 const dateTimeFormatter = new Intl.DateTimeFormat('es-MX', {
     dateStyle: 'medium',
     timeStyle: 'short',
 });
 
 /**
- * Everything that happened to an equipment or a vehicle and their articles: who, when, what changed and why.
+ * Everything that happened to an equipment or a vehicle and their articles, the most recent first and a page at a
+ * time: who, when, what changed and why. It can show only what happened to one part; the choice goes in the address.
  */
 export function EquipmentHistory({
     events,
+    subject,
+    subjects,
 }: {
-    events: EquipmentHistoryEvent[];
+    events: Paginated<EquipmentHistoryEvent>;
+    subject: string | null;
+    subjects: HistorySubject[];
 }) {
-    const [subject, setSubject] = useState(ALL);
-    const [showsAll, setShowsAll] = useState(false);
-    /** Includes the articles already taken out; the latest name of each one. */
-    const articles = new Map(
-        [...events]
-            .reverse()
-            .flatMap(({ item_id, item_name }) =>
-                item_id === null ? [] : [[String(item_id), item_name ?? '']],
-            ),
-    );
-    const matching = events.filter(
-        ({ item_id }) =>
-            subject === ALL || subject === String(item_id ?? EQUIPMENT),
-    );
-    const visible = showsAll ? matching : matching.slice(0, FIRST_EVENTS);
+    const { url } = usePage();
+    const hasArticles = subjects.some(({ value }) => value !== 'equipment');
+
+    function changeSubject(value: string) {
+        const address = new URL(url, window.location.origin);
+        address.searchParams.delete('history_page');
+
+        if (value === ALL) {
+            address.searchParams.delete('history');
+        } else {
+            address.searchParams.set('history', value);
+        }
+
+        router.get(
+            `${address.pathname}${address.search}`,
+            {},
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+    }
 
     return (
-        <section aria-labelledby="history-title" className="grid gap-3">
+        <section
+            id="history"
+            aria-labelledby="history-title"
+            className="grid scroll-mt-4 gap-3"
+        >
             <SectionHeading id="history-title" title="Historial">
-                {articles.size > 0 && (
+                {hasArticles && (
                     <div>
                         <Label htmlFor="history-subject" className="sr-only">
                             Ver el historial de
                         </Label>
-                        <Select value={subject} onValueChange={setSubject}>
+                        <Select
+                            value={subject ?? ALL}
+                            onValueChange={changeSubject}
+                        >
                             <SelectTrigger
                                 id="history-subject"
                                 className="max-w-56"
@@ -84,16 +98,12 @@ export function EquipmentHistory({
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value={ALL}>Todo</SelectItem>
-                                {events.some(
-                                    ({ item_id }) => item_id === null,
-                                ) && (
-                                    <SelectItem value={EQUIPMENT}>
-                                        Solo el equipo
-                                    </SelectItem>
-                                )}
-                                {[...articles].map(([id, name]) => (
-                                    <SelectItem key={id} value={id}>
-                                        {name}
+                                {subjects.map((option) => (
+                                    <SelectItem
+                                        key={option.value}
+                                        value={option.value}
+                                    >
+                                        {option.label}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
@@ -101,28 +111,18 @@ export function EquipmentHistory({
                     </div>
                 )}
             </SectionHeading>
-            {matching.length === 0 ? (
+            {events.data.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
                     Todavía no hay movimientos.
                 </p>
             ) : (
                 <ul className="divide-y rounded-xl border bg-card">
-                    {visible.map((event) => (
+                    {events.data.map((event) => (
                         <EventRow key={event.id} event={event} />
                     ))}
                 </ul>
             )}
-            {matching.length > visible.length && (
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="justify-self-start"
-                    onClick={() => setShowsAll(true)}
-                >
-                    Ver los {matching.length} movimientos
-                </Button>
-            )}
+            <Pagination label="Páginas del historial" page={events} />
         </section>
     );
 }

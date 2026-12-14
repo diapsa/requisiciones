@@ -21,6 +21,8 @@ import { index as vehiclesIndex } from '@/routes/vehicles';
 import { index } from '@/routes/vehicles/items';
 import type {
     EquipmentHistoryEvent,
+    HistorySubject,
+    Paginated,
     VehicleArticle,
     VehicleHeading,
     VehicleItemStatus,
@@ -33,10 +35,14 @@ export default function VehicleInventory({
     vehicle,
     items,
     events,
+    historySubject,
+    historySubjects,
 }: {
     vehicle: VehicleHeading;
     items: VehicleArticle[];
-    events: EquipmentHistoryEvent[];
+    events: Paginated<EquipmentHistoryEvent>;
+    historySubject: string | null;
+    historySubjects: HistorySubject[];
 }) {
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [editingId, setEditingId] = useState<number | null>(null);
@@ -97,7 +103,11 @@ export default function VehicleInventory({
                     )}
                 </section>
 
-                <EquipmentHistory events={events} />
+                <EquipmentHistory
+                    events={events}
+                    subject={historySubject}
+                    subjects={historySubjects}
+                />
             </div>
 
             <VehicleItemFormDialog
