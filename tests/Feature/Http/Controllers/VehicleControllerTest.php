@@ -89,7 +89,55 @@ class VehicleControllerTest extends TestCase
             'tank_capacity_liters' => 80,
             'km_per_liter' => 12.5,
             'is_active' => true,
+            'verification_expires_on' => null,
         ]);
+        $this->assertSame('2027-06-30', Vehicle::query()->sole()->insurance_expires_on?->toDateString());
+    }
+
+    public function test_the_insurance_and_verification_expiry_can_be_changed(): void
+    {
+        $vehicle = Vehicle::factory()->create();
+
+        $this->actingAs($this->userWithRole('admin'))
+            ->put(route('vehicles.update', $vehicle), $this->validPayload([
+                'insurance_expires_on' => '2027-03-15',
+                'verification_expires_on' => '2027-01-31',
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $vehicle->refresh();
+        $this->assertSame('2027-03-15', $vehicle->insurance_expires_on?->toDateString());
+        $this->assertSame('2027-01-31', $vehicle->verification_expires_on?->toDateString());
+    }
+
+    public function test_the_list_warns_about_insurance_and_verification_close_to_expiring(): void
+    {
+        $this->travelTo('2026-12-14 10:00:00');
+        Vehicle::factory()->create([
+            'model' => 'Nissan NP300',
+            'insurance_expires_on' => '2026-12-24',
+            'verification_expires_on' => '2026-12-13',
+        ]);
+        Vehicle::factory()->create(['model' => 'Toyota Hilux', 'insurance_expires_on' => '2027-06-30']);
+        Vehicle::factory()->inactive()->create(['model' => 'Chevrolet Aveo', 'insurance_expires_on' => '2026-11-30']);
+
+        $this->actingAs($this->userWithRole('admin'))
+            ->get(route('vehicles.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('vehicles.0.model', 'Nissan NP300')
+                ->where('vehicles.0.insurance_expires_on', '2026-12-24')
+                ->where('vehicles.0.verification_expires_on', '2026-12-13')
+                ->where('vehicles.0.document_warnings', [
+                    ['document' => 'insurance', 'name' => 'Seguro', 'expires_on' => '2026-12-24', 'remaining_days' => 10, 'status' => 'soon'],
+                    ['document' => 'verification', 'name' => 'Verificación', 'expires_on' => '2026-12-13', 'remaining_days' => -1, 'status' => 'overdue'],
+                ])
+                ->where('vehicles.1.model', 'Toyota Hilux')
+                ->where('vehicles.1.verification_expires_on', null)
+                ->where('vehicles.1.document_warnings', [])
+                ->where('vehicles.2.model', 'Chevrolet Aveo')
+                ->where('vehicles.2.document_warnings', [])
+            );
     }
 
     public function test_a_new_vehicle_starts_with_the_articles_every_one_carries(): void
@@ -146,6 +194,9 @@ class VehicleControllerTest extends TestCase
             'missing efficiency' => [['km_per_liter' => ''], 'km_per_liter', 'Escribe el rendimiento.'],
             'efficiency that is not a number' => [['km_per_liter' => 'doce'], 'km_per_liter', 'El rendimiento debe ser un número.'],
             'efficiency of zero' => [['km_per_liter' => '0'], 'km_per_liter', 'El rendimiento debe ser mayor a 0.'],
+            'missing insurance expiry' => [['insurance_expires_on' => ''], 'insurance_expires_on', 'Escribe cuándo vence el seguro.'],
+            'insurance expiry that is not a date' => [['insurance_expires_on' => 'junio'], 'insurance_expires_on', 'La fecha en que vence el seguro no es válida.'],
+            'verification expiry that is not a date' => [['verification_expires_on' => 'junio'], 'verification_expires_on', 'La fecha en que vence la verificación no es válida.'],
         ];
     }
 
@@ -263,6 +314,8 @@ class VehicleControllerTest extends TestCase
             'tank_capacity_liters' => '80',
             'km_per_liter' => '12.5',
             'is_active' => '1',
+            'insurance_expires_on' => '2027-06-30',
+            'verification_expires_on' => '',
             ...$overrides,
         ];
     }

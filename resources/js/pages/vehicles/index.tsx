@@ -16,8 +16,13 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { DocumentWarnings } from '@/components/vehicles/document-warnings';
 import { ServiceWarnings } from '@/components/vehicles/service-warnings';
-import { formatNumber, formatRequisitionCount } from '@/lib/catalogs';
+import {
+    formatDate,
+    formatNumber,
+    formatRequisitionCount,
+} from '@/lib/catalogs';
 import { index } from '@/routes/vehicles';
 import { index as items } from '@/routes/vehicles/items';
 import { index as maintenances } from '@/routes/vehicles/maintenances';
@@ -104,6 +109,30 @@ function MaintenanceLink({ vehicle }: { vehicle: Vehicle }) {
                 className="size-4 shrink-0 opacity-60 transition-opacity group-hover:opacity-100"
             />
         </Link>
+    );
+}
+
+/**
+ * When its insurance expires, or the warning once it or the verification is close to expiring.
+ */
+function DocumentExpiry({ vehicle }: { vehicle: Vehicle }) {
+    if (vehicle.document_warnings.length > 0) {
+        return (
+            <DocumentWarnings
+                warnings={vehicle.document_warnings}
+                className="mt-1 min-w-40"
+            />
+        );
+    }
+
+    if (vehicle.insurance_expires_on === null) {
+        return null;
+    }
+
+    return (
+        <div className="text-xs whitespace-nowrap text-muted-foreground">
+            Seguro al {formatDate(vehicle.insurance_expires_on)}
+        </div>
     );
 }
 
@@ -226,6 +255,7 @@ function VehicleList({
                                     <div className="font-mono text-xs whitespace-nowrap text-muted-foreground">
                                         {vehicle.plate_number ?? 'Sin placas'}
                                     </div>
+                                    <DocumentExpiry vehicle={vehicle} />
                                 </td>
                                 <td className="px-4 py-3">
                                     <BookingNotes
@@ -453,6 +483,65 @@ function VehicleForm({
                                     <InputError
                                         id="vehicle-km-per-liter-error"
                                         message={errors.km_per_liter}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                                <div className="grid content-start gap-2">
+                                    <Label htmlFor="vehicle-insurance-expires-on">
+                                        Vence el seguro
+                                    </Label>
+                                    <Input
+                                        id="vehicle-insurance-expires-on"
+                                        name="insurance_expires_on"
+                                        type="date"
+                                        defaultValue={
+                                            vehicle?.insurance_expires_on ??
+                                            undefined
+                                        }
+                                        required
+                                        disabled={processing}
+                                        aria-invalid={Boolean(
+                                            errors.insurance_expires_on,
+                                        )}
+                                        aria-describedby={
+                                            errors.insurance_expires_on
+                                                ? 'vehicle-insurance-expires-on-error'
+                                                : undefined
+                                        }
+                                    />
+                                    <InputError
+                                        id="vehicle-insurance-expires-on-error"
+                                        message={errors.insurance_expires_on}
+                                    />
+                                </div>
+
+                                <div className="grid content-start gap-2">
+                                    <Label htmlFor="vehicle-verification-expires-on">
+                                        Vence la verificación (opcional)
+                                    </Label>
+                                    <Input
+                                        id="vehicle-verification-expires-on"
+                                        name="verification_expires_on"
+                                        type="date"
+                                        defaultValue={
+                                            vehicle?.verification_expires_on ??
+                                            undefined
+                                        }
+                                        disabled={processing}
+                                        aria-invalid={Boolean(
+                                            errors.verification_expires_on,
+                                        )}
+                                        aria-describedby={
+                                            errors.verification_expires_on
+                                                ? 'vehicle-verification-expires-on-error'
+                                                : undefined
+                                        }
+                                    />
+                                    <InputError
+                                        id="vehicle-verification-expires-on-error"
+                                        message={errors.verification_expires_on}
                                     />
                                 </div>
                             </div>

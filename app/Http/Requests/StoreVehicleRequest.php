@@ -34,6 +34,8 @@ class StoreVehicleRequest extends FormRequest
             'tank_capacity_liters' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999.99'],
             'km_per_liter' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999.99'],
             'is_active' => ['required', 'boolean'],
+            'insurance_expires_on' => ['required', 'date'],
+            'verification_expires_on' => ['nullable', 'date'],
         ];
     }
 
@@ -59,6 +61,9 @@ class StoreVehicleRequest extends FormRequest
             'km_per_liter.decimal' => 'El rendimiento admite hasta 2 decimales.',
             'km_per_liter.gt' => 'El rendimiento debe ser mayor a 0.',
             'km_per_liter.max' => 'El rendimiento no puede pasar de 9,999.99 km/L.',
+            'insurance_expires_on.required' => 'Escribe cuándo vence el seguro.',
+            'insurance_expires_on.date' => 'La fecha en que vence el seguro no es válida.',
+            'verification_expires_on.date' => 'La fecha en que vence la verificación no es válida.',
         ];
     }
 }

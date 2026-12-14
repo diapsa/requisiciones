@@ -19,7 +19,8 @@ class VehicleController extends Controller
 {
     /**
      * Show the vehicles catalog, active vehicles first, with how many requisitions use each one, the trips that have it
-     * occupied, the services that are close or overdue and how many of its articles are broken or missing.
+     * occupied, the services that are close or overdue, when its insurance and verification expire and how many of its
+     * articles are broken or missing.
      */
     public function index(ListBookings $listBookings): Response
     {
@@ -27,7 +28,7 @@ class VehicleController extends Controller
 
         return Inertia::render('vehicles/index', [
             'vehicles' => Vehicle::query()
-                ->select(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter', 'is_active'])
+                ->select(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter', 'is_active', 'insurance_expires_on', 'verification_expires_on'])
                 ->with(Vehicle::ServiceRelations)
                 ->withCount(['maintenances', 'scheduledServices', 'items', 'itemEvents', 'items as items_to_replace_count' => fn (Builder $query) => $query->whereIn('status', VehicleItemStatus::unusable())])
                 ->addSelect(['requisitions_count' => Requisition::withTrashed()
@@ -44,6 +45,9 @@ class VehicleController extends Controller
                     ...$vehicle->only(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter', 'is_active', 'requisitions_count', 'maintenances_count', 'scheduled_services_count', 'items_count', 'item_events_count', 'items_to_replace_count']),
                     'bookings' => $bookings[$vehicle->id] ?? [],
                     'service_warnings' => $vehicle->is_active ? $vehicle->serviceWarnings() : [],
+                    'insurance_expires_on' => $vehicle->insurance_expires_on?->toDateString(),
+                    'verification_expires_on' => $vehicle->verification_expires_on?->toDateString(),
+                    'document_warnings' => $vehicle->is_active ? $vehicle->documentWarnings() : [],
                 ]),
         ]);
     }

@@ -23,6 +23,7 @@ class VehicleFactory extends Factory
             'tank_capacity_liters' => fake()->randomFloat(2, 40, 80),
             'km_per_liter' => fake()->randomFloat(2, 8, 18),
             'is_active' => true,
+            'insurance_expires_on' => fake()->dateTimeBetween('+2 months', '+1 year')->format('Y-m-d'),
         ];
     }
 
