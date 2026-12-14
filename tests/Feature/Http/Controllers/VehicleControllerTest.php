@@ -2,10 +2,13 @@
 
 namespace Tests\Feature\Http\Controllers;
 
+use App\Enums\VehicleItemStatus;
 use App\Models\Requisition;
 use App\Models\RequisitionItem;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Models\VehicleInspection;
+use App\Models\VehicleMaintenance;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -21,7 +24,7 @@ class VehicleControllerTest extends TestCase
         $this->get(route('vehicles.index'))->assertRedirect(route('login'));
     }
 
-    public function test_forbids_users_without_the_manage_catalogs_permission(): void
+    public function test_forbids_a_requester(): void
     {
         $user = $this->userWithRole('requester');
 
@@ -29,6 +32,20 @@ class VehicleControllerTest extends TestCase
         $this->actingAs($user)->post(route('vehicles.store'), $this->validPayload())->assertForbidden();
 
         $this->assertDatabaseCount('vehicles', 0);
+    }
+
+    public function test_a_coordinator_sees_the_vehicles_but_does_not_change_the_catalog(): void
+    {
+        $coordinator = $this->userWithRole('coordinator');
+        $vehicle = Vehicle::factory()->create();
+
+        $this->actingAs($coordinator)->get(route('vehicles.index'))->assertOk();
+        $this->actingAs($coordinator)->post(route('vehicles.store'), $this->validPayload())->assertForbidden();
+        $this->actingAs($coordinator)->put(route('vehicles.update', $vehicle), $this->validPayload())->assertForbidden();
+        $this->actingAs($coordinator)->delete(route('vehicles.destroy', $vehicle))->assertForbidden();
+
+        $this->assertModelExists($vehicle);
+        $this->assertDatabaseCount('vehicles', 1);
     }
 
     public function test_lists_active_vehicles_first_with_how_many_requisitions_use_each(): void
@@ -73,6 +90,19 @@ class VehicleControllerTest extends TestCase
             'km_per_liter' => 12.5,
             'is_active' => true,
         ]);
+    }
+
+    public function test_a_new_vehicle_starts_with_the_articles_every_one_carries(): void
+    {
+        $this->actingAs($this->userWithRole('admin'))
+            ->post(route('vehicles.store'), $this->validPayload())
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(
+            ['Llanta de refacción', 'Gato', 'Llave de cruz', 'Triángulos de seguridad', 'Cables pasacorriente', 'Extintor', 'Botiquín'],
+            Vehicle::query()->sole()->items()->where('status', VehicleItemStatus::Good)->orderBy('id')->pluck('name')->all(),
+        );
+        $this->assertDatabaseCount('vehicle_item_events', 0);
     }
 
     public function test_creates_an_inactive_vehicle_when_the_active_checkbox_is_unchecked(): void
@@ -176,6 +206,42 @@ class VehicleControllerTest extends TestCase
     {
         $vehicle = Vehicle::factory()->create();
         RequisitionItem::factory()->for($vehicle)->create();
+
+        $this->actingAs($this->userWithRole('admin'))
+            ->delete(route('vehicles.destroy', $vehicle))
+            ->assertRedirect(route('vehicles.index'))
+            ->assertInertiaFlash('toast.type', 'error');
+
+        $this->assertModelExists($vehicle);
+    }
+
+    public function test_a_trip_that_takes_a_vehicle_without_fuel_counts_and_keeps_it_from_being_deleted(): void
+    {
+        $vehicle = Vehicle::factory()->create();
+        $requisition = Requisition::factory()->create(['vehicle_id' => $vehicle->id]);
+        RequisitionItem::factory()->for($requisition)->create(['vehicle_id' => $vehicle->id]);
+
+        $this->actingAs($this->userWithRole('admin'))
+            ->get(route('vehicles.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('vehicles.0.requisitions_count', 1));
+
+        $requisition->items()->delete();
+        $this->delete(route('vehicles.destroy', $vehicle))->assertInertiaFlash('toast.type', 'error');
+
+        $this->assertModelExists($vehicle);
+    }
+
+    public function test_does_not_delete_a_vehicle_with_an_inspection_or_a_maintenance(): void
+    {
+        $vehicle = Vehicle::factory()->create();
+        VehicleInspection::factory()->for($vehicle)->create();
+        $serviced = Vehicle::factory()->create();
+        VehicleMaintenance::factory()->for($serviced)->create();
+
+        $this->actingAs($this->userWithRole('admin'))
+            ->delete(route('vehicles.destroy', $serviced))
+            ->assertInertiaFlash('toast.type', 'error');
+        $this->assertModelExists($serviced);
 
         $this->actingAs($this->userWithRole('admin'))
             ->delete(route('vehicles.destroy', $vehicle))

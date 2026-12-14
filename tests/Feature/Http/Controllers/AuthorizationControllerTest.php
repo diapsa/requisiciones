@@ -7,6 +7,7 @@ use App\Enums\ApprovalStage;
 use App\Enums\ExpenseReportStatus;
 use App\Enums\RequisitionStatus;
 use App\Enums\Role;
+use App\Models\Expense;
 use App\Models\ExpenseReport;
 use App\Models\Requisition;
 use App\Models\User;
@@ -67,6 +68,19 @@ class AuthorizationControllerTest extends TestCase
             );
     }
 
+    public function test_the_queue_tells_a_non_deductible_requisition(): void
+    {
+        $this->waitingForCoordinator->update(['is_deductible' => false]);
+
+        $this->actingAs($this->coordinator)
+            ->get(route('authorizations.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('requisitions.0.number', $this->waitingForCoordinator->number)
+                ->where('requisitions.0.is_deductible', false)
+                ->where('requisitions.1.is_deductible', true)
+            );
+    }
+
     public function test_a_manager_sees_what_the_coordinators_already_authorized(): void
     {
         $this->actingAs($this->manager)
@@ -94,9 +108,12 @@ class AuthorizationControllerTest extends TestCase
 
     public function test_report_queue_only_shows_eligible_reviews_at_the_current_stage(): void
     {
+        $this->waitingForCoordinator->update(['is_deductible' => false]);
         $first = ExpenseReport::factory()->for($this->waitingForCoordinator)->create([
             'status' => ExpenseReportStatus::Submitted,
         ]);
+        Expense::factory()->for($first)->create(['line_number' => 1, 'total_amount' => '250.00']);
+        Expense::factory()->for($first)->create(['line_number' => 2, 'total_amount' => '100.50']);
         $second = ExpenseReport::factory()->for($this->waitingForManager)->create([
             'status' => ExpenseReportStatus::Submitted,
         ]);
@@ -124,6 +141,8 @@ class AuthorizationControllerTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->has('expenseReports', 1)
                 ->where('expenseReports.0.id', $first->id)
+                ->where('expenseReports.0.total', '350.50')
+                ->where('expenseReports.0.is_deductible', false)
                 ->where('expenseReports.0.stage', 'Coordinador'));
 
         $this->actingAs($this->manager)->get(route('authorizations.index'))

@@ -5,6 +5,8 @@ namespace App\Http\Requests;
 use App\Enums\ReceiptType;
 use App\Models\Expense;
 use App\Models\ExpenseReport;
+use App\Models\ExpenseType;
+use Brick\Math\BigDecimal;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
@@ -16,6 +18,8 @@ class SaveExpenseRequest extends FormRequest
      * Largest receipt or XML accepted, in kilobytes (10 MB, enough for a photo taken with a phone).
      */
     public const int MaxFileKilobytes = 10240;
+
+    private ?ExpenseType $expenseType = null;
 
     /**
      * Only the requester changes their draft report (see ExpenseReportPolicy::update).
@@ -38,7 +42,8 @@ class SaveExpenseRequest extends FormRequest
     }
 
     /**
-     * An invoice is identified by its CFDI UUID and the issuer's RFC; a ticket or a missing receipt needs a reason.
+     * An invoice is identified by its CFDI UUID and the issuer's RFC; a ticket or a missing receipt needs a reason,
+     * and so does an invoice over the cap per person of its expense type, which then asks for how many people it was.
      * The receipt file is required unless there is none, and is kept when editing without uploading a new one.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
@@ -48,9 +53,11 @@ class SaveExpenseRequest extends FormRequest
         $receiptType = ReceiptType::tryFrom($this->string('receipt_type')->toString());
         $isInvoice = $receiptType === ReceiptType::CfdiInvoice;
         $hasReceiptOnFile = $this->expense()?->receipt_path !== null;
+        $hasCap = $this->expenseType()?->cap_per_person !== null;
 
         return [
             'expense_type_id' => ['required', 'integer', Rule::exists('expense_types', 'id')],
+            'people_count' => [Rule::requiredIf($hasCap), 'nullable', 'integer', 'min:1', 'max:50'],
             'receipt_type' => ['required', Rule::enum(ReceiptType::class)],
             'incurred_on' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'vendor_name' => ['required', 'string', 'max:200'],
@@ -64,7 +71,7 @@ class SaveExpenseRequest extends FormRequest
                 Rule::unique('expenses', 'cfdi_uuid')->ignore($this->expense()?->id),
             ],
             'issuer_rfc' => [Rule::requiredIf($isInvoice), 'nullable', 'regex:/^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/u'],
-            'justification' => [Rule::requiredIf($receiptType?->needsJustification() ?? false), 'nullable', 'string', 'max:1000'],
+            'justification' => [Rule::requiredIf(($receiptType?->needsJustification() ?? false) || $this->exceedsCap()), 'nullable', 'string', 'max:1000'],
             'receipt' => [
                 Rule::requiredIf($receiptType !== null && $receiptType !== ReceiptType::NoReceipt && ! $hasReceiptOnFile),
                 'nullable',
@@ -86,6 +93,8 @@ class SaveExpenseRequest extends FormRequest
         return [
             'expense_type_id.required' => 'Elige el tipo de gasto.',
             'expense_type_id.*' => 'Elige un tipo de gasto de la lista.',
+            'people_count.required' => 'Escribe para cuántas personas fue.',
+            'people_count.*' => 'Escribe un número de personas entre 1 y 50.',
             'receipt_type.required' => 'Elige qué comprobante tienes.',
             'receipt_type.*' => 'Elige un tipo de comprobante de la lista.',
             'incurred_on.required' => 'Escribe la fecha del gasto.',
@@ -103,7 +112,9 @@ class SaveExpenseRequest extends FormRequest
             'cfdi_uuid.unique' => 'Esta factura ya se comprobó antes.',
             'issuer_rfc.required' => 'Escribe el RFC de quien emitió la factura.',
             'issuer_rfc.regex' => 'El RFC no es válido; revisa que esté bien escrito.',
-            'justification.required' => 'Explica por qué no hay factura.',
+            'justification.required' => $this->exceedsCap()
+                ? 'Pasa del tope de $'.number_format((float) $this->expenseType()?->cap_per_person, 2).' por persona; explica por qué.'
+                : 'Explica por qué no hay factura.',
             'justification.max' => 'La justificación no puede tener más de 1000 caracteres.',
             'receipt.required' => 'Adjunta la foto o el PDF del comprobante.',
             'receipt.mimes' => 'El comprobante debe ser PDF o imagen (JPG, PNG o WEBP).',
@@ -117,9 +128,10 @@ class SaveExpenseRequest extends FormRequest
 
     /**
      * The expense data as it is saved; the subtotal and the file paths are set by SaveExpense.
-     * Invoice fields are dropped for a ticket, and the justification for an invoice.
+     * Invoice fields are dropped for a ticket, the justification for an invoice within the cap, and the people
+     * for an expense type without a cap.
      *
-     * @return array{expense_type_id: int, receipt_type: ReceiptType, incurred_on: string, vendor_name: string, total_amount: string, tax_amount: string, invoice_number: string|null, cfdi_uuid: string|null, issuer_rfc: string|null, justification: string|null}
+     * @return array{expense_type_id: int, people_count: int|null, receipt_type: ReceiptType, incurred_on: string, vendor_name: string, total_amount: string, tax_amount: string, invoice_number: string|null, cfdi_uuid: string|null, issuer_rfc: string|null, justification: string|null}
      */
     public function expenseAttributes(): array
     {
@@ -128,6 +140,7 @@ class SaveExpenseRequest extends FormRequest
 
         return [
             'expense_type_id' => $this->integer('expense_type_id'),
+            'people_count' => $this->expenseType()?->cap_per_person !== null ? $this->integer('people_count') : null,
             'receipt_type' => $receiptType,
             'incurred_on' => $this->string('incurred_on')->toString(),
             'vendor_name' => $this->string('vendor_name')->trim()->toString(),
@@ -136,7 +149,7 @@ class SaveExpenseRequest extends FormRequest
             'invoice_number' => $isInvoice && $this->filled('invoice_number') ? $this->string('invoice_number')->trim()->toString() : null,
             'cfdi_uuid' => $isInvoice ? $this->string('cfdi_uuid')->toString() : null,
             'issuer_rfc' => $isInvoice ? $this->string('issuer_rfc')->toString() : null,
-            'justification' => $receiptType->needsJustification() && $this->filled('justification') ? $this->string('justification')->trim()->toString() : null,
+            'justification' => ($receiptType->needsJustification() || $this->exceedsCap()) && $this->filled('justification') ? $this->string('justification')->trim()->toString() : null,
         ];
     }
 
@@ -152,6 +165,32 @@ class SaveExpenseRequest extends FormRequest
         $xml = $this->file('xml');
 
         return $xml instanceof UploadedFile && $this->enum('receipt_type', ReceiptType::class) === ReceiptType::CfdiInvoice ? $xml : null;
+    }
+
+    /**
+     * Whether an invoice goes over the cap per person of its expense type
+     * (docs/reglas-de-negocio.md#topes-por-comida). A ticket already needs a reason anyway.
+     */
+    private function exceedsCap(): bool
+    {
+        $cap = $this->expenseType()?->cap_per_person;
+        $total = $this->string('total_amount')->toString();
+        $people = $this->integer('people_count');
+
+        if ($cap === null || $this->enum('receipt_type', ReceiptType::class) !== ReceiptType::CfdiInvoice
+            || ! is_numeric($total) || $people < 1) {
+            return false;
+        }
+
+        return BigDecimal::of($total)->isGreaterThan(BigDecimal::of($cap)->multipliedBy($people));
+    }
+
+    /**
+     * The expense type the expense is for, looked up once.
+     */
+    private function expenseType(): ?ExpenseType
+    {
+        return $this->expenseType ??= ExpenseType::query()->find($this->integer('expense_type_id'));
     }
 
     /**

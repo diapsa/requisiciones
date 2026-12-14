@@ -77,6 +77,7 @@ class ExpenseReportController extends Controller
             'requisition' => [
                 'id' => $requisition->id,
                 'number' => $requisition->number,
+                'is_deductible' => $requisition->is_deductible,
                 'requester' => $requisition->requester?->name,
                 'starts_on' => $requisition->starts_on->toDateString(),
                 'ends_on' => $requisition->ends_on->toDateString(),
@@ -102,6 +103,7 @@ class ExpenseReportController extends Controller
                     'tax_amount' => $expense->tax_amount,
                     'total_amount' => $expense->total_amount,
                     'justification' => $expense->justification,
+                    'people_count' => $expense->people_count,
                     'has_receipt' => $expense->receipt_path !== null,
                     'has_xml' => $expense->xml_path !== null,
                 ]),
@@ -130,7 +132,7 @@ class ExpenseReportController extends Controller
                 'decide' => Gate::allows('decide', $expenseReport),
             ],
             'expenseForm' => $canUpdate ? [
-                'expenseTypes' => ExpenseType::query()->orderBy('sort_order')->get(['id', 'name']),
+                'expenseTypes' => ExpenseType::query()->orderBy('sort_order')->get(['id', 'name', 'cap_per_person']),
                 'receiptTypes' => ReceiptType::options(),
             ] : null,
         ]);

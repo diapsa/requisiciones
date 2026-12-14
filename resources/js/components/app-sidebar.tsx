@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { SidebarLogo } from '@/components/app-logo';
+import { EquipmentIcon } from '@/components/equipment/equipment-icon';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain, NavMainItem } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -41,13 +42,16 @@ import {
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { dashboard } from '@/routes';
 import { index as authorizationsIndex } from '@/routes/authorizations';
+import { index as balancesIndex } from '@/routes/balances';
 import { index as bankAccountsIndex } from '@/routes/bank-accounts';
 import { index as businessUnitsIndex } from '@/routes/business-units';
 import { index as departmentsIndex } from '@/routes/departments';
+import { index as equipmentIndex } from '@/routes/equipment';
 import { index as expenseRatesIndex } from '@/routes/expense-rates';
 import { index as expenseReportsIndex } from '@/routes/expense-reports';
 import { index as expenseTypesIndex } from '@/routes/expense-types';
 import { index as projectsIndex } from '@/routes/projects';
+import { index as reportsIndex } from '@/routes/reports';
 import { index as requisitionsIndex } from '@/routes/requisitions';
 import { index as usersIndex } from '@/routes/users';
 import { index as vehiclesIndex } from '@/routes/vehicles';
@@ -79,10 +83,17 @@ const expenseReportsNavItem: NavItem = {
     icon: ReceiptText,
 };
 
-const upcomingNavItems = [
-    { title: 'Depósitos y saldos', icon: Wallet },
-    { title: 'Reportes', icon: ChartColumn },
-];
+const balancesNavItem: NavItem = {
+    title: 'Depósitos y saldos',
+    href: balancesIndex(),
+    icon: Wallet,
+};
+
+const reportsNavItem: NavItem = {
+    title: 'Reportes',
+    href: reportsIndex(),
+    icon: ChartColumn,
+};
 
 const catalogNavItems: NavItem[] = [
     {
@@ -101,11 +112,6 @@ const catalogNavItems: NavItem[] = [
         icon: FolderKanban,
     },
     {
-        title: 'Vehículos',
-        href: vehiclesIndex(),
-        icon: CarFront,
-    },
-    {
         title: 'Tipos de gasto',
         href: expenseTypesIndex(),
         icon: Tags,
@@ -121,6 +127,18 @@ const catalogNavItems: NavItem[] = [
         icon: Landmark,
     },
 ];
+
+const vehiclesNavItem: NavItem = {
+    title: 'Vehículos',
+    href: vehiclesIndex(),
+    icon: CarFront,
+};
+
+const equipmentNavItem: NavItem = {
+    title: 'Equipos',
+    href: equipmentIndex(),
+    icon: EquipmentIcon,
+};
 
 const usersNavItem: NavItem = {
     title: 'Usuarios',
@@ -179,20 +197,18 @@ export function AppSidebar() {
                         {auth.permissions.includes(
                             'create expense reports',
                         ) && <NavMainItem item={expenseReportsNavItem} />}
-                        {upcomingNavItems.map(({ title, icon: Icon }) => (
-                            <SidebarMenuItem key={title}>
-                                <SidebarMenuButton
-                                    asChild
-                                    tooltip={`${title} · Próximamente`}
-                                    className="cursor-default text-sidebar-foreground/60 hover:bg-transparent hover:text-sidebar-foreground/60"
-                                >
-                                    <span>
-                                        <Icon aria-hidden="true" />
-                                        <span>{title}</span>
-                                    </span>
-                                </SidebarMenuButton>
-                            </SidebarMenuItem>
-                        ))}
+                        {auth.permissions.includes('close settlements') && (
+                            <NavMainItem item={balancesNavItem} />
+                        )}
+                        {auth.permissions.includes(
+                            'manage vehicle maintenances',
+                        ) && <NavMainItem item={vehiclesNavItem} />}
+                        {auth.permissions.includes('manage equipment') && (
+                            <NavMainItem item={equipmentNavItem} />
+                        )}
+                        {auth.permissions.includes('view reports') && (
+                            <NavMainItem item={reportsNavItem} />
+                        )}
                     </SidebarMenu>
                 </SidebarGroup>
                 {canManageCatalogs && <NavCatalogs />}

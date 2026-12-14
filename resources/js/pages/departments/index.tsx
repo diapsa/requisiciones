@@ -7,7 +7,7 @@ import {
     update,
 } from '@/actions/App/Http/Controllers/DepartmentController';
 import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog';
-import Heading from '@/components/heading';
+import { PageHeader } from '@/components/page-header';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -33,8 +33,8 @@ export default function DepartmentsIndex({
         <>
             <Head title="Departamentos" />
 
-            <div className="flex h-full flex-1 flex-col gap-6 p-4">
-                <Heading
+            <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
+                <PageHeader
                     title="Departamentos"
                     description="Áreas a las que se asigna cada requisición."
                 />
@@ -73,7 +73,7 @@ function DepartmentList({
     onEdit: (departmentId: number) => void;
 }) {
     return (
-        <div className="overflow-x-auto rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
+        <div className="overflow-x-auto rounded-xl border bg-card">
             {departments.length === 0 ? (
                 <p className="p-8 text-center text-sm text-muted-foreground">
                     Todavía no hay departamentos.
@@ -81,7 +81,7 @@ function DepartmentList({
             ) : (
                 <table
                     aria-label="Listado de departamentos"
-                    className="w-full text-sm"
+                    className="table-sticky-actions w-full text-sm"
                 >
                     <thead className="bg-muted/50 text-left text-muted-foreground">
                         <tr>
@@ -99,7 +99,7 @@ function DepartmentList({
                             </th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-sidebar-border/70 dark:divide-sidebar-border">
+                    <tbody className="divide-y">
                         {departments.map((department) => (
                             <tr
                                 key={department.id}

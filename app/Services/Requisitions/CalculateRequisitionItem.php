@@ -36,8 +36,12 @@ class CalculateRequisitionItem
                 quantity: $this->positive($inputs, 'days')->multipliedBy($this->positive($inputs, 'meals_per_day')),
                 people: $this->positive($inputs, 'people_count'),
             ),
-            // Breakfast is captured as a fixed amount until administration confirms its rule.
-            CalculationMethod::BreakfastReference, CalculationMethod::PerNight, CalculationMethod::Fixed => $this->line(
+            CalculationMethod::PerPersonDaily => $this->line(
+                unitPrice: $this->positive($inputs, 'unit_price'),
+                quantity: $this->positive($inputs, 'days'),
+                people: $this->positive($inputs, 'people_count'),
+            ),
+            CalculationMethod::PerNight, CalculationMethod::Fixed => $this->line(
                 unitPrice: $this->positive($inputs, 'unit_price'),
                 quantity: $this->positive($inputs, 'quantity'),
             ),
@@ -45,7 +49,7 @@ class CalculateRequisitionItem
     }
 
     /**
-     * The amount is unit price × quantity (× people, for meals) with the exact values.
+     * The amount is unit price × quantity (× people, for meals, breakfast and pantry) with the exact values.
      *
      * @return array{unit_price: string, quantity: string, amount: string}
      */

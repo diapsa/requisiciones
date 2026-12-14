@@ -7,7 +7,7 @@ import {
     update,
 } from '@/actions/App/Http/Controllers/BankAccountController';
 import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog';
-import Heading from '@/components/heading';
+import { PageHeader } from '@/components/page-header';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -49,8 +49,8 @@ export default function BankAccountsIndex({
         <>
             <Head title="Cuentas bancarias" />
 
-            <div className="flex h-full flex-1 flex-col gap-6 p-4">
-                <Heading
+            <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
+                <PageHeader
                     title="Cuentas bancarias"
                     description="Cuentas de los empleados para depósitos y reembolsos. No se editan: si cambia una cuenta, registra la nueva y desactiva la anterior."
                 />
@@ -70,7 +70,7 @@ export default function BankAccountsIndex({
 
 function BankAccountList({ bankAccounts }: { bankAccounts: BankAccount[] }) {
     return (
-        <div className="overflow-x-auto rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
+        <div className="overflow-x-auto rounded-xl border bg-card">
             {bankAccounts.length === 0 ? (
                 <p className="p-8 text-center text-sm text-muted-foreground">
                     Todavía no hay cuentas bancarias.
@@ -78,7 +78,7 @@ function BankAccountList({ bankAccounts }: { bankAccounts: BankAccount[] }) {
             ) : (
                 <table
                     aria-label="Listado de cuentas bancarias"
-                    className="w-full text-sm"
+                    className="table-sticky-actions w-full text-sm"
                 >
                     <thead className="bg-muted/50 text-left text-muted-foreground">
                         <tr>
@@ -102,7 +102,7 @@ function BankAccountList({ bankAccounts }: { bankAccounts: BankAccount[] }) {
                             </th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-sidebar-border/70 dark:divide-sidebar-border">
+                    <tbody className="divide-y">
                         {bankAccounts.map((bankAccount) => {
                             const accountLabel = `${bankAccount.bank_name} ${accountTypeLabels[bankAccount.account_type]} •••• ${bankAccount.account_number_last_digits}`;
 
@@ -141,19 +141,6 @@ function BankAccountList({ bankAccounts }: { bankAccounts: BankAccount[] }) {
                                                 }
                                             </span>
                                         </div>
-                                        {(bankAccount.bank_city ||
-                                            bankAccount.branch_number) && (
-                                            <div className="text-xs text-muted-foreground">
-                                                {[
-                                                    bankAccount.bank_city &&
-                                                        `Plaza ${bankAccount.bank_city}`,
-                                                    bankAccount.branch_number &&
-                                                        `Sucursal ${bankAccount.branch_number}`,
-                                                ]
-                                                    .filter(Boolean)
-                                                    .join(' · ')}
-                                            </div>
-                                        )}
                                     </td>
                                     <td className="px-4 py-3">
                                         <Badge
@@ -433,62 +420,6 @@ function BankAccountForm({
                                     id="bank-account-number-error"
                                     message={errors.account_number}
                                 />
-                            </div>
-
-                            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-                                <div className="grid content-start gap-2">
-                                    <Label htmlFor="bank-account-city">
-                                        Plaza{' '}
-                                        <span className="font-normal text-muted-foreground">
-                                            (opcional)
-                                        </span>
-                                    </Label>
-                                    <Input
-                                        id="bank-account-city"
-                                        name="bank_city"
-                                        maxLength={100}
-                                        autoComplete="off"
-                                        disabled={processing}
-                                        aria-invalid={Boolean(errors.bank_city)}
-                                        aria-describedby={
-                                            errors.bank_city
-                                                ? 'bank-account-city-error'
-                                                : undefined
-                                        }
-                                    />
-                                    <InputError
-                                        id="bank-account-city-error"
-                                        message={errors.bank_city}
-                                    />
-                                </div>
-
-                                <div className="grid content-start gap-2">
-                                    <Label htmlFor="bank-account-branch">
-                                        Sucursal{' '}
-                                        <span className="font-normal text-muted-foreground">
-                                            (opcional)
-                                        </span>
-                                    </Label>
-                                    <Input
-                                        id="bank-account-branch"
-                                        name="branch_number"
-                                        maxLength={20}
-                                        autoComplete="off"
-                                        disabled={processing}
-                                        aria-invalid={Boolean(
-                                            errors.branch_number,
-                                        )}
-                                        aria-describedby={
-                                            errors.branch_number
-                                                ? 'bank-account-branch-error'
-                                                : undefined
-                                        }
-                                    />
-                                    <InputError
-                                        id="bank-account-branch-error"
-                                        message={errors.branch_number}
-                                    />
-                                </div>
                             </div>
 
                             <div className="flex justify-end">

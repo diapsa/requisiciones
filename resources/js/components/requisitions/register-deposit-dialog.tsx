@@ -21,6 +21,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { Spinner } from '@/components/ui/spinner';
 import { formatCurrency, today } from '@/lib/catalogs';
 import { cn } from '@/lib/utils';
 import type { PaymentMethod, PaymentMethodOption } from '@/types';
@@ -59,7 +60,10 @@ export function RegisterDepositDialog({
                 </Button>
             </DialogTrigger>
 
-            <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-lg">
+            <DialogContent
+                keepOpenOnOutsideClick
+                className="gap-0 overflow-hidden p-0 sm:max-w-lg"
+            >
                 <DialogHeader className="flex-row items-center gap-4 border-b px-6 py-5 text-left">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-orange/15 text-brand-navy dark:text-brand-orange">
                         <HandCoins className="size-5" />
@@ -102,7 +106,6 @@ function DepositForm({
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
         paymentMethods[0]?.value ?? 'transfer',
     );
-    const proofIsRequired = paymentMethod !== 'cash';
 
     return (
         <Form
@@ -112,9 +115,12 @@ function DepositForm({
         >
             {({ processing, errors, progress }) => (
                 <>
-                    <div className="scrollbar-subtle grid max-h-[calc(100dvh-13rem)] gap-5 overflow-y-auto px-6 py-5">
+                    <div className="scrollbar-subtle grid max-h-[calc(100dvh-17rem)] gap-5 overflow-y-auto px-6 py-5 sm:max-h-[calc(100dvh-13rem)]">
                         {errors.requisition && (
-                            <p className="flex gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                            <p
+                                role="alert"
+                                className="flex gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive-foreground"
+                            >
                                 <TriangleAlert className="mt-0.5 size-4 shrink-0" />
                                 {errors.requisition}
                             </p>
@@ -202,6 +208,11 @@ function DepositForm({
                                         aria-invalid={Boolean(
                                             errors.payment_method,
                                         )}
+                                        aria-describedby={
+                                            errors.payment_method
+                                                ? 'deposit-payment-method-error'
+                                                : undefined
+                                        }
                                     >
                                         <SelectValue />
                                     </SelectTrigger>
@@ -216,7 +227,10 @@ function DepositForm({
                                         ))}
                                     </SelectContent>
                                 </Select>
-                                <InputError message={errors.payment_method} />
+                                <InputError
+                                    id="deposit-payment-method-error"
+                                    message={errors.payment_method}
+                                />
                             </div>
 
                             <div className="grid content-start gap-2">
@@ -233,12 +247,19 @@ function DepositForm({
                                     placeholder="Folio o clave de rastreo"
                                     disabled={processing}
                                     aria-invalid={Boolean(errors.reference)}
+                                    aria-describedby={
+                                        errors.reference
+                                            ? 'deposit-reference-error'
+                                            : undefined
+                                    }
                                 />
-                                <InputError message={errors.reference} />
+                                <InputError
+                                    id="deposit-reference-error"
+                                    message={errors.reference}
+                                />
                             </div>
 
                             <ProofField
-                                required={proofIsRequired}
                                 error={errors.proof}
                                 disabled={processing}
                             />
@@ -273,6 +294,7 @@ function DepositForm({
                             Cancelar
                         </Button>
                         <Button type="submit" disabled={processing}>
+                            {processing && <Spinner />}
                             Registrar depósito
                         </Button>
                     </div>
@@ -286,11 +308,9 @@ function DepositForm({
  * A drop area that opens the file picker (or the camera on a phone) and shows the chosen file.
  */
 function ProofField({
-    required,
     error,
     disabled,
 }: {
-    required: boolean;
     error?: string;
     disabled: boolean;
 }) {
@@ -298,17 +318,10 @@ function ProofField({
 
     return (
         <div className="grid content-start gap-2 sm:col-span-2">
-            <Label htmlFor="deposit-proof">
-                Comprobante{' '}
-                {!required && (
-                    <span className="font-normal text-muted-foreground">
-                        (opcional en efectivo)
-                    </span>
-                )}
-            </Label>
+            <Label htmlFor="deposit-proof">Comprobante</Label>
             <label
                 className={cn(
-                    'flex cursor-pointer items-center gap-3 rounded-lg border border-dashed px-4 py-3 text-sm transition-colors focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 hover:bg-muted/50',
+                    'flex cursor-pointer items-center gap-3 rounded-lg border border-dashed px-4 py-3 text-sm transition-colors focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/70 hover:bg-muted/50',
                     error && 'border-destructive',
                     disabled && 'pointer-events-none opacity-50',
                 )}
@@ -329,7 +342,7 @@ function ProofField({
                     name="proof"
                     type="file"
                     accept={acceptedProofTypes}
-                    required={required}
+                    required
                     disabled={disabled}
                     onChange={(event) =>
                         setFileName(event.target.files?.[0]?.name ?? null)

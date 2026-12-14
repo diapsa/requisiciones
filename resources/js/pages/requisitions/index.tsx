@@ -1,18 +1,26 @@
-import { Head, Link } from '@inertiajs/react';
-import { Plus } from 'lucide-react';
+import { Head, Link, usePage } from '@inertiajs/react';
+import { ClipboardList, Plus, SearchX } from 'lucide-react';
 import { useState } from 'react';
+import { EmptyState } from '@/components/empty-state';
+import { PageHeader } from '@/components/page-header';
+import { Pagination } from '@/components/pagination';
+import { AssignedVehicleInspections } from '@/components/requisitions/assigned-vehicle-inspections';
 import { MissingBankAccountNotice } from '@/components/requisitions/missing-bank-account-notice';
+import { PendingVehicleArrivals } from '@/components/requisitions/pending-vehicle-arrivals';
+import { RequisitionFilters } from '@/components/requisitions/requisition-filters';
 import { RequisitionFormDialog } from '@/components/requisitions/requisition-form-dialog';
-import { RequisitionStatusBadge } from '@/components/requisitions/requisition-status-badge';
+import { RequisitionList } from '@/components/requisitions/requisition-list';
 import { Button } from '@/components/ui/button';
-import { formatCurrency, formatDate } from '@/lib/catalogs';
-import { cn } from '@/lib/utils';
-import { index, show } from '@/routes/requisitions';
+import { index } from '@/routes/requisitions';
 import type {
+    AssignedVehicleInspection,
+    PendingVehicleArrival,
+    RequisitionFilters as Filters,
     RequisitionFormOptions,
     RequisitionListItem,
     RequisitionScope,
     RequisitionScopeOption,
+    RequisitionStatusOption,
 } from '@/types';
 
 /**
@@ -34,38 +42,53 @@ const scopeTexts: Record<
     },
 };
 
+/**
+ * The requisitions list. "Nueva requisición" in the panel comes here with `new=1` to open the form right away.
+ */
 export default function RequisitionsIndex({
     requisitions,
     scope,
     scopes,
+    filters,
+    statuses,
     formOptions,
+    assignedInspections,
+    pendingArrivals,
 }: {
-    requisitions: RequisitionListItem[];
+    requisitions: {
+        data: RequisitionListItem[];
+        prev_page_url: string | null;
+        next_page_url: string | null;
+        from: number | null;
+        to: number | null;
+        total: number;
+    };
     scope: RequisitionScope;
     scopes: RequisitionScopeOption[];
+    filters: Filters;
+    statuses: RequisitionStatusOption[];
     formOptions: RequisitionFormOptions;
+    assignedInspections: AssignedVehicleInspection[];
+    pendingArrivals: PendingVehicleArrival[];
 }) {
-    const [isFormOpen, setIsFormOpen] = useState(false);
     const hasBankAccount = formOptions.bankAccounts.length > 0;
+    const { url } = usePage();
+    const [isFormOpen, setIsFormOpen] = useState(
+        hasBankAccount && url.includes('new=1'),
+    );
     const texts = scopeTexts[scope];
-    const showsRequester = scope !== 'own';
+    const isFiltered = filters.search !== '' || filters.status !== null;
+    const isEmpty = requisitions.data.length === 0;
 
     return (
         <>
             <Head title={texts.title} />
 
-            <div className="flex h-full flex-1 flex-col gap-6 p-4">
-                <header className="flex flex-wrap items-center justify-between gap-4">
-                    <div className="border-l-4 border-brand-orange pl-3">
-                        <h2 className="text-xl font-semibold tracking-tight">
-                            {texts.title}
-                        </h2>
-                        <p className="text-sm text-muted-foreground">
-                            {texts.description}
-                        </p>
-                    </div>
+            <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
+                <PageHeader title={texts.title} description={texts.description}>
                     <Button
                         type="button"
+                        size="lg"
                         onClick={() => setIsFormOpen(true)}
                         disabled={!hasBankAccount}
                         aria-haspopup="dialog"
@@ -73,157 +96,90 @@ export default function RequisitionsIndex({
                         <Plus />
                         Nueva requisición
                     </Button>
-                </header>
-
-                {scopes.length > 1 && (
-                    <nav
-                        aria-label="Qué requisiciones ver"
-                        className="inline-flex w-fit rounded-lg border bg-muted/40 p-1"
-                    >
-                        {scopes.map((option) => (
-                            <Link
-                                key={option.value}
-                                href={index({ query: { scope: option.value } })}
-                                preserveScroll
-                                aria-current={
-                                    option.value === scope ? 'page' : undefined
-                                }
-                                className={cn(
-                                    'rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground',
-                                    option.value === scope &&
-                                        'bg-background text-foreground shadow-sm',
-                                )}
-                            >
-                                {option.label}
-                            </Link>
-                        ))}
-                    </nav>
-                )}
+                </PageHeader>
 
                 {!hasBankAccount && <MissingBankAccountNotice />}
 
-                {requisitions.length === 0 ? (
-                    <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-sidebar-border/70 px-4 py-12 text-center dark:border-sidebar-border">
-                        <p className="font-medium">{texts.empty}</p>
-                        {scope === 'own' && (
-                            <>
-                                <p className="text-sm text-muted-foreground">
-                                    Cuando crees una, aquí verás su folio, su
-                                    estado y el total.
-                                </p>
-                                {hasBankAccount && (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        className="mt-2"
-                                        onClick={() => setIsFormOpen(true)}
-                                        aria-haspopup="dialog"
-                                    >
-                                        <Plus />
-                                        Crear la primera
-                                    </Button>
-                                )}
-                            </>
-                        )}
-                    </div>
-                ) : (
-                    <div className="overflow-x-auto rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
-                        <table
-                            aria-label={texts.title}
-                            className="w-full text-sm"
-                        >
-                            <thead className="bg-muted/50 text-left text-xs tracking-wide text-muted-foreground uppercase">
-                                <tr>
-                                    <th
-                                        scope="col"
-                                        className="px-4 py-3 font-medium"
-                                    >
-                                        Folio
-                                    </th>
-                                    {showsRequester && (
-                                        <th
-                                            scope="col"
-                                            className="px-4 py-3 font-medium"
-                                        >
-                                            Solicitante
-                                        </th>
-                                    )}
-                                    <th
-                                        scope="col"
-                                        className="px-4 py-3 font-medium"
-                                    >
-                                        Servicio
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        className="px-4 py-3 font-medium"
-                                    >
-                                        Fechas
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        className="px-4 py-3 font-medium"
-                                    >
-                                        Estado
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        className="px-4 py-3 text-right font-medium"
-                                    >
-                                        Total
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-sidebar-border/70 dark:divide-sidebar-border">
-                                {requisitions.map((requisition) => (
-                                    <tr
-                                        key={requisition.id}
-                                        className="hover:bg-muted/40"
-                                    >
-                                        <td className="px-4 py-3">
-                                            <Link
-                                                href={show(requisition)}
-                                                className="font-mono font-medium wrap-anywhere underline-offset-4 hover:underline"
-                                            >
-                                                {requisition.number}
-                                            </Link>
-                                        </td>
-                                        {showsRequester && (
-                                            <td className="px-4 py-3 whitespace-nowrap">
-                                                {requisition.requester ?? '—'}
-                                            </td>
-                                        )}
-                                        <td className="max-w-md px-4 py-3">
-                                            <div className="truncate">
-                                                {
-                                                    requisition.service_description
-                                                }
-                                            </div>
-                                            {requisition.project && (
-                                                <div className="truncate text-xs text-muted-foreground">
-                                                    {requisition.project.name}
-                                                </div>
-                                            )}
-                                        </td>
-                                        <td className="px-4 py-3 whitespace-nowrap tabular-nums">
-                                            {formatDate(requisition.starts_on)}{' '}
-                                            – {formatDate(requisition.ends_on)}
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <RequisitionStatusBadge
-                                                status={requisition.status}
-                                                label={requisition.status_label}
-                                            />
-                                        </td>
-                                        <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
-                                            {formatCurrency(requisition.total)}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                {assignedInspections.length > 0 && (
+                    <AssignedVehicleInspections
+                        inspections={assignedInspections}
+                    />
                 )}
+
+                {pendingArrivals.length > 0 && (
+                    <PendingVehicleArrivals arrivals={pendingArrivals} />
+                )}
+
+                {(!isEmpty || isFiltered || scopes.length > 1) && (
+                    <RequisitionFilters
+                        scope={scope}
+                        scopes={scopes}
+                        filters={filters}
+                        statuses={statuses}
+                    />
+                )}
+
+                <p aria-live="polite" className="sr-only">
+                    {requisitions.total === 1
+                        ? '1 requisición encontrada'
+                        : `${requisitions.total} requisiciones encontradas`}
+                </p>
+
+                {!isEmpty && (
+                    <RequisitionList
+                        label={texts.title}
+                        requisitions={requisitions.data}
+                        showsRequester={scope !== 'own'}
+                        showsPdf
+                    />
+                )}
+
+                {isEmpty && isFiltered && (
+                    <EmptyState
+                        icon={SearchX}
+                        title="Ninguna requisición coincide"
+                        description="Prueba con otra parte del folio, otro nombre u otro estado."
+                    >
+                        <Button asChild variant="outline">
+                            <Link href={index({ query: { scope } })}>
+                                Quitar los filtros
+                            </Link>
+                        </Button>
+                    </EmptyState>
+                )}
+
+                {isEmpty && !isFiltered && (
+                    <EmptyState
+                        icon={ClipboardList}
+                        title={texts.empty}
+                        description={
+                            scope === 'own'
+                                ? 'Cuando crees una, aquí verás su folio, su estado y el total.'
+                                : undefined
+                        }
+                    >
+                        {scope === 'own' && hasBankAccount && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setIsFormOpen(true)}
+                                aria-haspopup="dialog"
+                            >
+                                <Plus />
+                                Crear la primera
+                            </Button>
+                        )}
+                    </EmptyState>
+                )}
+
+                <Pagination
+                    label="Páginas de requisiciones"
+                    previous={requisitions.prev_page_url}
+                    next={requisitions.next_page_url}
+                    from={requisitions.from}
+                    to={requisitions.to}
+                    total={requisitions.total}
+                />
             </div>
 
             <RequisitionFormDialog

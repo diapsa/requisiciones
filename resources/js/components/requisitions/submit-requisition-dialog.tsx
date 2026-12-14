@@ -14,6 +14,7 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
 import { formatCurrency } from '@/lib/catalogs';
 
 /**
@@ -103,11 +104,16 @@ export function SubmitRequisitionDialog({
                 >
                     {({ processing, errors }) => (
                         <>
-                            <div className="scrollbar-subtle grid max-h-[calc(100dvh-14rem)] gap-5 overflow-y-auto px-6 py-5">
+                            <div className="scrollbar-subtle grid max-h-[calc(100dvh-18rem)] gap-5 overflow-y-auto px-6 py-5 sm:max-h-[calc(100dvh-14rem)]">
                                 {errors.requisition && (
-                                    <p className="flex gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                                    <p
+                                        role="alert"
+                                        className="flex gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive-foreground"
+                                    >
                                         <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-                                        {errors.requisition}
+                                        <span className="whitespace-pre-line">
+                                            {errors.requisition}
+                                        </span>
                                     </p>
                                 )}
 
@@ -170,6 +176,7 @@ export function SubmitRequisitionDialog({
                                     Cancelar
                                 </Button>
                                 <Button type="submit" disabled={processing}>
+                                    {processing && <Spinner />}
                                     Enviar a autorización
                                 </Button>
                             </div>

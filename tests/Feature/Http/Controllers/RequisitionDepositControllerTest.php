@@ -16,6 +16,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class RequisitionDepositControllerTest extends TestCase
@@ -68,7 +69,7 @@ class RequisitionDepositControllerTest extends TestCase
         $this->assertSame(RequisitionStatus::AdvanceReceived, $requisition->refresh()->status);
     }
 
-    public function test_a_later_deposit_in_cash_adds_up_without_a_proof(): void
+    public function test_a_later_deposit_to_a_card_adds_up(): void
     {
         Storage::fake('local');
         $requisition = $this->authorizedRequisition(['status' => RequisitionStatus::AdvanceReceived]);
@@ -76,23 +77,24 @@ class RequisitionDepositControllerTest extends TestCase
 
         $this->actingAs($this->requester)
             ->post(route('requisitions.deposits.store', $requisition), $this->validPayload([
-                'payment_method' => 'cash',
+                'payment_method' => 'card',
                 'amount' => '500.25',
-                'proof' => null,
             ]))
             ->assertSessionHasNoErrors();
 
-        $this->assertNull($requisition->payments()->where('amount', '500.25')->sole()->proof_path);
+        $this->assertSame(PaymentMethod::Card, $requisition->payments()->where('amount', '500.25')->sole()->payment_method);
         $this->assertSame('1500.25', $requisition->depositedAmount());
         $this->assertSame(RequisitionStatus::AdvanceReceived, $requisition->refresh()->status);
     }
 
-    public function test_a_transfer_needs_its_proof(): void
+    #[TestWith(['transfer'])]
+    #[TestWith(['card'])]
+    public function test_every_advance_needs_its_proof(string $paymentMethod): void
     {
         $requisition = $this->authorizedRequisition();
 
         $this->actingAs($this->requester)
-            ->post(route('requisitions.deposits.store', $requisition), $this->validPayload(['proof' => null]))
+            ->post(route('requisitions.deposits.store', $requisition), $this->validPayload(['payment_method' => $paymentMethod, 'proof' => null]))
             ->assertSessionHasErrors(['proof' => 'Adjunta el comprobante del depósito.']);
 
         $this->assertSame(0, $requisition->payments()->count());
@@ -126,6 +128,7 @@ class RequisitionDepositControllerTest extends TestCase
             'three decimals' => [['amount' => '100.123'], 'amount', 'Escribe un importe mayor a cero, con hasta dos decimales.'],
             'date in the future' => [['paid_on' => '2026-11-27'], 'paid_on', 'La fecha no puede ser posterior a hoy.'],
             'unknown payment method' => [['payment_method' => 'cheque'], 'payment_method', 'Elige una forma de pago de la lista.'],
+            'advance in cash' => [['payment_method' => 'cash'], 'payment_method', 'Elige una forma de pago de la lista.'],
         ];
     }
 

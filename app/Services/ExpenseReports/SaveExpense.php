@@ -25,7 +25,7 @@ class SaveExpense
      * always agree. A new receipt or XML replaces the previous file, and the files that no longer apply (a receipt
      * when there is none, an XML when it is not an invoice) are removed.
      *
-     * @param  array{expense_type_id: int, receipt_type: ReceiptType, incurred_on: string, vendor_name: string, total_amount: string, tax_amount: string, invoice_number: string|null, cfdi_uuid: string|null, issuer_rfc: string|null, justification: string|null}  $attributes
+     * @param  array{expense_type_id: int, people_count: int|null, receipt_type: ReceiptType, incurred_on: string, vendor_name: string, total_amount: string, tax_amount: string, invoice_number: string|null, cfdi_uuid: string|null, issuer_rfc: string|null, justification: string|null}  $attributes
      */
     public function handle(ExpenseReport $expenseReport, Expense $expense, array $attributes, ?UploadedFile $receipt, ?UploadedFile $xml): Expense
     {

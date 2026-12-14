@@ -5,6 +5,7 @@ import {
     store,
     update,
 } from '@/actions/App/Http/Controllers/RequisitionItemController';
+import { BookingNotes } from '@/components/booking-notes';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,6 +24,9 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { Spinner } from '@/components/ui/spinner';
+import { VehicleSelectItems } from '@/components/requisitions/vehicle-select-items';
+import { ServiceWarnings } from '@/components/vehicles/service-warnings';
 import { formatCurrency, formatNumber, formatUnit } from '@/lib/catalogs';
 import { cn } from '@/lib/utils';
 import type {
@@ -42,8 +46,7 @@ const formulaHints: Record<CalculationMethod, string> = {
     fuel_by_distance:
         'Importe = km ÷ rendimiento del vehículo × precio del litro × viajes.',
     per_person_meals: 'Importe = personas × precio × días × comidas al día.',
-    breakfast_reference:
-        'Mientras administración confirma la regla de desayunos, captura el monto total.',
+    per_person_daily: 'Importe = personas × precio por día × días.',
     per_night: 'Importe = precio por noche × noches.',
     fixed: 'Importe = precio unitario × cantidad.',
 };
@@ -66,7 +69,10 @@ export function RequisitionItemDialog({
 }) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-2xl">
+            <DialogContent
+                keepOpenOnOutsideClick
+                className="gap-0 overflow-hidden p-0 sm:max-w-2xl"
+            >
                 <DialogHeader className="flex-row items-center gap-4 border-b px-6 py-5 text-left">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-orange/15 text-brand-navy dark:text-brand-orange">
                         <ReceiptText className="size-5" />
@@ -126,7 +132,7 @@ function ItemForm({
         >
             {({ processing, errors }) => (
                 <>
-                    <div className="scrollbar-subtle grid max-h-[calc(100dvh-13rem)] gap-5 overflow-y-auto px-6 py-5">
+                    <div className="scrollbar-subtle grid max-h-[calc(100dvh-17rem)] grid-cols-1 gap-5 overflow-y-auto px-6 py-5 sm:max-h-[calc(100dvh-13rem)]">
                         <div className="grid gap-2">
                             <Label htmlFor="item-expense-type">
                                 Tipo de gasto
@@ -144,6 +150,11 @@ function ItemForm({
                                     aria-invalid={Boolean(
                                         errors.expense_type_id,
                                     )}
+                                    aria-describedby={
+                                        errors.expense_type_id
+                                            ? 'item-expense-type-error'
+                                            : undefined
+                                    }
                                 >
                                     <SelectValue placeholder="Elige el tipo de gasto" />
                                 </SelectTrigger>
@@ -158,7 +169,10 @@ function ItemForm({
                                     ))}
                                 </SelectContent>
                             </Select>
-                            <InputError message={errors.expense_type_id} />
+                            <InputError
+                                id="item-expense-type-error"
+                                message={errors.expense_type_id}
+                            />
                         </div>
 
                         {expenseType && (
@@ -192,6 +206,7 @@ function ItemForm({
                                 type="submit"
                                 disabled={processing || !expenseType}
                             >
+                                {processing && <Spinner />}
                                 {item ? 'Guardar cambios' : 'Agregar partida'}
                             </Button>
                         </div>
@@ -233,7 +248,7 @@ function MethodFields({
             );
         case 'per_person_meals':
             return (
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <NumberField
                         name="people_count"
                         label="Personas"
@@ -270,9 +285,38 @@ function MethodFields({
                     />
                 </div>
             );
+        case 'per_person_daily':
+            return (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <NumberField
+                        name="people_count"
+                        label="Personas"
+                        defaultValue={String(item?.people_count ?? 1)}
+                        step="1"
+                        error={errors.people_count}
+                        disabled={disabled}
+                    />
+                    <NumberField
+                        name="days"
+                        label="Días"
+                        defaultValue={String(item?.days ?? options.tripDays)}
+                        step="1"
+                        error={errors.days}
+                        disabled={disabled}
+                    />
+                    <PriceField
+                        name="unit_price"
+                        label="Precio por persona al día"
+                        defaultValue={item?.unit_price ?? rates[0]?.amount}
+                        rates={rates}
+                        error={errors.unit_price}
+                        disabled={disabled}
+                    />
+                </div>
+            );
         case 'per_night':
             return (
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <TextField
                         name="description"
                         label="Hospedaje"
@@ -306,7 +350,7 @@ function MethodFields({
             );
         default:
             return (
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <TextField
                         name="description"
                         label="Descripción"
@@ -328,7 +372,9 @@ function MethodFields({
                         name="quantity"
                         label={quantityLabel(expenseType.default_unit)}
                         hint={quantityHints[expenseType.code]}
-                        defaultValue={item ? formatNumber(item.quantity) : '1'}
+                        defaultValue={
+                            item ? String(Number(item.quantity)) : '1'
+                        }
                         step="0.01"
                         error={errors.quantity}
                         disabled={disabled}
@@ -370,17 +416,19 @@ function FuelFields({
     const [vehicleId, setVehicleId] = useState(
         item?.vehicle_id
             ? String(item.vehicle_id)
-            : options.vehicles.length === 1
-              ? String(options.vehicles[0].id)
-              : '',
+            : options.vehicleId
+              ? String(options.vehicleId)
+              : options.vehicles.length === 1
+                ? String(options.vehicles[0].id)
+                : '',
     );
     const vehicle = options.vehicles.find(
         (option) => String(option.id) === vehicleId,
     );
 
     return (
-        <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid content-start gap-2 sm:col-span-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 content-start gap-2 sm:col-span-2">
                 <Label htmlFor="item-vehicle">Vehículo</Label>
                 <Select
                     name="vehicle_id"
@@ -393,22 +441,29 @@ function FuelFields({
                         id="item-vehicle"
                         className="w-full"
                         aria-invalid={Boolean(errors.vehicle_id)}
+                        aria-describedby={
+                            errors.vehicle_id ? 'item-vehicle-error' : undefined
+                        }
                     >
                         <SelectValue placeholder="Elige el vehículo" />
                     </SelectTrigger>
-                    <SelectContent>
-                        {options.vehicles.map((option) => (
-                            <SelectItem
-                                key={option.id}
-                                value={String(option.id)}
-                            >
-                                {option.model}
-                                {option.plate_number &&
-                                    ` · ${option.plate_number}`}
-                            </SelectItem>
-                        ))}
+                    <SelectContent className="max-w-(--radix-select-content-available-width)">
+                        <VehicleSelectItems
+                            vehicles={options.vehicles}
+                            trip={options.trip}
+                            value={vehicleId}
+                        />
                     </SelectContent>
                 </Select>
+                {vehicle && (
+                    <BookingNotes
+                        bookings={vehicle.bookings}
+                        trip={options.trip}
+                    />
+                )}
+                {vehicle && (
+                    <ServiceWarnings services={vehicle.service_warnings} />
+                )}
                 {vehicle && (
                     <p className="text-xs text-muted-foreground">
                         Tanque de {formatNumber(vehicle.tank_capacity_liters)} L
@@ -416,7 +471,10 @@ function FuelFields({
                         litro
                     </p>
                 )}
-                <InputError message={errors.vehicle_id} />
+                <InputError
+                    id="item-vehicle-error"
+                    message={errors.vehicle_id}
+                />
             </div>
             <TextField
                 name="origin"
@@ -512,8 +570,9 @@ function TextField({
                 maxLength={255}
                 disabled={disabled}
                 aria-invalid={Boolean(error)}
+                aria-describedby={error ? `${id}-error` : undefined}
             />
-            <InputError message={error} />
+            <InputError id={`${id}-error`} message={error} />
         </div>
     );
 }
@@ -554,9 +613,18 @@ function NumberField({
                 required
                 disabled={disabled}
                 aria-invalid={Boolean(error)}
+                aria-describedby={
+                    [hint && `${id}-hint`, error && `${id}-error`]
+                        .filter(Boolean)
+                        .join(' ') || undefined
+                }
             />
-            {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-            <InputError message={error} />
+            {hint && (
+                <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+                    {hint}
+                </p>
+            )}
+            <InputError id={`${id}-error`} message={error} />
         </div>
     );
 }
@@ -601,6 +669,7 @@ function PriceField({
                     required
                     disabled={disabled}
                     aria-invalid={Boolean(error)}
+                    aria-describedby={error ? `${id}-error` : undefined}
                     className="pl-6"
                 />
             </div>
@@ -620,7 +689,7 @@ function PriceField({
                     ))}
                 </div>
             )}
-            <InputError message={error} />
+            <InputError id={`${id}-error`} message={error} />
         </div>
     );
 }

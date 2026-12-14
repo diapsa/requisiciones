@@ -26,7 +26,7 @@ enum PaymentMethod: string
     }
 
     /**
-     * Cash is handed over in person, so there may be no receipt to upload.
+     * Cash is handed over in person, so there may be no receipt to upload. It only happens when settling a balance.
      */
     public function needsProof(): bool
     {
@@ -34,7 +34,7 @@ enum PaymentMethod: string
     }
 
     /**
-     * Options for a select, transfer first because it is the usual one: [['value' => 'transfer', 'label' => 'Transferencia'], ...].
+     * Options for the advance's select, transfer first because it is the usual one: [['value' => 'transfer', 'label' => 'Transferencia'], ...].
      *
      * @return list<array{value: string, label: string}>
      */
@@ -42,11 +42,25 @@ enum PaymentMethod: string
     {
         return array_map(
             fn (self $method): array => ['value' => $method->value, 'label' => $method->label()],
-            self::depositMethods(),
+            self::advanceMethods(),
         );
     }
 
-    /** @return list<self> */
+    /**
+     * How the advance is deposited: never in cash.
+     *
+     * @return list<self>
+     */
+    public static function advanceMethods(): array
+    {
+        return [self::Transfer, self::Card];
+    }
+
+    /**
+     * How an employee returns money or DIAPSA reimburses it when the balance is settled; cash is allowed here.
+     *
+     * @return list<self>
+     */
     public static function depositMethods(): array
     {
         return [self::Transfer, self::Cash, self::Card];

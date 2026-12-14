@@ -38,12 +38,12 @@ export function SidebarLogo() {
                 />
                 <svg
                     viewBox="695 145 745 202"
-                    className="h-auto w-16 text-brand-navy group-data-[collapsible=icon]:hidden dark:text-sidebar-foreground"
+                    className="h-auto w-16 text-white group-data-[collapsible=icon]:hidden"
                 >
                     <DapLettering color="currentColor" />
                 </svg>
             </span>
-            <span className="text-[11px] leading-tight whitespace-nowrap text-sidebar-foreground group-data-[collapsible=icon]:hidden">
+            <span className="text-[11px] leading-tight whitespace-nowrap text-sidebar-foreground/80 group-data-[collapsible=icon]:hidden">
                 Equipment Requisitions Administration
             </span>
         </span>

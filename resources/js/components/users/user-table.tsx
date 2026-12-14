@@ -32,7 +32,10 @@ export function UserTable({
 }) {
     return (
         <div className="overflow-x-auto">
-            <table aria-label="Usuarios" className="w-full text-sm">
+            <table
+                aria-label="Usuarios"
+                className="table-sticky-actions w-full text-sm"
+            >
                 <thead className="bg-muted/50 text-left text-xs tracking-wide text-muted-foreground uppercase">
                     <tr>
                         <th scope="col" className="px-4 py-3 font-medium">
@@ -52,7 +55,7 @@ export function UserTable({
                         </th>
                     </tr>
                 </thead>
-                <tbody className="divide-y divide-sidebar-border/70 dark:divide-sidebar-border">
+                <tbody className="divide-y">
                     {users.length === 0 ? (
                         <tr>
                             <td

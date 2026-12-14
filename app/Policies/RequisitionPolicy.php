@@ -14,11 +14,13 @@ class RequisitionPolicy
 {
     /**
      * The requester and whoever can see every requisition: coordinators and managers, because any of them may authorize it.
+     * Whoever was assigned to check one of its vehicles also sees it, to know the trip and fill in the checklist.
      */
     public function view(User $user, Requisition $requisition): bool
     {
         return $requisition->requester_id === $user->id
-            || $user->can('view all requisitions');
+            || $user->can('view all requisitions')
+            || $requisition->vehicleInspections()->where('inspector_id', $user->id)->exists();
     }
 
     /**
@@ -36,6 +38,15 @@ class RequisitionPolicy
     public function delete(User $user, Requisition $requisition): bool
     {
         return $this->update($user, $requisition);
+    }
+
+    /**
+     * The requester cancels their own trip; the manager, anyone's (docs/reglas-de-negocio.md#cancelación).
+     */
+    public function cancel(User $user, Requisition $requisition): bool
+    {
+        return ($requisition->requester_id === $user->id || $user->can('approve requisitions'))
+            && $requisition->acceptsCancellation();
     }
 
     /**
@@ -64,6 +75,16 @@ class RequisitionPolicy
         return $requisition->requester_id === $user->id
             && $user->can('register deposits')
             && $requisition->acceptsDeposits();
+    }
+
+    /**
+     * Whoever looks after the equipment assigns it to the trip, their own included, from the draft until the
+     * requisition is finished (docs/reglas-de-negocio.md#equipos).
+     */
+    public function chooseEquipment(User $user, Requisition $requisition): bool
+    {
+        return $user->can('manage equipment')
+            && $requisition->acceptsEquipment();
     }
 
     public function closeSettlement(User $user, Requisition $requisition): bool

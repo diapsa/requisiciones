@@ -2,6 +2,7 @@ import { Form } from '@inertiajs/react';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import {
     Dialog,
     DialogClose,
@@ -56,7 +57,7 @@ export function DeleteCatalogItemDialog({
                 <Button
                     variant="ghost"
                     size="icon"
-                    className="text-destructive hover:text-destructive"
+                    className="text-destructive-foreground hover:text-destructive-foreground"
                 >
                     <Trash2 />
                     <span className="sr-only">Eliminar {itemName}</span>
@@ -84,6 +85,7 @@ export function DeleteCatalogItemDialog({
                                 variant="destructive"
                                 disabled={processing}
                             >
+                                {processing && <Spinner />}
                                 Eliminar
                             </Button>
                         </DialogFooter>

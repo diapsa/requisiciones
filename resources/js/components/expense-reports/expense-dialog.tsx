@@ -23,7 +23,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { today } from '@/lib/catalogs';
+import { Spinner } from '@/components/ui/spinner';
+import { formatCurrency, today } from '@/lib/catalogs';
 import { readCfdi } from '@/lib/cfdi';
 import { cn } from '@/lib/utils';
 import type { Expense, ExpenseFormOptions, ReceiptType } from '@/types';
@@ -31,7 +32,7 @@ import type { Expense, ExpenseFormOptions, ReceiptType } from '@/types';
 const acceptedReceiptTypes = 'application/pdf,image/jpeg,image/png,image/webp';
 
 const textareaClassName =
-    'flex min-h-20 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 md:text-sm dark:aria-invalid:ring-destructive/40';
+    'flex min-h-20 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/70 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 md:text-sm dark:aria-invalid:ring-destructive/40';
 
 /**
  * What to ask for each kind of receipt (docs/reglas-de-negocio.md#políticas-compromisos-del-solicitante).
@@ -63,7 +64,10 @@ export function ExpenseDialog({
 }) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-2xl">
+            <DialogContent
+                keepOpenOnOutsideClick
+                className="gap-0 overflow-hidden p-0 sm:max-w-2xl"
+            >
                 <DialogHeader className="flex-row items-center gap-4 border-b px-6 py-5 text-left">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-orange/15 text-brand-navy dark:text-brand-orange">
                         <ReceiptText className="size-5" />
@@ -105,6 +109,12 @@ function ExpenseForm({
     onCancel: () => void;
     onSaved: () => void;
 }) {
+    const [expenseTypeId, setExpenseTypeId] = useState(
+        expense ? String(expense.expense_type_id) : '',
+    );
+    const [peopleCount, setPeopleCount] = useState(
+        String(expense?.people_count ?? 1),
+    );
     const [receiptType, setReceiptType] = useState<ReceiptType>(
         expense?.receipt_type ?? 'cfdi_invoice',
     );
@@ -124,7 +134,15 @@ function ExpenseForm({
     const [xmlStatus, setXmlStatus] = useState<string | null>(null);
 
     const isInvoice = receiptType === 'cfdi_invoice';
-    const needsJustification = receiptType !== 'cfdi_invoice';
+    const capPerPerson =
+        options.expenseTypes.find((type) => String(type.id) === expenseTypeId)
+            ?.cap_per_person ?? null;
+    const exceedsCap =
+        isInvoice &&
+        capPerPerson !== null &&
+        Number(peopleCount) >= 1 &&
+        Number(totalAmount) > Number(capPerPerson) * Number(peopleCount);
+    const needsJustification = !isInvoice || exceedsCap;
     const hasReceiptFile = receiptType !== 'no_receipt';
 
     async function fillFromXml(file: File | undefined) {
@@ -165,7 +183,7 @@ function ExpenseForm({
         >
             {({ processing, errors, progress }) => (
                 <>
-                    <div className="scrollbar-subtle grid max-h-[calc(100dvh-13rem)] gap-5 overflow-y-auto px-6 py-5">
+                    <div className="scrollbar-subtle grid max-h-[calc(100dvh-17rem)] gap-5 overflow-y-auto px-6 py-5 sm:max-h-[calc(100dvh-13rem)]">
                         <div className="grid gap-4 sm:grid-cols-2">
                             <div className="grid content-start gap-2 sm:col-span-2">
                                 <Label htmlFor="expense-type">
@@ -173,11 +191,8 @@ function ExpenseForm({
                                 </Label>
                                 <Select
                                     name="expense_type_id"
-                                    defaultValue={
-                                        expense
-                                            ? String(expense.expense_type_id)
-                                            : undefined
-                                    }
+                                    value={expenseTypeId || undefined}
+                                    onValueChange={setExpenseTypeId}
                                     required
                                     disabled={processing}
                                 >
@@ -212,7 +227,7 @@ function ExpenseForm({
                                     {options.receiptTypes.map((option) => (
                                         <label
                                             key={option.value}
-                                            className="flex cursor-pointer items-center justify-center rounded-lg border px-3 py-2 text-sm font-medium transition-colors hover:bg-muted/50 has-checked:border-brand-orange has-checked:bg-brand-orange/10 has-checked:text-brand-navy has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50 dark:has-checked:text-brand-orange"
+                                            className="flex cursor-pointer items-center justify-center rounded-lg border px-3 py-2 text-sm font-medium transition-colors hover:bg-muted/50 has-checked:border-brand-orange has-checked:bg-brand-orange/10 has-checked:text-brand-navy has-focus-visible:ring-[3px] has-focus-visible:ring-ring/70 dark:has-checked:text-brand-orange"
                                         >
                                             <input
                                                 type="radio"
@@ -305,6 +320,43 @@ function ExpenseForm({
                                 disabled={processing}
                             />
 
+                            {capPerPerson !== null && (
+                                <div className="grid content-start gap-2 sm:col-span-2">
+                                    <Label htmlFor="expense-people-count">
+                                        Personas
+                                    </Label>
+                                    <Input
+                                        id="expense-people-count"
+                                        name="people_count"
+                                        type="number"
+                                        inputMode="numeric"
+                                        min="1"
+                                        max="50"
+                                        step="1"
+                                        value={peopleCount}
+                                        onChange={(event) =>
+                                            setPeopleCount(event.target.value)
+                                        }
+                                        required
+                                        disabled={processing}
+                                        className="sm:max-w-40"
+                                        aria-invalid={Boolean(
+                                            errors.people_count,
+                                        )}
+                                        aria-describedby="expense-people-count-hint"
+                                    />
+                                    <p
+                                        id="expense-people-count-hint"
+                                        className="text-xs text-muted-foreground"
+                                    >
+                                        Con factura, el tope es de{' '}
+                                        {formatCurrency(capPerPerson)} por
+                                        persona; si se pasa, explica por qué.
+                                    </p>
+                                    <InputError message={errors.people_count} />
+                                </div>
+                            )}
+
                             {isInvoice && (
                                 <>
                                     <TextInput
@@ -358,7 +410,11 @@ function ExpenseForm({
                                         }
                                         maxLength={1000}
                                         required
-                                        placeholder="Por qué no hay factura"
+                                        placeholder={
+                                            isInvoice
+                                                ? 'Por qué pasó del tope por persona'
+                                                : 'Por qué no hay factura'
+                                        }
                                         disabled={processing}
                                         aria-invalid={Boolean(
                                             errors.justification,
@@ -426,6 +482,7 @@ function ExpenseForm({
                             Cancelar
                         </Button>
                         <Button type="submit" disabled={processing}>
+                            {processing && <Spinner />}
                             {expense ? 'Guardar cambios' : 'Agregar gasto'}
                         </Button>
                     </div>
@@ -601,7 +658,7 @@ function FileField({
             </Label>
             <label
                 className={cn(
-                    'flex cursor-pointer items-center gap-3 rounded-lg border border-dashed px-4 py-3 text-sm transition-colors focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 hover:bg-muted/50',
+                    'flex cursor-pointer items-center gap-3 rounded-lg border border-dashed px-4 py-3 text-sm transition-colors focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/70 hover:bg-muted/50',
                     error && 'border-destructive',
                     disabled && 'pointer-events-none opacity-50',
                 )}

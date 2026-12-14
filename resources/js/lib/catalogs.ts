@@ -74,3 +74,39 @@ export function today(): string {
 
     return `${now.getFullYear()}-${month}-${day}`;
 }
+
+const dateRangeFormatter = new Intl.DateTimeFormat('es-MX', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+});
+
+/**
+ * Two "YYYY-MM-DD" dates as a short range ("3–5 dic 2026"), read as UTC so the time zone cannot shift them.
+ */
+export function formatDateRange(startsOn: string, endsOn: string): string {
+    return dateRangeFormatter.formatRange(
+        new Date(`${startsOn}T00:00:00Z`),
+        new Date(`${endsOn}T00:00:00Z`),
+    );
+}
+
+const relativeDayFormatter = new Intl.RelativeTimeFormat('es-MX', {
+    numeric: 'auto',
+});
+
+/**
+ * How many calendar days ago something happened, in words ("hoy", "ayer", "hace 4 días").
+ */
+export function formatDaysAgo(timestamp: string): string {
+    const then = new Date(timestamp);
+    const now = new Date();
+    const days = Math.round(
+        (Date.UTC(then.getFullYear(), then.getMonth(), then.getDate()) -
+            Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) /
+            86_400_000,
+    );
+
+    return relativeDayFormatter.format(days, 'day');
+}

@@ -7,6 +7,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/hooks/use-current-url';
+import { toUrl } from '@/lib/utils';
 import type { NavItem } from '@/types';
 
 export function NavMain({ items, label }: { items: NavItem[]; label: string }) {
@@ -23,19 +24,27 @@ export function NavMain({ items, label }: { items: NavItem[]; label: string }) {
 }
 
 /**
- * One link of the sidebar menu, highlighted when it is the current page.
+ * One link of the sidebar menu, highlighted on its page and on the records opened from it.
  */
 export function NavMainItem({ item }: { item: NavItem }) {
-    const { isCurrentUrl } = useCurrentUrl();
+    const { currentUrl, isCurrentUrl } = useCurrentUrl();
+    const isActive =
+        isCurrentUrl(item.href) ||
+        currentUrl.startsWith(`${toUrl(item.href)}/`);
 
     return (
         <SidebarMenuItem>
             <SidebarMenuButton
                 asChild
-                isActive={isCurrentUrl(item.href)}
+                isActive={isActive}
                 tooltip={{ children: item.title }}
+                className="h-9 data-[active=true]:[&>svg]:text-sidebar-primary"
             >
-                <Link href={item.href} prefetch>
+                <Link
+                    href={item.href}
+                    prefetch
+                    aria-current={isActive ? 'page' : undefined}
+                >
                     {item.icon && <item.icon />}
                     <span>{item.title}</span>
                 </Link>

@@ -9,6 +9,7 @@ use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Database\Factories\ExpenseReportFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -73,6 +74,21 @@ class ExpenseReport extends Model
         return $this->approvals()
             ->where('stage', ApprovalStage::Coordinator->value)
             ->where('decision', ApprovalDecision::Approved->value);
+    }
+
+    /**
+     * Sent reports waiting for the user's review: the coordinator sees the ones not yet approved by a coordinator,
+     * the manager the ones a coordinator already approved, and the administrator all of them.
+     * Nobody reviews the reports of their own requisitions.
+     *
+     * @param  Builder<ExpenseReport>  $query
+     */
+    public function scopeAwaitingReviewBy(Builder $query, User $user): void
+    {
+        $query->where('status', ExpenseReportStatus::Submitted)
+            ->whereHas('requisition', fn (Builder $requisition) => $requisition->where('requester_id', '!=', $user->id))
+            ->when(! $user->can('approve team expense reports'), fn (Builder $reports) => $reports->whereHas('coordinatorApprovals'))
+            ->when(! $user->can('review expense reports'), fn (Builder $reports) => $reports->whereDoesntHave('coordinatorApprovals'));
     }
 
     public function currentApprovalStage(): ?ApprovalStage

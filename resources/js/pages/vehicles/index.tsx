@@ -1,13 +1,14 @@
-import { Form, Head } from '@inertiajs/react';
-import { Pencil } from 'lucide-react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { ChevronRight, Pencil, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import {
     destroy,
     store,
     update,
 } from '@/actions/App/Http/Controllers/VehicleController';
+import { BookingNotes } from '@/components/booking-notes';
 import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog';
-import Heading from '@/components/heading';
+import { PageHeader } from '@/components/page-header';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -15,11 +16,20 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { ServiceWarnings } from '@/components/vehicles/service-warnings';
 import { formatNumber, formatRequisitionCount } from '@/lib/catalogs';
 import { index } from '@/routes/vehicles';
+import { index as items } from '@/routes/vehicles/items';
+import { index as maintenances } from '@/routes/vehicles/maintenances';
 import type { Vehicle } from '@/types';
 
+/**
+ * Coordinators and managers come here for the maintenance, the inventory and the inspections of each vehicle;
+ * only whoever manages the catalogs adds, edits or deletes vehicles.
+ */
 export default function VehiclesIndex({ vehicles }: { vehicles: Vehicle[] }) {
+    const { auth } = usePage().props;
+    const canManageCatalogs = auth.permissions.includes('manage catalogs');
     const [editingVehicleId, setEditingVehicleId] = useState<number | null>(
         null,
     );
@@ -31,34 +41,109 @@ export default function VehiclesIndex({ vehicles }: { vehicles: Vehicle[] }) {
         <>
             <Head title="Vehículos" />
 
-            <div className="flex h-full flex-1 flex-col gap-6 p-4">
-                <Heading
+            <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
+                <PageHeader
                     title="Vehículos"
-                    description="Unidades para calcular la gasolina de los traslados con su tanque y rendimiento."
+                    description="Abre un vehículo para ver su mantenimiento, su inventario y sus revisiones."
                 />
 
-                <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
+                <div
+                    className={
+                        canManageCatalogs
+                            ? 'grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]'
+                            : 'min-w-0'
+                    }
+                >
                     <VehicleList
                         vehicles={vehicles}
                         editingVehicleId={editingVehicleId}
-                        onEdit={setEditingVehicleId}
+                        onEdit={canManageCatalogs ? setEditingVehicleId : null}
                     />
-                    <VehicleForm
-                        key={editingVehicle?.id ?? 'create'}
-                        vehicle={editingVehicle}
-                        onCancel={() => setEditingVehicleId(null)}
-                        onSaved={() =>
-                            setEditingVehicleId((currentId) =>
-                                currentId === editingVehicle?.id
-                                    ? null
-                                    : currentId,
-                            )
-                        }
-                    />
+                    {canManageCatalogs && (
+                        <VehicleForm
+                            key={editingVehicle?.id ?? 'create'}
+                            vehicle={editingVehicle}
+                            onCancel={() => setEditingVehicleId(null)}
+                            onSaved={() =>
+                                setEditingVehicleId((currentId) =>
+                                    currentId === editingVehicle?.id
+                                        ? null
+                                        : currentId,
+                                )
+                            }
+                        />
+                    )}
                 </div>
             </div>
         </>
     );
+}
+
+/**
+ * What the vehicle needs, as the link to its scheduled services and its maintenance history.
+ */
+function MaintenanceLink({ vehicle }: { vehicle: Vehicle }) {
+    return (
+        <Link
+            href={maintenances(vehicle.id)}
+            className="group inline-flex items-center gap-1.5 rounded-sm py-1 text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        >
+            <span className="sr-only">Mantenimiento de {vehicle.model}: </span>
+            {vehicle.service_warnings.length > 0 ? (
+                <ServiceWarnings
+                    services={vehicle.service_warnings}
+                    className="min-w-26 sm:min-w-36"
+                />
+            ) : (
+                <span className="whitespace-nowrap">
+                    {maintenanceSummary(vehicle)}
+                </span>
+            )}
+            <ChevronRight
+                aria-hidden="true"
+                className="size-4 shrink-0 opacity-60 transition-opacity group-hover:opacity-100"
+            />
+        </Link>
+    );
+}
+
+/**
+ * Whether it carries everything it should, as the link to its inventory.
+ */
+function InventoryLink({ vehicle }: { vehicle: Vehicle }) {
+    return (
+        <Link
+            href={items(vehicle.id)}
+            className="group inline-flex items-center gap-1.5 rounded-sm py-1 whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        >
+            <span className="sr-only">Inventario de {vehicle.model}: </span>
+            {vehicle.items_to_replace_count > 0 ? (
+                <span className="inline-flex items-center gap-1.5 font-medium text-amber-700 dark:text-amber-300">
+                    <TriangleAlert className="size-4 shrink-0" />
+                    {vehicle.items_to_replace_count} por reponer
+                </span>
+            ) : vehicle.items_count > 0 ? (
+                'Completo'
+            ) : (
+                'Sin artículos'
+            )}
+            <ChevronRight
+                aria-hidden="true"
+                className="size-4 shrink-0 opacity-60 transition-opacity group-hover:opacity-100"
+            />
+        </Link>
+    );
+}
+
+/**
+ * An inactive vehicle does not warn, so it cannot say it is up to date.
+ */
+function maintenanceSummary(vehicle: Vehicle): string {
+    if (!vehicle.is_active) {
+        return 'Sin avisos';
+    }
+
+    return vehicle.scheduled_services_count > 0 ? 'Al día' : 'Sin programar';
 }
 
 function VehicleList({
@@ -68,10 +153,11 @@ function VehicleList({
 }: {
     vehicles: Vehicle[];
     editingVehicleId: number | null;
-    onEdit: (vehicleId: number) => void;
+    /** Null when the vehicles can only be looked at, without editing or deleting them. */
+    onEdit: ((vehicleId: number) => void) | null;
 }) {
     return (
-        <div className="overflow-x-auto rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
+        <div className="overflow-x-auto rounded-xl border bg-card">
             {vehicles.length === 0 ? (
                 <p className="p-8 text-center text-sm text-muted-foreground">
                     Todavía no hay vehículos.
@@ -79,12 +165,21 @@ function VehicleList({
             ) : (
                 <table
                     aria-label="Listado de vehículos"
-                    className="w-full text-sm"
+                    className="table-sticky-actions w-full text-sm"
                 >
                     <thead className="bg-muted/50 text-left text-muted-foreground">
                         <tr>
                             <th scope="col" className="px-4 py-3 font-medium">
                                 Vehículo
+                            </th>
+                            <th scope="col" className="px-4 py-3 font-medium">
+                                Ocupación
+                            </th>
+                            <th scope="col" className="px-4 py-3 font-medium">
+                                Mantenimiento
+                            </th>
+                            <th scope="col" className="px-4 py-3 font-medium">
+                                Inventario
                             </th>
                             <th
                                 scope="col"
@@ -107,12 +202,14 @@ function VehicleList({
                             >
                                 Requisiciones
                             </th>
-                            <th scope="col" className="w-px px-4 py-3">
-                                <span className="sr-only">Acciones</span>
-                            </th>
+                            {onEdit && (
+                                <th scope="col" className="w-px px-4 py-3">
+                                    <span className="sr-only">Acciones</span>
+                                </th>
+                            )}
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-sidebar-border/70 dark:divide-sidebar-border">
+                    <tbody className="divide-y">
                         {vehicles.map((vehicle) => (
                             <tr
                                 key={vehicle.id}
@@ -120,12 +217,27 @@ function VehicleList({
                                 className="data-[editing=true]:bg-muted/50"
                             >
                                 <td className="px-4 py-3">
-                                    <div className="font-medium wrap-anywhere">
+                                    <Link
+                                        href={maintenances(vehicle.id)}
+                                        className="rounded-sm font-medium wrap-anywhere underline decoration-muted-foreground/50 underline-offset-4 outline-none hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring"
+                                    >
                                         {vehicle.model}
-                                    </div>
-                                    <div className="font-mono text-xs text-muted-foreground">
+                                    </Link>
+                                    <div className="font-mono text-xs whitespace-nowrap text-muted-foreground">
                                         {vehicle.plate_number ?? 'Sin placas'}
                                     </div>
+                                </td>
+                                <td className="px-4 py-3">
+                                    <BookingNotes
+                                        bookings={vehicle.bookings}
+                                        className="min-w-52"
+                                    />
+                                </td>
+                                <td className="px-4 py-3">
+                                    <MaintenanceLink vehicle={vehicle} />
+                                </td>
+                                <td className="px-4 py-3">
+                                    <InventoryLink vehicle={vehicle} />
                                 </td>
                                 <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
                                     {formatNumber(vehicle.tank_capacity_liters)}{' '}
@@ -150,32 +262,43 @@ function VehicleList({
                                 <td className="px-4 py-3 text-right tabular-nums">
                                     {vehicle.requisitions_count}
                                 </td>
-                                <td className="px-4 py-2">
-                                    <div className="flex justify-end gap-1">
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="icon"
-                                            aria-controls="vehicle-form"
-                                            onClick={() => onEdit(vehicle.id)}
-                                        >
-                                            <Pencil />
-                                            <span className="sr-only">
-                                                Editar {vehicle.model}
-                                            </span>
-                                        </Button>
-                                        <DeleteCatalogItemDialog
-                                            itemName={vehicle.model}
-                                            description="El vehículo se borrará del catálogo. Esta acción no se puede deshacer."
-                                            form={destroy.form(vehicle)}
-                                            blockedReason={
-                                                vehicle.requisitions_count > 0
-                                                    ? `No se puede eliminar: aparece en ${formatRequisitionCount(vehicle.requisitions_count)}. Desactívalo en su lugar.`
-                                                    : undefined
-                                            }
-                                        />
-                                    </div>
-                                </td>
+                                {onEdit && (
+                                    <td className="px-4 py-2">
+                                        <div className="flex justify-end gap-1">
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon"
+                                                aria-controls="vehicle-form"
+                                                onClick={() =>
+                                                    onEdit(vehicle.id)
+                                                }
+                                            >
+                                                <Pencil />
+                                                <span className="sr-only">
+                                                    Editar {vehicle.model}
+                                                </span>
+                                            </Button>
+                                            <DeleteCatalogItemDialog
+                                                itemName={vehicle.model}
+                                                description="El vehículo se borrará del catálogo. Esta acción no se puede deshacer."
+                                                form={destroy.form(vehicle)}
+                                                blockedReason={
+                                                    vehicle.requisitions_count >
+                                                    0
+                                                        ? `No se puede eliminar: aparece en ${formatRequisitionCount(vehicle.requisitions_count)}. Desactívalo en su lugar.`
+                                                        : vehicle.maintenances_count >
+                                                            0
+                                                          ? 'No se puede eliminar: tiene mantenimientos registrados. Desactívalo en su lugar.'
+                                                          : vehicle.item_events_count >
+                                                              0
+                                                            ? 'No se puede eliminar: su inventario ya tiene historial. Desactívalo en su lugar.'
+                                                            : undefined
+                                                }
+                                            />
+                                        </div>
+                                    </td>
+                                )}
                             </tr>
                         ))}
                     </tbody>

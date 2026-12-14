@@ -52,6 +52,27 @@ class RequisitionItemControllerTest extends TestCase
         $this->assertSame('2166.67', $requisition->refresh()->approved_amount);
     }
 
+    public function test_a_non_deductible_requisition_rejects_a_fuel_item(): void
+    {
+        [$requester, $requisition] = $this->draft();
+        $requisition->update(['is_deductible' => false]);
+        $fuel = ExpenseType::factory()->create(['calculation_method' => CalculationMethod::FuelByDistance]);
+
+        $this->actingAs($requester)
+            ->post(route('requisitions.items.store', $requisition), [
+                'expense_type_id' => $fuel->id,
+                'vehicle_id' => Vehicle::factory()->create()->id,
+                'origin' => 'Saltillo, Coah.',
+                'destination' => 'Monterrey, N.L.',
+                'distance_km' => '650',
+                'fuel_price_per_liter' => '25',
+                'quantity' => '1',
+            ])
+            ->assertSessionHasErrors(['expense_type_id' => 'La gasolina va en la requisición comprobable.']);
+
+        $this->assertSame(0, $requisition->items()->count());
+    }
+
     public function test_adds_a_meals_item_for_every_person_day_and_meal(): void
     {
         [$requester, $requisition] = $this->draft();

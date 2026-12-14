@@ -1,6 +1,9 @@
 import { Head, Link } from '@inertiajs/react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, ReceiptText } from 'lucide-react';
+import { EmptyState } from '@/components/empty-state';
 import { ExpenseReportStatusBadge } from '@/components/expense-reports/expense-report-status-badge';
+import { PageHeader } from '@/components/page-header';
+import { Pagination } from '@/components/pagination';
 import { Button } from '@/components/ui/button';
 import { formatCurrency } from '@/lib/catalogs';
 import { index, show } from '@/routes/expense-reports';
@@ -31,36 +34,34 @@ export default function ExpenseReportsIndex({
         <>
             <Head title="Comprobaciones" />
 
-            <div className="flex flex-1 flex-col gap-6 p-4">
-                <header className="border-l-4 border-brand-orange pl-3">
-                    <h2 className="text-xl font-semibold tracking-tight">
-                        Comprobaciones
-                    </h2>
-                </header>
+            <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
+                <PageHeader
+                    title="Comprobaciones"
+                    description="Los gastos que se comprobaron en cada viaje y en qué etapa va su revisión."
+                />
 
                 {data.length === 0 ? (
-                    <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed px-4 py-10 text-center">
-                        <p className="text-sm text-muted-foreground">
-                            Todavía no hay comprobaciones en esta página. Abre
-                            una requisición para consultar o capturar sus
-                            gastos.
-                        </p>
+                    <EmptyState
+                        icon={ReceiptText}
+                        title="Todavía no hay comprobaciones"
+                        description="Abre una requisición para consultar o capturar sus gastos."
+                    >
                         <Button asChild variant="outline">
                             <Link href={requisitionsIndex()}>
                                 Ir a Requisiciones
                             </Link>
                         </Button>
-                    </div>
+                    </EmptyState>
                 ) : (
                     <ul
                         aria-label="Comprobaciones de gastos"
-                        className="divide-y rounded-lg border"
+                        className="divide-y overflow-hidden rounded-xl border bg-card shadow-xs"
                     >
                         {data.map((report) => (
                             <li key={report.id}>
                                 <Link
                                     href={show(report.id)}
-                                    className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm transition-colors hover:bg-muted/50"
+                                    className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 text-sm transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset md:px-5"
                                 >
                                     <span className="flex-1 basis-40">
                                         <span className="block font-medium">
@@ -91,23 +92,11 @@ export default function ExpenseReportsIndex({
                     </ul>
                 )}
 
-                {(previous || next) && (
-                    <nav
-                        aria-label="Páginas de comprobaciones"
-                        className="flex justify-end gap-2"
-                    >
-                        {previous && (
-                            <Button asChild variant="outline">
-                                <Link href={previous}>Anterior</Link>
-                            </Button>
-                        )}
-                        {next && (
-                            <Button asChild variant="outline">
-                                <Link href={next}>Siguiente</Link>
-                            </Button>
-                        )}
-                    </nav>
-                )}
+                <Pagination
+                    label="Páginas de comprobaciones"
+                    previous={previous}
+                    next={next}
+                />
             </div>
         </>
     );
