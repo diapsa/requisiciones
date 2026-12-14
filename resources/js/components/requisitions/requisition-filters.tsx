@@ -1,6 +1,10 @@
 import { Link, router } from '@inertiajs/react';
 import { Search, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import {
+    RequisitionMoreFilters,
+    type ExtraFilters,
+} from '@/components/requisitions/requisition-more-filters';
 import { Input } from '@/components/ui/input';
 import {
     Select,
@@ -12,6 +16,7 @@ import {
 import { cn } from '@/lib/utils';
 import { index } from '@/routes/requisitions';
 import type {
+    RequisitionFilterOptions,
     RequisitionFilters as Filters,
     RequisitionScope,
     RequisitionScopeOption,
@@ -26,29 +31,39 @@ const anyStatus = 'any';
 /**
  * The address of the list with the given filters, leaving out the empty ones.
  */
-function listUrl(scope: RequisitionScope, { search, status }: Filters): string {
+function listUrl(scope: RequisitionScope, filters: Filters): string {
     return index.url({
         query: {
             scope,
-            search: search.trim() || undefined,
-            status: status ?? undefined,
+            search: filters.search.trim() || undefined,
+            status: filters.status ?? undefined,
+            project: filters.project ?? undefined,
+            type: filters.type ?? undefined,
+            from: filters.from ?? undefined,
+            to: filters.to ?? undefined,
+            requester: filters.requester ?? undefined,
+            business_unit: filters.business_unit ?? undefined,
+            department: filters.department ?? undefined,
         },
     });
 }
 
 /**
- * Search, status and scope of the requisitions list, in one row. Everything goes in the address, so going back
- * from a requisition keeps the list as it was. The status is a menu that shows how many requisitions each one has.
+ * Search, status, the rest of the filters and scope of the requisitions list, in one row. Everything goes in the
+ * address, so going back from a requisition keeps the list as it was. The status is a menu that shows how many
+ * requisitions each one has with the other filters.
  */
 export function RequisitionFilters({
     scope,
     scopes,
     filters,
+    filterOptions,
     statuses,
 }: {
     scope: RequisitionScope;
     scopes: RequisitionScopeOption[];
     filters: Filters;
+    filterOptions: RequisitionFilterOptions;
     statuses: RequisitionStatusOption[];
 }) {
     const [search, setSearch] = useState(filters.search);
@@ -79,6 +94,14 @@ export function RequisitionFilters({
 
         router.get(
             listUrl(scope, { ...currentFilters, status }),
+            {},
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+    }
+
+    function applyExtraFilters(extra: ExtraFilters) {
+        router.get(
+            listUrl(scope, { ...currentFilters, ...extra }),
             {},
             { preserveState: true, preserveScroll: true, replace: true },
         );
@@ -168,6 +191,20 @@ export function RequisitionFilters({
                     ))}
                 </SelectContent>
             </Select>
+
+            <RequisitionMoreFilters
+                filters={{
+                    project: filters.project,
+                    type: filters.type,
+                    from: filters.from,
+                    to: filters.to,
+                    requester: filters.requester,
+                    business_unit: filters.business_unit,
+                    department: filters.department,
+                }}
+                options={filterOptions}
+                onApply={applyExtraFilters}
+            />
 
             {scopes.length > 1 && (
                 <nav
