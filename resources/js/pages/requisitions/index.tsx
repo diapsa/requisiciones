@@ -15,6 +15,7 @@ import { index } from '@/routes/requisitions';
 import type {
     AssignedVehicleInspection,
     PendingVehicleArrival,
+    RequisitionFilterOptions,
     RequisitionFilters as Filters,
     RequisitionFormOptions,
     RequisitionListItem,
@@ -50,6 +51,7 @@ export default function RequisitionsIndex({
     scope,
     scopes,
     filters,
+    filterOptions,
     statuses,
     formOptions,
     assignedInspections,
@@ -66,6 +68,7 @@ export default function RequisitionsIndex({
     scope: RequisitionScope;
     scopes: RequisitionScopeOption[];
     filters: Filters;
+    filterOptions: RequisitionFilterOptions;
     statuses: RequisitionStatusOption[];
     formOptions: RequisitionFormOptions;
     assignedInspections: AssignedVehicleInspection[];
@@ -77,7 +80,9 @@ export default function RequisitionsIndex({
         hasBankAccount && url.includes('new=1'),
     );
     const texts = scopeTexts[scope];
-    const isFiltered = filters.search !== '' || filters.status !== null;
+    const isFiltered = Object.entries(filters).some(([key, value]) =>
+        key === 'search' ? value !== '' : value !== null,
+    );
     const isEmpty = requisitions.data.length === 0;
 
     return (
@@ -115,6 +120,7 @@ export default function RequisitionsIndex({
                         scope={scope}
                         scopes={scopes}
                         filters={filters}
+                        filterOptions={filterOptions}
                         statuses={statuses}
                     />
                 )}
@@ -138,7 +144,7 @@ export default function RequisitionsIndex({
                     <EmptyState
                         icon={SearchX}
                         title="Ninguna requisición coincide"
-                        description="Prueba con otra parte del folio, otro nombre u otro estado."
+                        description="Prueba con otra búsqueda o con menos filtros."
                     >
                         <Button asChild variant="outline">
                             <Link href={index({ query: { scope } })}>

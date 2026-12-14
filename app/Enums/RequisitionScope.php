@@ -24,17 +24,18 @@ enum RequisitionScope: string
     }
 
     /**
-     * The scopes the user can choose, the default one first: whoever sees every requisition (coordinators and managers)
-     * starts with all of them, and everyone else only sees their own.
+     * The scopes the user can choose, the default one first: whoever sees every requisition (coordinators, managers and
+     * administrators) starts with all of them, and only gets their own apart once they have one; everyone else only sees
+     * their own.
      *
      * @return non-empty-list<self>
      */
     public static function availableFor(User $user): array
     {
-        if ($user->can('view all requisitions')) {
-            return [self::All, self::Own];
+        if (! $user->can('view all requisitions')) {
+            return [self::Own];
         }
 
-        return [self::Own];
+        return $user->requisitions()->exists() ? [self::All, self::Own] : [self::All];
     }
 }

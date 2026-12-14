@@ -56,6 +56,27 @@ export type RequisitionScopeOption = {
 export type RequisitionFilters = {
     search: string;
     status: RequisitionStatus | null;
+    project: number | null;
+    /** Only the deductible ones or only the NC ones. */
+    type: 'deductible' | 'nc' | null;
+    /** Trips that fall in these dates, even partly. */
+    from: string | null;
+    to: string | null;
+    /** Only for everyone's list, like the business unit and the department. */
+    requester: number | null;
+    business_unit: number | null;
+    department: number | null;
+};
+
+/**
+ * The choices of the filters, only the ones the requisitions of the list use. The requester, the department and the
+ * business unit come empty when they do not apply.
+ */
+export type RequisitionFilterOptions = {
+    projects: { id: number; code: string; name: string }[];
+    requesters: { id: number; name: string }[];
+    departments: { id: number; name: string }[];
+    businessUnits: { id: number; code: string; name: string }[];
 };
 
 /**

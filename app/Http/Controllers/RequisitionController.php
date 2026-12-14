@@ -33,14 +33,17 @@ use App\Services\Equipment\ListRequisitionEquipment;
 use App\Services\Requisitions\CalculateRequisitionSettlement;
 use App\Services\Requisitions\CreateRequisition;
 use App\Services\Requisitions\ListBookings;
+use App\Services\Requisitions\RequisitionListFilters;
 use App\Services\Requisitions\UpdateRequisition;
 use App\Services\VehicleInspections\ListAssignedInspections;
 use App\Services\VehicleInspections\ListPendingArrivals;
+use Closure;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -69,10 +72,13 @@ class RequisitionController extends Controller
 
         $search = $request->string('search')->trim()->limit(100, '')->toString();
         $status = RequisitionStatus::tryFrom($request->string('status')->toString());
+        $filters = RequisitionListFilters::fromRequest($request, $scope);
+        $inScope = fn (Builder $query) => $query->when($scope === RequisitionScope::Own, fn (Builder $query) => $query->whereBelongsTo($user, 'requester'));
 
         $query = Requisition::query()
-            ->when($scope === RequisitionScope::Own, fn (Builder $query) => $query->whereBelongsTo($user, 'requester'))
-            ->when($search !== '', fn (Builder $query) => $query->matching($search));
+            ->tap($inScope)
+            ->when($search !== '', fn (Builder $query) => $query->matching($search))
+            ->tap($filters->apply(...));
 
         $statusCounts = (clone $query)->toBase()
             ->selectRaw('status, count(*) as total')
@@ -85,7 +91,7 @@ class RequisitionController extends Controller
                 ->when($status, fn (Builder $query) => $query->where('status', $status))
                 ->latest('id')
                 ->paginate(self::PER_PAGE)
-                ->appends($request->only(['scope', 'search', 'status']))
+                ->appends($request->only(['scope', 'search', 'status', 'project', 'type', 'from', 'to', 'requester', 'business_unit', 'department']))
                 ->through(fn (Requisition $requisition): array => [
                     'id' => $requisition->id,
                     'number' => $requisition->number,
@@ -104,7 +110,8 @@ class RequisitionController extends Controller
                 fn (RequisitionScope $option): array => ['value' => $option->value, 'label' => $option->label()],
                 $scopes,
             ),
-            'filters' => ['search' => $search, 'status' => $status?->value],
+            'filters' => ['search' => $search, 'status' => $status?->value, ...$filters->toArray()],
+            'filterOptions' => $this->filterOptions($scope, $inScope),
             'statuses' => array_map(
                 fn (RequisitionStatus $option): array => [
                     'value' => $option->value,
@@ -411,6 +418,28 @@ class RequisitionController extends Controller
                 ],
             ];
         })->all();
+    }
+
+    /**
+     * The choices of the filters, only the ones the requisitions of the scope use. The requester, the department and
+     * the business unit are only for everyone's list, and the business unit only when there is more than one.
+     *
+     * @param  Closure(Builder<Requisition>): mixed  $inScope
+     * @return array{projects: Collection<int, Project>, requesters: Collection<int, User>|list<never>, departments: Collection<int, Department>|list<never>, businessUnits: Collection<int, BusinessUnit>|list<never>}
+     */
+    private function filterOptions(RequisitionScope $scope, Closure $inScope): array
+    {
+        $isEveryones = $scope === RequisitionScope::All;
+        $businessUnits = $isEveryones
+            ? BusinessUnit::query()->whereHas('requisitions')->orderBy('code')->get(['id', 'code', 'name'])
+            : collect();
+
+        return [
+            'projects' => Project::query()->whereHas('requisitions', $inScope)->orderBy('code')->get(['id', 'code', 'name']),
+            'requesters' => $isEveryones ? User::query()->whereHas('requisitions')->orderBy('name')->get(['id', 'name']) : [],
+            'departments' => $isEveryones ? Department::query()->whereHas('requisitions')->orderBy('name')->get(['id', 'name']) : [],
+            'businessUnits' => $businessUnits->count() > 1 ? $businessUnits : [],
+        ];
     }
 
     /**
