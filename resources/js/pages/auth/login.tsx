@@ -35,7 +35,9 @@ export default function Login({ status, canResetPassword }: Props) {
                 {({ processing, errors }) => (
                     <div className="grid gap-5">
                         <div className="grid gap-2">
-                            <Label htmlFor="email">Correo electrónico</Label>
+                            <Label htmlFor="email" required>
+                                Correo electrónico
+                            </Label>
                             <div className="relative">
                                 <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                                 <Input
@@ -55,7 +57,9 @@ export default function Login({ status, canResetPassword }: Props) {
 
                         <div className="grid gap-2">
                             <div className="flex items-center">
-                                <Label htmlFor="password">Contraseña</Label>
+                                <Label htmlFor="password" required>
+                                    Contraseña
+                                </Label>
                                 {canResetPassword && (
                                     <TextLink
                                         href={request()}

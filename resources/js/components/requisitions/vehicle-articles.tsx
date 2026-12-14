@@ -82,7 +82,9 @@ export function VehicleArticleChecks({
                         />
                         {needsComment && (
                             <div className="grid gap-2">
-                                <Label htmlFor={commentId}>¿Qué pasó?</Label>
+                                <Label htmlFor={commentId} required={isNews}>
+                                    ¿Qué pasó?
+                                </Label>
                                 <Input
                                     id={commentId}
                                     name={`articles[${article.id}][comment]`}

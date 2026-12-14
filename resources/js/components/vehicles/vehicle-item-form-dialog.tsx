@@ -241,7 +241,6 @@ export function VehicleItemFormDialog({
                                                 {...field}
                                                 name="serial_number"
                                                 label="Número de serie"
-                                                optional
                                                 maxLength={60}
                                                 defaultValue={
                                                     item?.serial_number ?? ''
@@ -252,10 +251,7 @@ export function VehicleItemFormDialog({
                                     )}
                                     <div className="grid gap-2 sm:col-span-full">
                                         <Label htmlFor="vehicle-item-comments">
-                                            Comentarios{' '}
-                                            <span className="font-normal text-muted-foreground">
-                                                (opcional)
-                                            </span>
+                                            Comentarios
                                         </Label>
                                         <textarea
                                             id="vehicle-item-comments"

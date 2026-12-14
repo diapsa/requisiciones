@@ -34,7 +34,7 @@ const decisions: Record<
         button: 'Autorizar',
         title: 'Autorizar',
         description: 'Puedes dejar un comentario para el solicitante.',
-        commentLabel: 'Comentario (opcional)',
+        commentLabel: 'Comentario',
         tone: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
     },
     returned: {
@@ -185,7 +185,10 @@ export function DecisionBar({
                             {({ processing, errors }) => (
                                 <>
                                     <div className="grid gap-2 px-6 py-5">
-                                        <Label htmlFor="decision-comments">
+                                        <Label
+                                            htmlFor="decision-comments"
+                                            required={decision !== 'approved'}
+                                        >
                                             {current.commentLabel}
                                         </Label>
                                         <textarea

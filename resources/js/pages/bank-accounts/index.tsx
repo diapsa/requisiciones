@@ -257,7 +257,7 @@ function BankAccountForm({
                     {({ processing, errors }) => (
                         <>
                             <div className="grid gap-2">
-                                <Label htmlFor="bank-account-user">
+                                <Label htmlFor="bank-account-user" required>
                                     Empleado
                                 </Label>
                                 <Select
@@ -295,7 +295,7 @@ function BankAccountForm({
                             </div>
 
                             <div className="grid gap-2">
-                                <Label htmlFor="bank-account-holder">
+                                <Label htmlFor="bank-account-holder" required>
                                     Titular
                                 </Label>
                                 <Input
@@ -321,7 +321,10 @@ function BankAccountForm({
                             </div>
 
                             <div className="grid gap-2">
-                                <Label htmlFor="bank-account-bank-name">
+                                <Label
+                                    htmlFor="bank-account-bank-name"
+                                    required
+                                >
                                     Banco
                                 </Label>
                                 <Input
@@ -346,7 +349,9 @@ function BankAccountForm({
                             </div>
 
                             <div className="grid gap-2">
-                                <Label htmlFor="bank-account-type">Tipo</Label>
+                                <Label htmlFor="bank-account-type" required>
+                                    Tipo
+                                </Label>
                                 <Select
                                     name="account_type"
                                     defaultValue="clabe"
@@ -387,7 +392,7 @@ function BankAccountForm({
                             </div>
 
                             <div className="grid gap-2">
-                                <Label htmlFor="bank-account-number">
+                                <Label htmlFor="bank-account-number" required>
                                     Número
                                 </Label>
                                 <Input

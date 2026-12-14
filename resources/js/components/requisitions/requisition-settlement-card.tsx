@@ -1,4 +1,5 @@
 import { Form } from '@inertiajs/react';
+import { RequiredMark } from '@/components/ui/label';
 import { TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { show as proof } from '@/actions/App/Http/Controllers/DepositProofController';
@@ -242,7 +243,10 @@ function CloseSettlementDialog({
                                         />
                                     ) : (
                                         <label className={fieldClass}>
-                                            Tipo de movimiento
+                                            <span>
+                                                Tipo de movimiento
+                                                <RequiredMark />
+                                            </span>
                                             <select
                                                 name="type"
                                                 className={selectClass}
@@ -270,7 +274,10 @@ function CloseSettlementDialog({
                                         message={errors.type}
                                     />
                                     <label className={fieldClass}>
-                                        Fecha del movimiento
+                                        <span>
+                                            Fecha del movimiento
+                                            <RequiredMark />
+                                        </span>
                                         <Input
                                             type="date"
                                             name="paid_on"
@@ -283,7 +290,10 @@ function CloseSettlementDialog({
                                     />
                                     {!payroll && (
                                         <label className={fieldClass}>
-                                            Forma de pago
+                                            <span>
+                                                Forma de pago
+                                                <RequiredMark />
+                                            </span>
                                             <select
                                                 name="payment_method"
                                                 className={selectClass}
@@ -317,7 +327,7 @@ function CloseSettlementDialog({
                                         message={errors.payment_method}
                                     />
                                     <label className={fieldClass}>
-                                        Referencia (opcional)
+                                        Referencia
                                         <Input
                                             name="reference"
                                             maxLength={100}
@@ -328,10 +338,10 @@ function CloseSettlementDialog({
                                         message={errors.reference}
                                     />
                                     <label className={fieldClass}>
-                                        Comprobante{' '}
-                                        {needsProof
-                                            ? '(obligatorio)'
-                                            : '(opcional)'}
+                                        <span>
+                                            Comprobante
+                                            {needsProof && <RequiredMark />}
+                                        </span>
                                         <Input
                                             name="proof"
                                             type="file"

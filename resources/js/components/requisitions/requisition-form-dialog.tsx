@@ -24,7 +24,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Label, RequiredMark } from '@/components/ui/label';
 import {
     Select,
     SelectContent,
@@ -261,7 +261,10 @@ function RequisitionForm({
                             />
 
                             <div className="grid gap-2 sm:col-span-2">
-                                <Label htmlFor="requisition-service-description">
+                                <Label
+                                    htmlFor="requisition-service-description"
+                                    required
+                                >
                                     Descripción del servicio
                                 </Label>
                                 <textarea
@@ -398,7 +401,9 @@ function CatalogSelect({
 }) {
     return (
         <div className="grid content-start gap-2">
-            <Label htmlFor={id}>{label}</Label>
+            <Label htmlFor={id} required>
+                {label}
+            </Label>
             <Select
                 name={name}
                 defaultValue={defaultValue}
@@ -446,7 +451,9 @@ function DateField({
 }) {
     return (
         <div className="grid content-start gap-2">
-            <Label htmlFor={id}>{label}</Label>
+            <Label htmlFor={id} required>
+                {label}
+            </Label>
             <Input
                 id={id}
                 name={name}
@@ -484,6 +491,7 @@ function DeductibleField({
         <fieldset className="grid gap-1.5 sm:col-span-2">
             <legend className="mb-1.5 text-sm font-medium">
                 ¿Es comprobable?
+                <RequiredMark />
             </legend>
             <div className="grid grid-cols-2 gap-2">
                 {deductibleAnswers.map((option) => (
@@ -546,7 +554,9 @@ function VehicleField({
 
     return (
         <div className="grid grid-cols-1 content-start gap-2 sm:col-span-2">
-            <Label htmlFor={id}>¿Qué vehículo de la empresa te llevas?</Label>
+            <Label htmlFor={id} required>
+                ¿Qué vehículo de la empresa te llevas?
+            </Label>
             <Select
                 name="vehicle_id"
                 value={value || undefined}

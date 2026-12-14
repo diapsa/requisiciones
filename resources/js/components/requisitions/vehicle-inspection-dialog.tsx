@@ -1,4 +1,5 @@
 import { Form } from '@inertiajs/react';
+import { RequiredMark } from '@/components/ui/label';
 import type { LucideIcon } from 'lucide-react';
 import {
     BadgeCheck,
@@ -592,10 +593,7 @@ function InspectionForm({
                                     htmlFor="inspection-notes"
                                     className="px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
                                 >
-                                    Observaciones generales{' '}
-                                    <span className="font-normal normal-case">
-                                        (opcional)
-                                    </span>
+                                    Observaciones generales
                                 </label>
                                 <textarea
                                     id="inspection-notes"
@@ -696,7 +694,10 @@ export function OdometerInput({
                 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
             >
                 <Gauge className="size-4" />
-                {label}
+                <span>
+                    {label}
+                    {required && <RequiredMark />}
+                </span>
             </label>
             <div
                 className={cn(
@@ -808,7 +809,10 @@ export function FuelLevelPicker({
         <fieldset className="grid gap-1.5">
             <legend className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <Fuel className="size-4" />
-                {label}
+                <span>
+                    {label}
+                    <RequiredMark />
+                </span>
             </legend>
             <div
                 className={cn(
@@ -1004,9 +1008,14 @@ function CheckPointField({
                             htmlFor={`inspection-${value}-comment`}
                             className="text-xs font-medium"
                         >
-                            {needsComment
-                                ? '¿Qué requiere atención?'
-                                : 'Comentario (opcional)'}
+                            {needsComment ? (
+                                <>
+                                    ¿Qué requiere atención?
+                                    <RequiredMark />
+                                </>
+                            ) : (
+                                'Comentario'
+                            )}
                         </label>
                         <textarea
                             id={`inspection-${value}-comment`}

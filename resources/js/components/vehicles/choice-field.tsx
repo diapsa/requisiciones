@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import InputError from '@/components/input-error';
-import { Label } from '@/components/ui/label';
+import { Label, RequiredMark } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 
 /** The color of an answer once it is chosen, the same as the badges of the table. */
@@ -11,7 +11,7 @@ const tones = {
 };
 
 /**
- * A field of a form with a few answers in sight, as tall as an input.
+ * A field of a form with a few answers in sight, as tall as an input. One of them is always chosen, so it is required.
  */
 export function ChoiceField<Value extends string>({
     name,
@@ -40,7 +40,10 @@ export function ChoiceField<Value extends string>({
     return (
         <div className="grid content-start gap-2">
             <Label id={labelId} asChild>
-                <span>{label}</span>
+                <span>
+                    {label}
+                    <RequiredMark />
+                </span>
             </Label>
             <div
                 role="radiogroup"

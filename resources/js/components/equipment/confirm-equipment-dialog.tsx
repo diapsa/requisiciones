@@ -139,15 +139,13 @@ export function ConfirmEquipmentDialog({
                                     </section>
                                 )}
                                 <div className="grid gap-2">
-                                    <Label htmlFor="confirm-notes">
+                                    <Label
+                                        htmlFor="confirm-notes"
+                                        required={needsNotes}
+                                    >
                                         {needsNotes
                                             ? '¿Qué no recibiste?'
-                                            : 'Observaciones'}{' '}
-                                        {!needsNotes && (
-                                            <span className="font-normal text-muted-foreground">
-                                                (opcional)
-                                            </span>
-                                        )}
+                                            : 'Observaciones'}
                                     </Label>
                                     <textarea
                                         id="confirm-notes"

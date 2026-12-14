@@ -15,7 +15,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Label, RequiredMark } from '@/components/ui/label';
 import {
     Select,
     SelectContent,
@@ -186,7 +186,7 @@ function ExpenseForm({
                     <div className="scrollbar-subtle grid max-h-[calc(100dvh-17rem)] gap-5 overflow-y-auto px-6 py-5 sm:max-h-[calc(100dvh-13rem)]">
                         <div className="grid gap-4 sm:grid-cols-2">
                             <div className="grid content-start gap-2 sm:col-span-2">
-                                <Label htmlFor="expense-type">
+                                <Label htmlFor="expense-type" required>
                                     Tipo de gasto
                                 </Label>
                                 <Select
@@ -222,6 +222,7 @@ function ExpenseForm({
                             <fieldset className="grid gap-2 sm:col-span-2">
                                 <legend className="mb-2 text-sm font-medium">
                                     Comprobante
+                                    <RequiredMark />
                                 </legend>
                                 <div className="grid gap-2 sm:grid-cols-3">
                                     {options.receiptTypes.map((option) => (
@@ -264,7 +265,7 @@ function ExpenseForm({
                                     hint={
                                         expense?.has_xml
                                             ? 'Ya tiene su XML; sube otro solo para reemplazarlo.'
-                                            : 'Opcional, pero llena los datos por ti.'
+                                            : 'Si lo subes, llena los datos por ti.'
                                     }
                                     status={xmlStatus}
                                     error={errors.xml}
@@ -322,7 +323,10 @@ function ExpenseForm({
 
                             {capPerPerson !== null && (
                                 <div className="grid content-start gap-2 sm:col-span-2">
-                                    <Label htmlFor="expense-people-count">
+                                    <Label
+                                        htmlFor="expense-people-count"
+                                        required
+                                    >
                                         Personas
                                     </Label>
                                     <Input
@@ -399,7 +403,10 @@ function ExpenseForm({
 
                             {needsJustification && (
                                 <div className="grid gap-2 sm:col-span-2">
-                                    <Label htmlFor="expense-justification">
+                                    <Label
+                                        htmlFor="expense-justification"
+                                        required
+                                    >
                                         Justificación
                                     </Label>
                                     <textarea
@@ -527,14 +534,8 @@ function TextInput({
         <div
             className={cn('grid content-start gap-2', wide && 'sm:col-span-2')}
         >
-            <Label htmlFor={id}>
+            <Label htmlFor={id} required={!optional}>
                 {label}
-                {optional && (
-                    <span className="font-normal text-muted-foreground">
-                        {' '}
-                        (opcional)
-                    </span>
-                )}
             </Label>
             <Input
                 id={id}
@@ -578,14 +579,8 @@ function MoneyInput({
 }) {
     return (
         <div className="grid content-start gap-2">
-            <Label htmlFor={id}>
+            <Label htmlFor={id} required={!optional}>
                 {label}
-                {optional && (
-                    <span className="font-normal text-muted-foreground">
-                        {' '}
-                        (opcional)
-                    </span>
-                )}
             </Label>
             <div className="relative">
                 <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-muted-foreground">
@@ -647,14 +642,8 @@ function FileField({
 
     return (
         <div className="grid content-start gap-2 sm:col-span-2">
-            <Label htmlFor={id}>
+            <Label htmlFor={id} required={!optional}>
                 {label}
-                {optional && (
-                    <span className="font-normal text-muted-foreground">
-                        {' '}
-                        (opcional)
-                    </span>
-                )}
             </Label>
             <label
                 className={cn(
