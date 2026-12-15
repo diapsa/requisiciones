@@ -9,7 +9,7 @@ import type { UserFilterValues } from '@/components/users/user-filters';
 import { UserFormDialog } from '@/components/users/user-form-dialog';
 import { UserTable } from '@/components/users/user-table';
 import {
-    ACTIVE_ACCOUNTS,
+    accountFilterOf,
     ALL,
     countLabel,
     normalizeForSearch,
@@ -29,10 +29,7 @@ function matchesFilters(
         return false;
     }
 
-    if (
-        (filters.account === ACTIVE_ACCOUNTS && !user.is_active) ||
-        (filters.account === PENDING_ACCOUNTS && user.is_active)
-    ) {
+    if (filters.account !== ALL && accountFilterOf(user) !== filters.account) {
         return false;
     }
 
@@ -60,7 +57,9 @@ export default function UsersIndex({
 
     const editingUser = users.find((user) => user.id === editingUserId);
     const visibleUsers = users.filter((user) => matchesFilters(user, filters));
-    const pendingAccounts = users.filter((user) => !user.is_active).length;
+    const pendingAccounts = users.filter(
+        (user) => accountFilterOf(user) === PENDING_ACCOUNTS,
+    ).length;
 
     function openCreateForm() {
         setEditingUserId(null);

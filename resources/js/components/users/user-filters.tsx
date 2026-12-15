@@ -9,7 +9,12 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { ACTIVE_ACCOUNTS, ALL, PENDING_ACCOUNTS } from '@/lib/users';
+import {
+    ACTIVE_ACCOUNTS,
+    ALL,
+    DEACTIVATED_ACCOUNTS,
+    PENDING_ACCOUNTS,
+} from '@/lib/users';
 import type { RoleOption } from '@/types';
 
 export type UserFilterValues = {
@@ -112,6 +117,9 @@ export function UserFilters({
                         <SelectItem value={ACTIVE_ACCOUNTS}>Activas</SelectItem>
                         <SelectItem value={PENDING_ACCOUNTS}>
                             Pendientes de activar
+                        </SelectItem>
+                        <SelectItem value={DEACTIVATED_ACCOUNTS}>
+                            Desactivadas
                         </SelectItem>
                     </SelectContent>
                 </Select>

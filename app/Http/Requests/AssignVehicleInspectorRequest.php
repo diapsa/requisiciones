@@ -28,14 +28,14 @@ class AssignVehicleInspectorRequest extends FormRequest
     }
 
     /**
-     * Any user who already activated their account can be responsible, the requester included.
+     * Any user who already activated their account and is not deactivated can be responsible, the requester included.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
         $rules = [
-            'inspector_id' => ['required', 'integer', Rule::exists('users', 'id')->whereNotNull('email_verified_at')],
+            'inspector_id' => ['required', 'integer', Rule::exists('users', 'id')->whereNotNull('email_verified_at')->whereNull('deactivated_at')],
         ];
 
         if ($this->inspection() === null) {

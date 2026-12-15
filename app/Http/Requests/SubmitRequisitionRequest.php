@@ -59,7 +59,7 @@ class SubmitRequisitionRequest extends FormRequest
                     $validator->errors()->add('requisition', 'Agrega al menos una partida antes de enviarla.');
                 }
 
-                if (! User::role(Role::Coordinator)->exists()) {
+                if (! User::role(Role::Coordinator)->enabled()->exists()) {
                     $validator->errors()->add('requisition', 'No hay ningún coordinador que pueda autorizarla. Pídele al administrador que le dé ese rol a alguien en Usuarios.');
                 }
             },

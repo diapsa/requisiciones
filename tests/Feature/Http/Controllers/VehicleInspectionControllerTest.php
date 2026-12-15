@@ -126,13 +126,16 @@ class VehicleInspectionControllerTest extends TestCase
     {
         $requisition = $this->tripByCar();
         $invited = User::factory()->unverified()->create()->assignRole(Role::Requester);
+        $deactivated = User::factory()->deactivated()->create()->assignRole(Role::Requester);
 
-        $this->actingAs($this->requester)
-            ->post(route('requisitions.vehicle-inspections.store', $requisition), [
-                'vehicle_id' => $this->vehicle->id,
-                'inspector_id' => $invited->id,
-            ])
-            ->assertSessionHasErrors(['inspector_id' => 'Elige a un usuario activo de la lista.']);
+        foreach ([$invited, $deactivated] as $inactiveUser) {
+            $this->actingAs($this->requester)
+                ->post(route('requisitions.vehicle-inspections.store', $requisition), [
+                    'vehicle_id' => $this->vehicle->id,
+                    'inspector_id' => $inactiveUser->id,
+                ])
+                ->assertSessionHasErrors(['inspector_id' => 'Elige a un usuario activo de la lista.']);
+        }
 
         $this->assertDatabaseCount('vehicle_inspections', 0);
     }
@@ -408,6 +411,7 @@ class VehicleInspectionControllerTest extends TestCase
     {
         $requisition = $this->tripByCar();
         User::factory()->unverified()->create(['name' => 'Invitado Pendiente']);
+        User::factory()->deactivated()->create(['name' => 'Usuario Desactivado']);
 
         $this->actingAs($this->requester)
             ->get(route('requisitions.show', $requisition))
@@ -417,7 +421,8 @@ class VehicleInspectionControllerTest extends TestCase
                 ->where('vehicleInspections.0.vehicle.id', $this->vehicle->id)
                 ->where('vehicleInspections.0.inspection', null)
                 ->where('inspectionOptions.inspectors', fn ($inspectors): bool => collect($inspectors)->pluck('name')->contains('Raúl Ortega')
-                    && ! collect($inspectors)->pluck('name')->contains('Invitado Pendiente'))
+                    && ! collect($inspectors)->pluck('name')->contains('Invitado Pendiente')
+                    && ! collect($inspectors)->pluck('name')->contains('Usuario Desactivado'))
             );
     }
 

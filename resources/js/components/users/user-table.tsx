@@ -1,6 +1,7 @@
 import { Form } from '@inertiajs/react';
-import { MailPlus, Pencil } from 'lucide-react';
+import { MailPlus, Pencil, Power } from 'lucide-react';
 import { destroy } from '@/actions/App/Http/Controllers/UserController';
+import { destroy as activate } from '@/actions/App/Http/Controllers/UserDeactivationController';
 import { store as resendInvitation } from '@/actions/App/Http/Controllers/UserInvitationController';
 import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -11,6 +12,7 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { DeactivateUserDialog } from '@/components/users/deactivate-user-dialog';
 import { useInitials } from '@/hooks/use-initials';
 import { formatRequisitionCount } from '@/lib/catalogs';
 import { countLabel, formatShortDate, roleAppearance } from '@/lib/users';
@@ -113,7 +115,9 @@ function UserRow({
         }
 
         if (user.has_history) {
-            return 'No se puede eliminar: tiene historial en el sistema.';
+            return user.is_deactivated
+                ? 'No se puede eliminar: tiene historial en el sistema.'
+                : 'No se puede eliminar: tiene historial en el sistema. Desactívalo en su lugar.';
         }
 
         return undefined;
@@ -184,7 +188,15 @@ function UserRow({
             </td>
             <td className="px-4 py-2">
                 <div className="flex justify-end gap-1">
-                    {!user.is_active && <ResendInvitationButton user={user} />}
+                    {!user.is_active && !user.is_deactivated && (
+                        <ResendInvitationButton user={user} />
+                    )}
+                    {!isCurrentUser &&
+                        (user.is_deactivated ? (
+                            <ActivateUserButton user={user} />
+                        ) : (
+                            <DeactivateUserDialog user={user} />
+                        ))}
                     <Button
                         type="button"
                         variant="ghost"
@@ -209,8 +221,21 @@ function UserRow({
 
 /**
  * Active once the user chose a password from the invitation; until then, when it was sent and whether it expired.
+ * Deactivated wins over both.
  */
 function AccountStatus({ user }: { user: UserListItem }) {
+    if (user.is_deactivated) {
+        return (
+            <span className="inline-flex items-center gap-2 whitespace-nowrap text-muted-foreground">
+                <span
+                    aria-hidden="true"
+                    className="size-2 rounded-full bg-muted-foreground/60"
+                />
+                Desactivada
+            </span>
+        );
+    }
+
     if (user.is_active || user.invitation === null) {
         return (
             <span className="inline-flex items-center gap-2 whitespace-nowrap">
@@ -249,6 +274,31 @@ function AccountStatus({ user }: { user: UserListItem }) {
                       : `Invitación enviada el ${formatShortDate(sentAt)}`}
             </span>
         </div>
+    );
+}
+
+function ActivateUserButton({ user }: { user: UserListItem }) {
+    return (
+        <Form {...activate.form(user)} options={{ preserveScroll: true }}>
+            {({ processing }) => (
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Button
+                            type="submit"
+                            variant="ghost"
+                            size="icon"
+                            disabled={processing}
+                        >
+                            <Power />
+                            <span className="sr-only">
+                                Activar a {user.name}
+                            </span>
+                        </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Activar</TooltipContent>
+                </Tooltip>
+            )}
+        </Form>
     );
 }
 

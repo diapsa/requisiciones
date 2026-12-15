@@ -36,7 +36,7 @@ class BankAccountController extends Controller
                     'is_active' => $bankAccount->is_active,
                     'requisitions_count' => $bankAccount->requisitions_count,
                 ]),
-            'users' => User::query()->select(['id', 'name'])->orderBy('name')->get(),
+            'users' => User::query()->enabled()->select(['id', 'name'])->orderBy('name')->get(),
         ]);
     }
 

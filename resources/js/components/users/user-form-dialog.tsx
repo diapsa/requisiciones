@@ -88,7 +88,7 @@ function UserForm({
 
     const footerNote = !isEditing
         ? `Le enviaremos la invitación a su correo. El enlace vence en ${invitationExpiresInHours} horas.`
-        : !user.is_active
+        : !user.is_active && !user.is_deactivated
           ? 'Su cuenta sigue pendiente. Si cambias el correo, le reenviaremos la invitación.'
           : null;
 

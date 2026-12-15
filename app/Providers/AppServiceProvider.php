@@ -9,7 +9,11 @@ use App\Models\Payment;
 use App\Models\Requisition;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\EloquentUserProvider;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -33,6 +37,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configureMorphMap();
+        $this->configureAuthentication();
         $this->configureAuthorization();
     }
 
@@ -48,6 +53,18 @@ class AppServiceProvider extends ServiceProvider
             'expense_report' => ExpenseReport::class,
             'payment' => Payment::class,
         ]);
+    }
+
+    /**
+     * Register the user provider of `config/auth.php`, which ignores deactivated users. Signing in, open sessions,
+     * the "remember me" cookie and the password reset links all go through it, so none of them works for those users.
+     */
+    protected function configureAuthentication(): void
+    {
+        Auth::provider('enabled-users', function (Application $app, array $config): EloquentUserProvider {
+            return (new EloquentUserProvider($app->make('hash'), $config['model']))
+                ->withQuery(fn (Builder $query) => $query->whereNull('deactivated_at'));
+        });
     }
 
     /**

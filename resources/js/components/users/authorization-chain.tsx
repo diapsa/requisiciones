@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import type { RoleOption, UserListItem } from '@/types';
 
 /**
- * One card per role in the order a requisition goes through them, with how many users have it.
+ * One card per role in the order a requisition goes through them, with how many users have it, leaving out the deactivated.
  * Selecting a card filters the list by that role.
  */
 export function AuthorizationChain({
@@ -46,7 +46,8 @@ export function AuthorizationChain({
                     const appearance = roleAppearance(role.value);
                     const RoleIcon = appearance.icon;
                     const count = users.filter(
-                        (user) => user.role === role.value,
+                        (user) =>
+                            user.role === role.value && !user.is_deactivated,
                     ).length;
                     const isSelected = selectedRole === role.value;
 

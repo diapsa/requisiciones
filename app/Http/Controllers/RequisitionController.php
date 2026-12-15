@@ -273,7 +273,7 @@ class RequisitionController extends Controller
                 'carriedResults' => InspectionResult::carriedOptions(),
                 'fuelLevels' => FuelLevel::options(),
                 'inspectors' => $canAssignInspectors
-                    ? User::query()->whereNotNull('email_verified_at')->orderBy('name')->get(['id', 'name'])
+                    ? User::query()->enabled()->whereNotNull('email_verified_at')->orderBy('name')->get(['id', 'name'])
                     : [],
             ],
             'equipmentLoans' => $listEquipment->loans($requisition),

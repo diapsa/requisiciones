@@ -61,12 +61,13 @@ class NotifyDueServicesTest extends TestCase
         $coordinator = User::factory()->create()->assignRole(Role::Coordinator);
         $requester = User::factory()->create()->assignRole(Role::Requester);
         $invited = User::factory()->unverified()->create()->assignRole(Role::Admin);
+        $deactivated = User::factory()->deactivated()->create()->assignRole(Role::Admin);
         $this->serviceDueOn('2026-12-18');
 
         $this->artisan('vehicles:notify-due-services')->assertSuccessful();
 
         Notification::assertSentTo([$this->admin, $manager, $coordinator], VehicleServicesDue::class);
-        Notification::assertNotSentTo([$requester, $invited], VehicleServicesDue::class);
+        Notification::assertNotSentTo([$requester, $invited, $deactivated], VehicleServicesDue::class);
     }
 
     public function test_sends_nothing_when_no_active_vehicle_needs_a_service(): void
