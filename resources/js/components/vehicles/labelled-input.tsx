@@ -4,13 +4,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 /**
- * A labelled input with its hint and its error. The id comes from the form and the name, so it is unique in the page.
+ * A labelled input with its hint and its error, marked with an asterisk when it is required. The id comes from the form and the name, so it is unique in the page.
  */
 export function LabelledInput({
     form,
     name,
     label,
-    optional = false,
     hint,
     error,
     ...input
@@ -18,7 +17,6 @@ export function LabelledInput({
     form: string;
     name: string;
     label: string;
-    optional?: boolean;
     hint?: string;
     error?: string;
 }) {
@@ -26,13 +24,8 @@ export function LabelledInput({
 
     return (
         <div className="grid content-start gap-2">
-            <Label htmlFor={id}>
-                {label}{' '}
-                {optional && (
-                    <span className="font-normal text-muted-foreground">
-                        (opcional)
-                    </span>
-                )}
+            <Label htmlFor={id} required={input.required}>
+                {label}
             </Label>
             <Input
                 id={id}

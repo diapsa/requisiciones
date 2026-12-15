@@ -5,6 +5,7 @@ import {
     store,
     update,
 } from '@/actions/App/Http/Controllers/RequisitionItemController';
+import { BookingNotes } from '@/components/booking-notes';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,6 +25,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { VehicleSelectItems } from '@/components/requisitions/vehicle-select-items';
 import { ServiceWarnings } from '@/components/vehicles/service-warnings';
 import { formatCurrency, formatNumber, formatUnit } from '@/lib/catalogs';
 import { cn } from '@/lib/utils';
@@ -130,9 +132,9 @@ function ItemForm({
         >
             {({ processing, errors }) => (
                 <>
-                    <div className="scrollbar-subtle grid max-h-[calc(100dvh-17rem)] gap-5 overflow-y-auto px-6 py-5 sm:max-h-[calc(100dvh-13rem)]">
+                    <div className="scrollbar-subtle grid max-h-[calc(100dvh-17rem)] grid-cols-1 gap-5 overflow-y-auto px-6 py-5 sm:max-h-[calc(100dvh-13rem)]">
                         <div className="grid gap-2">
-                            <Label htmlFor="item-expense-type">
+                            <Label htmlFor="item-expense-type" required>
                                 Tipo de gasto
                             </Label>
                             <Select
@@ -246,7 +248,7 @@ function MethodFields({
             );
         case 'per_person_meals':
             return (
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <NumberField
                         name="people_count"
                         label="Personas"
@@ -285,7 +287,7 @@ function MethodFields({
             );
         case 'per_person_daily':
             return (
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <NumberField
                         name="people_count"
                         label="Personas"
@@ -314,7 +316,7 @@ function MethodFields({
             );
         case 'per_night':
             return (
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <TextField
                         name="description"
                         label="Hospedaje"
@@ -348,7 +350,7 @@ function MethodFields({
             );
         default:
             return (
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <TextField
                         name="description"
                         label="Descripción"
@@ -414,18 +416,22 @@ function FuelFields({
     const [vehicleId, setVehicleId] = useState(
         item?.vehicle_id
             ? String(item.vehicle_id)
-            : options.vehicles.length === 1
-              ? String(options.vehicles[0].id)
-              : '',
+            : options.vehicleId
+              ? String(options.vehicleId)
+              : options.vehicles.length === 1
+                ? String(options.vehicles[0].id)
+                : '',
     );
     const vehicle = options.vehicles.find(
         (option) => String(option.id) === vehicleId,
     );
 
     return (
-        <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid content-start gap-2 sm:col-span-2">
-                <Label htmlFor="item-vehicle">Vehículo</Label>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 content-start gap-2 sm:col-span-2">
+                <Label htmlFor="item-vehicle" required>
+                    Vehículo
+                </Label>
                 <Select
                     name="vehicle_id"
                     value={vehicleId || undefined}
@@ -443,19 +449,20 @@ function FuelFields({
                     >
                         <SelectValue placeholder="Elige el vehículo" />
                     </SelectTrigger>
-                    <SelectContent>
-                        {options.vehicles.map((option) => (
-                            <SelectItem
-                                key={option.id}
-                                value={String(option.id)}
-                            >
-                                {option.model}
-                                {option.plate_number &&
-                                    ` · ${option.plate_number}`}
-                            </SelectItem>
-                        ))}
+                    <SelectContent className="max-w-(--radix-select-content-available-width)">
+                        <VehicleSelectItems
+                            vehicles={options.vehicles}
+                            trip={options.trip}
+                            value={vehicleId}
+                        />
                     </SelectContent>
                 </Select>
+                {vehicle && (
+                    <BookingNotes
+                        bookings={vehicle.bookings}
+                        trip={options.trip}
+                    />
+                )}
                 {vehicle && (
                     <ServiceWarnings services={vehicle.service_warnings} />
                 )}
@@ -547,14 +554,8 @@ function TextField({
         <div
             className={cn('grid content-start gap-2', wide && 'sm:col-span-2')}
         >
-            <Label htmlFor={id}>
+            <Label htmlFor={id} required={!optional}>
                 {label}
-                {optional && (
-                    <span className="font-normal text-muted-foreground">
-                        {' '}
-                        (opcional)
-                    </span>
-                )}
             </Label>
             <Input
                 id={id}
@@ -595,7 +596,9 @@ function NumberField({
 
     return (
         <div className="grid content-start gap-2">
-            <Label htmlFor={id}>{label}</Label>
+            <Label htmlFor={id} required>
+                {label}
+            </Label>
             <Input
                 id={id}
                 name={name}
@@ -647,7 +650,9 @@ function PriceField({
 
     return (
         <div className="grid content-start gap-2">
-            <Label htmlFor={id}>{label}</Label>
+            <Label htmlFor={id} required>
+                {label}
+            </Label>
             <div className="relative">
                 <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-muted-foreground">
                     $

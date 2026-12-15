@@ -13,8 +13,10 @@ import { RequisitionList } from '@/components/requisitions/requisition-list';
 import { Button } from '@/components/ui/button';
 import { index } from '@/routes/requisitions';
 import type {
+    Paginated,
     AssignedVehicleInspection,
     PendingVehicleArrival,
+    RequisitionFilterOptions,
     RequisitionFilters as Filters,
     RequisitionFormOptions,
     RequisitionListItem,
@@ -50,22 +52,17 @@ export default function RequisitionsIndex({
     scope,
     scopes,
     filters,
+    filterOptions,
     statuses,
     formOptions,
     assignedInspections,
     pendingArrivals,
 }: {
-    requisitions: {
-        data: RequisitionListItem[];
-        prev_page_url: string | null;
-        next_page_url: string | null;
-        from: number | null;
-        to: number | null;
-        total: number;
-    };
+    requisitions: Paginated<RequisitionListItem>;
     scope: RequisitionScope;
     scopes: RequisitionScopeOption[];
     filters: Filters;
+    filterOptions: RequisitionFilterOptions;
     statuses: RequisitionStatusOption[];
     formOptions: RequisitionFormOptions;
     assignedInspections: AssignedVehicleInspection[];
@@ -77,7 +74,9 @@ export default function RequisitionsIndex({
         hasBankAccount && url.includes('new=1'),
     );
     const texts = scopeTexts[scope];
-    const isFiltered = filters.search !== '' || filters.status !== null;
+    const isFiltered = Object.entries(filters).some(([key, value]) =>
+        key === 'search' ? value !== '' : value !== null,
+    );
     const isEmpty = requisitions.data.length === 0;
 
     return (
@@ -115,6 +114,7 @@ export default function RequisitionsIndex({
                         scope={scope}
                         scopes={scopes}
                         filters={filters}
+                        filterOptions={filterOptions}
                         statuses={statuses}
                     />
                 )}
@@ -138,7 +138,7 @@ export default function RequisitionsIndex({
                     <EmptyState
                         icon={SearchX}
                         title="Ninguna requisición coincide"
-                        description="Prueba con otra parte del folio, otro nombre u otro estado."
+                        description="Prueba con otra búsqueda o con menos filtros."
                     >
                         <Button asChild variant="outline">
                             <Link href={index({ query: { scope } })}>
@@ -174,11 +174,7 @@ export default function RequisitionsIndex({
 
                 <Pagination
                     label="Páginas de requisiciones"
-                    previous={requisitions.prev_page_url}
-                    next={requisitions.next_page_url}
-                    from={requisitions.from}
-                    to={requisitions.to}
-                    total={requisitions.total}
+                    page={requisitions}
                 />
             </div>
 

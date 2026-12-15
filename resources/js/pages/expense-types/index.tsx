@@ -275,7 +275,7 @@ function ExpenseTypeForm({
                     {({ processing, errors }) => (
                         <>
                             <div className="grid gap-2">
-                                <Label htmlFor="expense-type-name">
+                                <Label htmlFor="expense-type-name" required>
                                     Nombre
                                 </Label>
                                 <Input
@@ -302,7 +302,9 @@ function ExpenseTypeForm({
                             </div>
 
                             <div className="grid gap-2">
-                                <Label htmlFor="expense-type-code">Clave</Label>
+                                <Label htmlFor="expense-type-code" required>
+                                    Clave
+                                </Label>
                                 <Input
                                     id="expense-type-code"
                                     name="code"
@@ -334,7 +336,10 @@ function ExpenseTypeForm({
                             </div>
 
                             <div className="grid gap-2">
-                                <Label htmlFor="expense-type-calculation-method">
+                                <Label
+                                    htmlFor="expense-type-calculation-method"
+                                    required
+                                >
                                     Cálculo del importe
                                 </Label>
                                 <Select
@@ -381,7 +386,10 @@ function ExpenseTypeForm({
 
                             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                                 <div className="grid content-start gap-2">
-                                    <Label htmlFor="expense-type-default-unit">
+                                    <Label
+                                        htmlFor="expense-type-default-unit"
+                                        required
+                                    >
                                         Unidad
                                     </Label>
                                     <Input
@@ -410,7 +418,10 @@ function ExpenseTypeForm({
                                 </div>
 
                                 <div className="grid content-start gap-2">
-                                    <Label htmlFor="expense-type-sort-order">
+                                    <Label
+                                        htmlFor="expense-type-sort-order"
+                                        required
+                                    >
                                         Orden
                                     </Label>
                                     <Input
@@ -445,10 +456,7 @@ function ExpenseTypeForm({
 
                             <div className="grid gap-2">
                                 <Label htmlFor="expense-type-cap-per-person">
-                                    Tope por persona con factura{' '}
-                                    <span className="font-normal text-muted-foreground">
-                                        (opcional)
-                                    </span>
+                                    Tope por persona con factura
                                 </Label>
                                 <div className="relative">
                                     <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-muted-foreground">

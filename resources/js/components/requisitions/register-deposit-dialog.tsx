@@ -106,7 +106,6 @@ function DepositForm({
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
         paymentMethods[0]?.value ?? 'transfer',
     );
-    const proofIsRequired = paymentMethod !== 'cash';
 
     return (
         <Form
@@ -129,7 +128,7 @@ function DepositForm({
 
                         <div className="grid gap-4 sm:grid-cols-2">
                             <div className="grid content-start gap-2">
-                                <Label htmlFor="deposit-amount">
+                                <Label htmlFor="deposit-amount" required>
                                     Importe recibido
                                 </Label>
                                 <div className="relative">
@@ -166,7 +165,7 @@ function DepositForm({
                             </div>
 
                             <div className="grid content-start gap-2">
-                                <Label htmlFor="deposit-paid-on">
+                                <Label htmlFor="deposit-paid-on" required>
                                     Fecha en que lo recibiste
                                 </Label>
                                 <Input
@@ -191,7 +190,10 @@ function DepositForm({
                             </div>
 
                             <div className="grid content-start gap-2">
-                                <Label htmlFor="deposit-payment-method">
+                                <Label
+                                    htmlFor="deposit-payment-method"
+                                    required
+                                >
                                     Cómo lo recibiste
                                 </Label>
                                 <Select
@@ -236,10 +238,7 @@ function DepositForm({
 
                             <div className="grid content-start gap-2">
                                 <Label htmlFor="deposit-reference">
-                                    Referencia{' '}
-                                    <span className="font-normal text-muted-foreground">
-                                        (opcional)
-                                    </span>
+                                    Referencia
                                 </Label>
                                 <Input
                                     id="deposit-reference"
@@ -261,7 +260,6 @@ function DepositForm({
                             </div>
 
                             <ProofField
-                                required={proofIsRequired}
                                 error={errors.proof}
                                 disabled={processing}
                             />
@@ -310,11 +308,9 @@ function DepositForm({
  * A drop area that opens the file picker (or the camera on a phone) and shows the chosen file.
  */
 function ProofField({
-    required,
     error,
     disabled,
 }: {
-    required: boolean;
     error?: string;
     disabled: boolean;
 }) {
@@ -322,13 +318,8 @@ function ProofField({
 
     return (
         <div className="grid content-start gap-2 sm:col-span-2">
-            <Label htmlFor="deposit-proof">
-                Comprobante{' '}
-                {!required && (
-                    <span className="font-normal text-muted-foreground">
-                        (opcional en efectivo)
-                    </span>
-                )}
+            <Label htmlFor="deposit-proof" required>
+                Comprobante
             </Label>
             <label
                 className={cn(
@@ -353,7 +344,7 @@ function ProofField({
                     name="proof"
                     type="file"
                     accept={acceptedProofTypes}
-                    required={required}
+                    required
                     disabled={disabled}
                     onChange={(event) =>
                         setFileName(event.target.files?.[0]?.name ?? null)

@@ -4,17 +4,24 @@ namespace Tests\Feature\Jobs;
 
 use App\Enums\DocumentExportStatus;
 use App\Enums\DocumentType;
+use App\Enums\EquipmentCondition;
 use App\Enums\FuelLevel;
 use App\Enums\InspectionResult;
+use App\Enums\RequisitionStatus;
 use App\Enums\VehicleCheckPoint;
+use App\Enums\VehicleItemStatus;
 use App\Jobs\GenerateDocumentPdf;
 use App\Models\DocumentExport;
+use App\Models\Equipment;
+use App\Models\EquipmentItem;
+use App\Models\EquipmentLoan;
 use App\Models\Expense;
 use App\Models\Requisition;
 use App\Models\RequisitionItem;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleInspection;
+use App\Models\VehicleItem;
 use App\Services\Documents\BuildDocumentPdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -72,7 +79,14 @@ class GenerateDocumentPdfTest extends TestCase
             'comment' => 'Llanta trasera baja',
             'photo_path' => UploadedFile::fake()->image('llanta.png')->store("vehicle-inspections/{$requisition->id}", 'local'),
         ]);
-        $inspection->items()->where('check_point', VehicleCheckPoint::Jack)->update(['result' => InspectionResult::NeedsAttention]);
+        $inspection->items()->where('check_point', VehicleCheckPoint::InsurancePolicy)->update(['result' => InspectionResult::NeedsAttention]);
+        $inspection->itemChecks()->create([
+            'vehicle_item_id' => VehicleItem::factory()->for($vehicle)->create()->id,
+            'name' => 'Triángulos',
+            'departure_status' => VehicleItemStatus::Good,
+            'arrival_status' => VehicleItemStatus::Missing,
+            'arrival_comment' => 'Se quedaron en la carretera',
+        ]);
         $export = DocumentExport::factory()->for($requisition, 'exportable')->create();
 
         GenerateDocumentPdf::dispatchSync($export);
@@ -90,7 +104,11 @@ class GenerateDocumentPdfTest extends TestCase
             'Presión y desgaste de los neumáticos',
             'Requiere atención',
             'Llanta trasera baja',
-            'Gato',
+            'Inventario del vehículo',
+            'Triángulos',
+            '<td>Bueno</td>',
+            '<td>Falta</td>',
+            'Se quedaron en la carretera',
             '<span class="box checked attention" title="No">',
             'data:image/png;base64,',
             '1/4',
@@ -122,6 +140,78 @@ class GenerateDocumentPdfTest extends TestCase
         ]);
     }
 
+    public function test_the_requisition_pdf_lists_the_equipment_and_the_articles_it_takes(): void
+    {
+        Pdf::fake();
+        $requisition = Requisition::factory()->create();
+        $handedOut = EquipmentLoan::factory()->out()->for($requisition)
+            ->for(Equipment::factory()->create(['name' => 'Medidor de espesores', 'serial_number' => 'ME-77']))
+            ->create(['returned_at' => now(), 'return_condition' => EquipmentCondition::Good]);
+        $handedOut->items()->create(['name' => 'Palpador', 'serial_number' => 'PL-3301', 'condition_out' => EquipmentCondition::Good, 'was_received' => true, 'condition_in' => EquipmentCondition::Poor, 'comment' => 'Cable pelado']);
+        $requested = Equipment::factory()->create(['name' => 'Equipo de ultrasonido']);
+        EquipmentItem::factory()->for($requested)->create(['name' => 'Bloque de calibración']);
+        EquipmentLoan::factory()->for($requisition)->for($requested)->create();
+        $export = DocumentExport::factory()->for($requisition, 'exportable')->create();
+
+        GenerateDocumentPdf::dispatchSync($export);
+
+        Pdf::assertSee([
+            'Equipo del viaje',
+            'Medidor de espesores',
+            'ME-77',
+            'Artículos que se llevó',
+            'Palpador',
+            'PL-3301',
+            '<td>Sí</td>',
+            'Cable pelado',
+            'Equipo de ultrasonido',
+            'Por entregar',
+            'Artículos que incluye',
+            'Bloque de calibración',
+        ]);
+        Pdf::assertDontSee('—');
+    }
+
+    public function test_the_requisition_pdf_says_who_cancelled_it_and_why(): void
+    {
+        Pdf::fake();
+        $requisition = Requisition::factory()->create([
+            'status' => RequisitionStatus::Cancelled,
+            'cancelled_at' => now(),
+            'cancelled_by' => User::factory()->create(['name' => 'Laura Castillo'])->id,
+            'cancellation_reason' => 'El cliente pospuso la visita.',
+        ]);
+        $export = DocumentExport::factory()->for($requisition, 'exportable')->create();
+
+        GenerateDocumentPdf::dispatchSync($export);
+
+        Pdf::assertSee(['Laura Castillo', 'Motivo de la cancelación', 'El cliente pospuso la visita.']);
+    }
+
+    public function test_the_signature_is_printed_only_once_the_person_sent_it(): void
+    {
+        Pdf::fake();
+        Storage::fake(User::SignatureDisk);
+        $requester = User::factory()->create([
+            'name' => 'Jorge Solicitante',
+            'signature_path' => UploadedFile::fake()->image('firma.png')->store('signatures', User::SignatureDisk),
+        ]);
+        $draft = Requisition::factory()->for($requester, 'requester')->create(['submitted_at' => null]);
+        $sent = Requisition::factory()->for($requester, 'requester')->create(['submitted_at' => now()]);
+
+        $draftExport = DocumentExport::factory()->for($draft, 'exportable')->create();
+        $sentExport = DocumentExport::factory()->for($sent, 'exportable')->create();
+
+        GenerateDocumentPdf::dispatchSync($draftExport);
+        GenerateDocumentPdf::dispatchSync($sentExport);
+
+        Pdf::assertSaved(fn ($pdf, string $path): bool => $path === $draftExport->refresh()->path
+            && ! str_contains($pdf->html, 'Firma de Jorge Solicitante'));
+        Pdf::assertSaved(fn ($pdf, string $path): bool => $path === $sentExport->refresh()->path
+            && str_contains($pdf->html, '<img src="data:image/png;base64,')
+            && str_contains($pdf->html, 'Firma de Jorge Solicitante'));
+    }
+
     public function test_generates_the_expense_report_pdf_with_its_expenses(): void
     {
         Pdf::fake();
@@ -137,6 +227,34 @@ class GenerateDocumentPdfTest extends TestCase
         );
         Pdf::assertViewIs('pdf.expense-report');
         Pdf::assertSee('Gasolinera del Norte');
+    }
+
+    public function test_the_pdfs_of_a_non_deductible_requisition_say_nc(): void
+    {
+        Pdf::fake();
+        $expense = Expense::factory()->create();
+        $requisition = $expense->expenseReport->requisition;
+        $requisition->update(['is_deductible' => false]);
+        $requisitionExport = DocumentExport::factory()->for($requisition, 'exportable')->create();
+        $reportExport = DocumentExport::factory()->for($expense->expenseReport, 'exportable')->create(['type' => DocumentType::ExpenseReport]);
+
+        GenerateDocumentPdf::dispatchSync($requisitionExport);
+        GenerateDocumentPdf::dispatchSync($reportExport);
+
+        Pdf::assertSaved(fn ($pdf, string $path): bool => $path === $requisitionExport->refresh()->path
+            && str_contains($pdf->html, 'Requisición de viáticos · NC'));
+        Pdf::assertSaved(fn ($pdf, string $path): bool => $path === $reportExport->refresh()->path
+            && str_contains($pdf->html, "Comprobación de gastos {$expense->expenseReport->sequence} · NC"));
+    }
+
+    public function test_the_pdf_of_a_deductible_requisition_does_not_say_nc(): void
+    {
+        Pdf::fake();
+        $export = DocumentExport::factory()->for(Requisition::factory(), 'exportable')->create();
+
+        GenerateDocumentPdf::dispatchSync($export);
+
+        Pdf::assertDontSee('· NC');
     }
 
     public function test_cannot_print_a_requisition_deleted_after_the_request_and_marks_it_failed(): void

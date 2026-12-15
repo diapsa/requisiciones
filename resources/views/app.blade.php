@@ -19,14 +19,14 @@
             })();
         </script>
 
-        {{-- Inline style to set the HTML background color based on our theme in app.css --}}
+        {{-- Inline style so the page background matches the sidebar frame (--sidebar in app.css) before the CSS loads and when the page is pulled past its edge --}}
         <style>
             html {
-                background-color: oklch(1 0 0);
+                background-color: #0f2447;
             }
 
             html.dark {
-                background-color: oklch(0.145 0 0);
+                background-color: oklch(0.145 0.024 262);
             }
         </style>
 

@@ -114,9 +114,10 @@ export function AuthorizationChain({
                 <Info className="mt-0.5 size-4 shrink-0" />
                 <span>
                     Coordinadores y gerentes también capturan sus propias
-                    requisiciones, pero nadie autoriza las suyas. El gerente
-                    deposita fuera del sistema y el solicitante registra lo que
-                    recibió.
+                    requisiciones. El coordinador puede dar la primera
+                    autorización de las suyas; la final siempre la da otro
+                    gerente. El gerente deposita fuera del sistema y el
+                    solicitante registra lo que recibió.
                 </span>
             </p>
         </section>

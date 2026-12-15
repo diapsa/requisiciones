@@ -3,6 +3,8 @@
 namespace Tests\Feature\Http\Controllers;
 
 use App\Models\BusinessUnit;
+use App\Models\Equipment;
+use App\Models\EquipmentItem;
 use App\Models\Requisition;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
@@ -154,6 +156,21 @@ class BusinessUnitControllerTest extends TestCase
             ->assertInertiaFlash('toast.type', 'error');
 
         $this->assertModelExists($businessUnit);
+    }
+
+    public function test_does_not_delete_a_business_unit_that_keeps_equipment_a_case_or_an_article(): void
+    {
+        $equipment = Equipment::factory()->create(['case_business_unit_id' => BusinessUnit::factory()]);
+        $item = EquipmentItem::factory()->for($equipment)->create();
+        $admin = $this->userWithRole('admin');
+
+        foreach ([$equipment->businessUnit, $equipment->caseBusinessUnit, $item->businessUnit] as $businessUnit) {
+            $this->assertNotNull($businessUnit);
+            $this->actingAs($admin)
+                ->delete(route('business-units.destroy', $businessUnit))
+                ->assertInertiaFlash('toast.message', 'No se puede eliminar: hay equipos en esta unidad de negocio.');
+            $this->assertModelExists($businessUnit);
+        }
     }
 
     private function userWithRole(string $role): User

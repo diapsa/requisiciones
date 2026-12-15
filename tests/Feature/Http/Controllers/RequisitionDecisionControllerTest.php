@@ -119,25 +119,50 @@ class RequisitionDecisionControllerTest extends TestCase
         $this->assertNull($requisition->currentApprovalStage());
     }
 
-    public function test_any_coordinator_decides_at_the_first_stage_but_nobody_on_their_own_requisition(): void
+    public function test_any_coordinator_decides_at_the_first_stage(): void
     {
         $requisition = $this->sentRequisition();
         $anotherCoordinator = User::factory()->create()->assignRole(Role::Coordinator);
-        $coordinatorsOwnRequisition = Requisition::factory()->for($anotherCoordinator, 'requester')->create([
-            'status' => RequisitionStatus::Submitted,
-            'submitted_at' => now()->subHour(),
-        ]);
-
-        $this->actingAs($anotherCoordinator)
-            ->post(route('requisitions.decision.store', $coordinatorsOwnRequisition), ['decision' => 'approved'])
-            ->assertForbidden();
 
         $this->actingAs($anotherCoordinator)
             ->post(route('requisitions.decision.store', $requisition), ['decision' => 'approved'])
             ->assertSessionHasNoErrors();
 
         $this->assertSame(ApprovalStage::Manager, $requisition->refresh()->currentApprovalStage());
-        $this->assertSame(0, $coordinatorsOwnRequisition->approvals()->count());
+    }
+
+    public function test_a_coordinator_authorizes_their_own_requisition_and_it_waits_for_the_manager(): void
+    {
+        $ownRequisition = Requisition::factory()->for($this->coordinator, 'requester')->create([
+            'status' => RequisitionStatus::Submitted,
+            'submitted_at' => now()->subHour(),
+        ]);
+
+        $this->actingAs($this->coordinator)
+            ->post(route('requisitions.decision.store', $ownRequisition), ['decision' => 'approved'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('authorizations.index'));
+
+        $ownRequisition->refresh();
+        $this->assertSame(RequisitionStatus::Submitted, $ownRequisition->status);
+        $this->assertSame(ApprovalStage::Manager, $ownRequisition->currentApprovalStage());
+        $this->assertTrue($ownRequisition->approvals()->sole()->approver->is($this->coordinator));
+    }
+
+    public function test_a_manager_does_not_give_the_final_authorization_of_their_own_requisition(): void
+    {
+        $ownRequisition = Requisition::factory()->for($this->manager, 'requester')->create([
+            'status' => RequisitionStatus::Submitted,
+            'submitted_at' => now()->subHour(),
+        ]);
+        $this->decide($ownRequisition, $this->coordinator, ApprovalStage::Coordinator, ApprovalDecision::Approved);
+
+        $this->actingAs($this->manager)
+            ->post(route('requisitions.decision.store', $ownRequisition), ['decision' => 'approved'])
+            ->assertForbidden();
+
+        $this->assertSame(ApprovalStage::Manager, $ownRequisition->refresh()->currentApprovalStage());
+        $this->assertSame(1, $ownRequisition->approvals()->count());
     }
 
     public function test_nobody_decides_on_a_requisition_that_is_not_waiting(): void

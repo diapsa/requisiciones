@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\CalculationMethod;
+use App\Enums\EquipmentCondition;
 use App\Enums\FuelLevel;
 use App\Enums\InspectionResult;
 use App\Enums\PaymentMethod;
@@ -26,16 +28,22 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleInspection;
 use App\Models\VehicleInspectionItem;
+use App\Models\VehicleItemCheck;
+use App\Services\Equipment\ListRequisitionEquipment;
 use App\Services\Requisitions\CalculateRequisitionSettlement;
 use App\Services\Requisitions\CreateRequisition;
+use App\Services\Requisitions\ListBookings;
+use App\Services\Requisitions\RequisitionListFilters;
 use App\Services\Requisitions\UpdateRequisition;
 use App\Services\VehicleInspections\ListAssignedInspections;
 use App\Services\VehicleInspections\ListPendingArrivals;
+use Closure;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -43,8 +51,7 @@ use Inertia\Response;
 
 class RequisitionController extends Controller
 {
-    /** How many requisitions each page of the list shows. */
-    private const PER_PAGE = 15;
+    public function __construct(private ListBookings $listBookings) {}
 
     /**
      * The requisitions in the chosen scope that match the search and the status, newest first, and the options of the
@@ -62,10 +69,13 @@ class RequisitionController extends Controller
 
         $search = $request->string('search')->trim()->limit(100, '')->toString();
         $status = RequisitionStatus::tryFrom($request->string('status')->toString());
+        $filters = RequisitionListFilters::fromRequest($request, $scope);
+        $inScope = fn (Builder $query) => $query->when($scope === RequisitionScope::Own, fn (Builder $query) => $query->whereBelongsTo($user, 'requester'));
 
         $query = Requisition::query()
-            ->when($scope === RequisitionScope::Own, fn (Builder $query) => $query->whereBelongsTo($user, 'requester'))
-            ->when($search !== '', fn (Builder $query) => $query->matching($search));
+            ->tap($inScope)
+            ->when($search !== '', fn (Builder $query) => $query->matching($search))
+            ->tap($filters->apply(...));
 
         $statusCounts = (clone $query)->toBase()
             ->selectRaw('status, count(*) as total')
@@ -78,10 +88,11 @@ class RequisitionController extends Controller
                 ->when($status, fn (Builder $query) => $query->where('status', $status))
                 ->latest('id')
                 ->paginate(self::PER_PAGE)
-                ->appends($request->only(['scope', 'search', 'status']))
+                ->appends($request->only(['scope', 'search', 'status', 'project', 'type', 'from', 'to', 'requester', 'business_unit', 'department']))
                 ->through(fn (Requisition $requisition): array => [
                     'id' => $requisition->id,
                     'number' => $requisition->number,
+                    'is_deductible' => $requisition->is_deductible,
                     'status' => $requisition->status->value,
                     'status_label' => $requisition->status->label(),
                     'requester' => $requisition->requester?->name,
@@ -96,7 +107,8 @@ class RequisitionController extends Controller
                 fn (RequisitionScope $option): array => ['value' => $option->value, 'label' => $option->label()],
                 $scopes,
             ),
-            'filters' => ['search' => $search, 'status' => $status?->value],
+            'filters' => ['search' => $search, 'status' => $status?->value, ...$filters->toArray()],
+            'filterOptions' => $this->filterOptions($scope, $inScope),
             'statuses' => array_map(
                 fn (RequisitionStatus $option): array => [
                     'value' => $option->value,
@@ -127,12 +139,13 @@ class RequisitionController extends Controller
      * A requisition with its trip data, the deposits received, its approval history (deposit confirmations
      * included), what the signed-in user can do with it and, when they can change it, what the edit dialog needs.
      */
-    public function show(Requisition $requisition, CalculateRequisitionSettlement $calculateSettlement): Response
+    public function show(Requisition $requisition, CalculateRequisitionSettlement $calculateSettlement, ListRequisitionEquipment $listEquipment): Response
     {
         Gate::authorize('view', $requisition);
 
         $canUpdate = Gate::allows('update', $requisition);
         $canAssignInspectors = $requisition->acceptsVehicleInspections() && Gate::allows('create', [VehicleInspection::class, $requisition]);
+        $canChooseEquipment = $requisition->acceptsEquipment() && Gate::allows('chooseEquipment', $requisition);
         $canRegisterDeposit = $requisition->acceptsDeposits() && Gate::allows('registerDeposit', $requisition);
         $hasSettlement = $requisition->acceptsExpenseReports() || $requisition->status === RequisitionStatus::Closed;
         $settlementBlocker = $hasSettlement ? $requisition->settlementBlocker() : null;
@@ -143,6 +156,7 @@ class RequisitionController extends Controller
             'requisition' => [
                 'id' => $requisition->id,
                 'number' => $requisition->number,
+                'is_deductible' => $requisition->is_deductible,
                 'status' => $requisition->status->value,
                 'status_label' => $requisition->status->label(),
                 'requester' => $requisition->requester?->name,
@@ -158,6 +172,11 @@ class RequisitionController extends Controller
                 'deposited' => $requisition->depositedAmount(),
                 'expense_report_due_on' => $requisition->acceptsExpenseReports() ? $requisition->expenseReportDueOn()->toDateString() : null,
                 'is_expense_report_late' => $requisition->acceptsExpenseReports() && today()->greaterThan($requisition->expenseReportDueOn()),
+                'cancellation' => $requisition->status === RequisitionStatus::Cancelled ? [
+                    'cancelled_at' => $requisition->cancelled_at?->toIso8601String(),
+                    'cancelled_by' => $requisition->cancelledBy?->name,
+                    'reason' => $requisition->cancellation_reason,
+                ] : null,
             ],
             'items' => $requisition->items()
                 ->with(['expenseType:id,code,name,calculation_method', 'vehicle:id,model,plate_number'])
@@ -257,11 +276,15 @@ class RequisitionController extends Controller
                     ? User::query()->whereNotNull('email_verified_at')->orderBy('name')->get(['id', 'name'])
                     : [],
             ],
+            'equipmentLoans' => $listEquipment->loans($requisition),
+            'equipmentOptions' => $canChooseEquipment ? $listEquipment->options($requisition) : null,
+            'equipmentConditions' => EquipmentCondition::options(),
             'pendingStage' => $requisition->currentApprovalStage()?->label(),
             'can' => [
                 'update' => $canUpdate,
                 'delete' => Gate::allows('delete', $requisition),
                 'decide' => $requisition->currentApprovalStage() !== null && Gate::allows('decide', $requisition),
+                'cancel' => Gate::allows('cancel', $requisition),
                 'registerDeposit' => $canRegisterDeposit,
                 'closeSettlement' => $hasSettlement && $settlementBlocker === null && Gate::allows('closeSettlement', $requisition),
                 'createExpenseReport' => $requisition->acceptsExpenseReports() && Gate::allows('createExpenseReport', $requisition),
@@ -270,7 +293,7 @@ class RequisitionController extends Controller
             'paymentMethods' => $canRegisterDeposit ? PaymentMethod::options() : null,
             'itemForm' => $canUpdate ? $this->itemFormOptions($requisition) : null,
             'editForm' => $canUpdate ? [
-                'options' => $this->formOptions($requisition->requester()->firstOrFail()),
+                'options' => $this->formOptions($requisition->requester()->firstOrFail(), $requisition),
                 'values' => [
                     'id' => $requisition->id,
                     'number' => $requisition->number,
@@ -279,6 +302,8 @@ class RequisitionController extends Controller
                     'project_id' => $requisition->project_id,
                     'department_id' => $requisition->department_id,
                     'bank_account_id' => $requisition->bank_account_id,
+                    'vehicle_id' => $requisition->vehicle_id,
+                    'is_deductible' => $requisition->is_deductible,
                     'service_description' => $requisition->service_description,
                     'starts_on' => $requisition->starts_on->toDateString(),
                     'ends_on' => $requisition->ends_on->toDateString(),
@@ -323,7 +348,7 @@ class RequisitionController extends Controller
     private function vehicleInspections(Requisition $requisition): array
     {
         $inspections = $requisition->vehicleInspections()
-            ->with(['vehicle:id,model,plate_number', 'inspector:id,name', 'requisition', 'items'])
+            ->with(['vehicle:id,model,plate_number', 'inspector:id,name', 'requisition', 'items', 'itemChecks'])
             ->get()
             ->keyBy('vehicle_id');
 
@@ -374,22 +399,59 @@ class RequisitionController extends Controller
                             'has_photo' => $item->photo_path !== null,
                         ])
                         ->all(),
+                    'articles' => $inspection->itemsToCheck()
+                        ->map(fn (VehicleItemCheck $check): array => [
+                            'id' => $check->vehicle_item_id,
+                            'name' => $check->name,
+                            'known_status' => $check->knownStatus()->value,
+                            'departure_status' => $check->departure_status?->value,
+                            'departure_comment' => $check->departure_comment,
+                            'arrival_status' => $check->arrival_status?->value,
+                            'arrival_comment' => $check->arrival_comment,
+                            'problem' => $check->problem(),
+                            'problem_comment' => $check->problemComment(),
+                        ])
+                        ->all(),
                 ],
             ];
         })->all();
     }
 
     /**
-     * Catalogs for the form, and the active bank accounts of the requester for the deposit.
+     * The choices of the filters, only the ones the requisitions of the scope use. The requester, the department and
+     * the business unit are only for everyone's list, and the business unit only when there is more than one.
+     *
+     * @param  Closure(Builder<Requisition>): mixed  $inScope
+     * @return array{projects: Collection<int, Project>, requesters: Collection<int, User>|list<never>, departments: Collection<int, Department>|list<never>, businessUnits: Collection<int, BusinessUnit>|list<never>}
+     */
+    private function filterOptions(RequisitionScope $scope, Closure $inScope): array
+    {
+        $isEveryones = $scope === RequisitionScope::All;
+        $businessUnits = $isEveryones
+            ? BusinessUnit::query()->whereHas('requisitions')->orderBy('code')->get(['id', 'code', 'name'])
+            : collect();
+
+        return [
+            'projects' => Project::query()->whereHas('requisitions', $inScope)->orderBy('code')->get(['id', 'code', 'name']),
+            'requesters' => $isEveryones ? User::query()->whereHas('requisitions')->orderBy('name')->get(['id', 'name']) : [],
+            'departments' => $isEveryones ? Department::query()->whereHas('requisitions')->orderBy('name')->get(['id', 'name']) : [],
+            'businessUnits' => $businessUnits->count() > 1 ? $businessUnits : [],
+        ];
+    }
+
+    /**
+     * Catalogs for the form, the vehicles with the trips that have them occupied, and the active bank accounts of the
+     * requester for the deposit.
      *
      * @return array<string, mixed>
      */
-    private function formOptions(User $requester): array
+    private function formOptions(User $requester, ?Requisition $requisition = null): array
     {
         return [
             'businessUnits' => BusinessUnit::query()->orderBy('code')->get(['id', 'code', 'name']),
             'projects' => Project::query()->orderBy('code')->get(['id', 'code', 'name']),
             'departments' => Department::query()->orderBy('name')->get(['id', 'name']),
+            'vehicles' => $this->vehicleOptions($requisition),
             'bankAccounts' => $requester->bankAccounts()
                 ->where('is_active', true)
                 ->orderBy('bank_name')
@@ -412,6 +474,7 @@ class RequisitionController extends Controller
         return [
             'expenseTypes' => ExpenseType::query()
                 ->where('is_requestable', true)
+                ->unless($requisition->is_deductible, fn (Builder $query) => $query->where('calculation_method', '!=', CalculationMethod::FuelByDistance))
                 ->with(['expenseRates' => fn (HasMany $query) => $query->validOn($requisition->requested_on)->orderBy('name')])
                 ->orderBy('sort_order')
                 ->get()
@@ -427,16 +490,32 @@ class RequisitionController extends Controller
                         'amount' => $rate->amount,
                     ]),
                 ]),
-            'vehicles' => Vehicle::query()
-                ->where('is_active', true)
-                ->orderBy('model')
-                ->with(Vehicle::ServiceRelations)
-                ->get(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter'])
-                ->map(fn (Vehicle $vehicle): array => [
-                    ...$vehicle->only(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter']),
-                    'service_warnings' => $vehicle->serviceWarnings(),
-                ]),
+            'vehicles' => $this->vehicleOptions($requisition),
+            'vehicleId' => $requisition->vehicle_id,
+            'trip' => ['starts_on' => $requisition->starts_on->toDateString(), 'ends_on' => $requisition->ends_on->toDateString()],
             'tripDays' => (int) $requisition->starts_on->diffInDays($requisition->ends_on) + 1,
         ];
+    }
+
+    /**
+     * The active vehicles, with the services that are close or overdue and the other trips that have each one occupied.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function vehicleOptions(?Requisition $requisition): array
+    {
+        $bookings = $this->listBookings->ofVehicles($requisition);
+
+        return Vehicle::query()
+            ->where('is_active', true)
+            ->orderBy('model')
+            ->with(Vehicle::ServiceRelations)
+            ->get(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter'])
+            ->map(fn (Vehicle $vehicle): array => [
+                ...$vehicle->only(['id', 'model', 'plate_number', 'tank_capacity_liters', 'km_per_liter']),
+                'bookings' => $bookings[$vehicle->id] ?? [],
+                'service_warnings' => $vehicle->serviceWarnings(),
+            ])
+            ->all();
     }
 }

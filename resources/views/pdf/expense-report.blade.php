@@ -10,11 +10,12 @@
 @endphp
 
 <x-pdf.layout
-    :kind="'Comprobación de gastos '.$expenseReport->sequence"
+    :kind="'Comprobación de gastos '.$expenseReport->sequence.($expenseReport->requisition->is_deductible ? '' : ' · NC')"
     :folio="$expenseReport->requisition->number"
     :details="[
         'Solicitante' => $expenseReport->requisition->requester?->name,
         'Proyecto' => $expenseReport->requisition->project?->name,
+        'Ciudad' => $expenseReport->requisition->service_location,
         'Fecha de envío' => $expenseReport->submitted_at?->format('d/m/Y'),
     ]"
     :status="$expenseReport->status->label()"
@@ -122,12 +123,12 @@
         </table>
     </x-pdf.card>
 
-    <x-pdf.card title="Firmas">
+    <x-pdf.card title="Firmas" keep-together>
         <x-pdf.signatures :signatures="$signatures" />
     </x-pdf.card>
 
     @if ($showHistory)
-        <x-pdf.card title="Historial de revisión">
+        <x-pdf.card keep-together title="Historial de revisión">
             <x-pdf.timeline :approvals="$expenseReport->approvals" />
         </x-pdf.card>
     @endif

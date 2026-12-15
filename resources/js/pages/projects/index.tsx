@@ -180,7 +180,9 @@ function ProjectForm({
                     {({ processing, errors }) => (
                         <>
                             <div className="grid gap-2">
-                                <Label htmlFor="project-code">Clave</Label>
+                                <Label htmlFor="project-code" required>
+                                    Clave
+                                </Label>
                                 <Input
                                     id="project-code"
                                     name="code"
@@ -206,7 +208,9 @@ function ProjectForm({
                             </div>
 
                             <div className="grid gap-2">
-                                <Label htmlFor="project-name">Nombre</Label>
+                                <Label htmlFor="project-name" required>
+                                    Nombre
+                                </Label>
                                 <Input
                                     id="project-name"
                                     name="name"

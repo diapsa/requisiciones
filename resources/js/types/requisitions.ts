@@ -1,4 +1,5 @@
 import type { CalculationMethod, ScheduledService } from './catalogs';
+import type { VehicleItemStatus } from './equipment';
 
 export type RequisitionStatus =
     | 'draft'
@@ -35,6 +36,7 @@ export type RequisitionFormOptions = {
     businessUnits: CodeOption[];
     projects: CodeOption[];
     departments: NamedOption[];
+    vehicles: VehicleOption[];
     bankAccounts: BankAccountOption[];
 };
 
@@ -54,6 +56,27 @@ export type RequisitionScopeOption = {
 export type RequisitionFilters = {
     search: string;
     status: RequisitionStatus | null;
+    project: number | null;
+    /** Only the deductible ones or only the NC ones. */
+    type: 'deductible' | 'nc' | null;
+    /** Trips that fall in these dates, even partly. */
+    from: string | null;
+    to: string | null;
+    /** Only for everyone's list, like the business unit and the department. */
+    requester: number | null;
+    business_unit: number | null;
+    department: number | null;
+};
+
+/**
+ * The choices of the filters, only the ones the requisitions of the list use. The requester, the department and the
+ * business unit come empty when they do not apply.
+ */
+export type RequisitionFilterOptions = {
+    projects: { id: number; code: string; name: string }[];
+    requesters: { id: number; name: string }[];
+    departments: { id: number; name: string }[];
+    businessUnits: { id: number; code: string; name: string }[];
 };
 
 /**
@@ -68,6 +91,7 @@ export type RequisitionStatusOption = {
 export type RequisitionListItem = {
     id: number;
     number: string;
+    is_deductible: boolean;
     status: RequisitionStatus;
     status_label: string;
     requester: string | null;
@@ -89,6 +113,8 @@ export type RequisitionFormValues = {
     project_id: number;
     department_id: number;
     bank_account_id: number;
+    vehicle_id: number | null;
+    is_deductible: boolean;
     service_description: string;
     starts_on: string;
     ends_on: string;
@@ -97,6 +123,7 @@ export type RequisitionFormValues = {
 export type RequisitionDetail = {
     id: number;
     number: string;
+    is_deductible: boolean;
     status: RequisitionStatus;
     status_label: string;
     requester: string | null;
@@ -114,6 +141,12 @@ export type RequisitionDetail = {
     /** End of the month the trip ends in, while the requisition still takes expense reports. */
     expense_report_due_on: string | null;
     is_expense_report_late: boolean;
+    /** Who cancelled it, when and why; null unless it is cancelled. */
+    cancellation: {
+        cancelled_at: string | null;
+        cancelled_by: string | null;
+        reason: string | null;
+    } | null;
 };
 
 export type PaymentMethod = 'transfer' | 'cash' | 'card';
@@ -204,7 +237,25 @@ export type VehicleOption = {
     plate_number: string | null;
     tank_capacity_liters: string;
     km_per_liter: string;
+    bookings: Booking[];
     service_warnings: ScheduledService[];
+};
+
+/**
+ * The first and the last day of a trip.
+ */
+export type TripDates = { starts_on: string; ends_on: string };
+
+/**
+ * A trip that has a vehicle or an equipment occupied on its dates.
+ */
+export type Booking = {
+    number: string;
+    requester: string | null;
+    starts_on: string;
+    ends_on: string;
+    /** The trip is over and it has not come back; it only warns. */
+    is_overdue: boolean;
 };
 
 /**
@@ -213,6 +264,9 @@ export type VehicleOption = {
 export type RequisitionItemFormOptions = {
     expenseTypes: RequestableExpenseType[];
     vehicles: VehicleOption[];
+    /** The vehicle chosen with the trip data, which a fuel item starts with. */
+    vehicleId: number | null;
+    trip: TripDates;
     tripDays: number;
 };
 
@@ -235,6 +289,7 @@ export type RequisitionApproval = {
 export type AuthorizationListItem = {
     id: number;
     number: string;
+    is_deductible: boolean;
     requester: string | null;
     project: Pick<CodeOption, 'code' | 'name'> | null;
     service_description: string;
@@ -263,6 +318,24 @@ export type VehicleInspectionItem = {
     result: InspectionResult;
     comment: string | null;
     has_photo: boolean;
+};
+
+/**
+ * How something the vehicle carries was found on the trip.
+ */
+export type VehicleInspectionArticle = {
+    id: number;
+    name: string;
+    /** How it was the last time someone looked at it: on this trip or, before that, in the inventory. */
+    known_status: VehicleItemStatus;
+    /** Null until it is checked before leaving. */
+    departure_status: VehicleItemStatus | null;
+    departure_comment: string | null;
+    arrival_status: VehicleItemStatus | null;
+    arrival_comment: string | null;
+    /** "falta", "en mal estado al regresar"...; null when nothing is wrong. */
+    problem: string | null;
+    problem_comment: string | null;
 };
 
 /**
@@ -298,6 +371,7 @@ export type VehicleInspectionDetail = {
     notes: string | null;
     attention_count: number;
     items: VehicleInspectionItem[];
+    articles: VehicleInspectionArticle[];
 };
 
 /**
@@ -315,6 +389,8 @@ export type VehicleInspectionOptions = {
         group: string;
         /** Documents and equipment: the question is whether the vehicle carries them. */
         is_carried: boolean;
+        /** False for what is now checked with the vehicle's inventory and only old inspections have. */
+        is_asked: boolean;
     }[];
     results: { value: InspectionResult; label: string }[];
     /** The same results worded for documents and equipment: Sí, No, No aplica. */

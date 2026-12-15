@@ -92,14 +92,40 @@ enum VehicleCheckPoint: string
     }
 
     /**
-     * The points in checklist order: [['value' => 'jack', 'label' => 'Gato', 'group' => 'Equipo a bordo', 'is_carried' => true], ...].
+     * The points the checklist asks about. What the vehicle carries used to be here and is now checked with its
+     * inventory; the inspections filled in before keep those points.
      *
-     * @return list<array{value: string, label: string, group: string, is_carried: bool}>
+     * @return list<self>
+     */
+    public static function asked(): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $point): bool => ! $point->isInventory()));
+    }
+
+    /**
+     * What a new vehicle's inventory starts with.
+     *
+     * @return list<self>
+     */
+    public static function inventory(): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $point): bool => $point->isInventory()));
+    }
+
+    public function isInventory(): bool
+    {
+        return $this->group() === 'Equipo a bordo';
+    }
+
+    /**
+     * The points in checklist order: [['value' => 'jack', 'label' => 'Gato', 'group' => 'Equipo a bordo', 'is_carried' => true, 'is_asked' => false], ...].
+     *
+     * @return list<array{value: string, label: string, group: string, is_carried: bool, is_asked: bool}>
      */
     public static function options(): array
     {
         return array_map(
-            fn (self $point): array => ['value' => $point->value, 'label' => $point->label(), 'group' => $point->group(), 'is_carried' => $point->isCarried()],
+            fn (self $point): array => ['value' => $point->value, 'label' => $point->label(), 'group' => $point->group(), 'is_carried' => $point->isCarried(), 'is_asked' => ! $point->isInventory()],
             self::cases(),
         );
     }

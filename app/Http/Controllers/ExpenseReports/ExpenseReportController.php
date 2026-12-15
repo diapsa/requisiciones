@@ -34,7 +34,7 @@ class ExpenseReportController extends Controller
             ->withSum('expenses', 'total_amount')
             ->withCasts(['expenses_sum_total_amount' => 'decimal:2'])
             ->latest('id')
-            ->simplePaginate(20)
+            ->paginate(self::PER_PAGE)
             ->through(fn (ExpenseReport $report): array => [
                 'id' => $report->id,
                 'sequence' => $report->sequence,
@@ -77,6 +77,7 @@ class ExpenseReportController extends Controller
             'requisition' => [
                 'id' => $requisition->id,
                 'number' => $requisition->number,
+                'is_deductible' => $requisition->is_deductible,
                 'requester' => $requisition->requester?->name,
                 'starts_on' => $requisition->starts_on->toDateString(),
                 'ends_on' => $requisition->ends_on->toDateString(),

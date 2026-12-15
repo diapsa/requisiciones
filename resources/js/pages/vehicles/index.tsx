@@ -1,11 +1,12 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
-import { ChevronRight, Pencil } from 'lucide-react';
+import { ChevronRight, Pencil, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import {
     destroy,
     store,
     update,
 } from '@/actions/App/Http/Controllers/VehicleController';
+import { BookingNotes } from '@/components/booking-notes';
 import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog';
 import { PageHeader } from '@/components/page-header';
 import InputError from '@/components/input-error';
@@ -15,14 +16,20 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { DocumentWarnings } from '@/components/vehicles/document-warnings';
 import { ServiceWarnings } from '@/components/vehicles/service-warnings';
-import { formatNumber, formatRequisitionCount } from '@/lib/catalogs';
+import {
+    formatDate,
+    formatNumber,
+    formatRequisitionCount,
+} from '@/lib/catalogs';
 import { index } from '@/routes/vehicles';
+import { index as items } from '@/routes/vehicles/items';
 import { index as maintenances } from '@/routes/vehicles/maintenances';
 import type { Vehicle } from '@/types';
 
 /**
- * Coordinators and managers come here for the maintenance and the inspections of each vehicle;
+ * Coordinators and managers come here for the maintenance, the inventory and the inspections of each vehicle;
  * only whoever manages the catalogs adds, edits or deletes vehicles.
  */
 export default function VehiclesIndex({ vehicles }: { vehicles: Vehicle[] }) {
@@ -42,7 +49,7 @@ export default function VehiclesIndex({ vehicles }: { vehicles: Vehicle[] }) {
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 <PageHeader
                     title="Vehículos"
-                    description="Unidades de la empresa con su mantenimiento, sus revisiones y el tanque y rendimiento para calcular la gasolina."
+                    description="Abre un vehículo para ver su mantenimiento, su inventario y sus revisiones."
                 />
 
                 <div
@@ -106,6 +113,58 @@ function MaintenanceLink({ vehicle }: { vehicle: Vehicle }) {
 }
 
 /**
+ * When its insurance expires, or the warning once it or the verification is close to expiring.
+ */
+function DocumentExpiry({ vehicle }: { vehicle: Vehicle }) {
+    if (vehicle.document_warnings.length > 0) {
+        return (
+            <DocumentWarnings
+                warnings={vehicle.document_warnings}
+                className="mt-1 min-w-40"
+            />
+        );
+    }
+
+    if (vehicle.insurance_expires_on === null) {
+        return null;
+    }
+
+    return (
+        <div className="text-xs whitespace-nowrap text-muted-foreground">
+            Seguro al {formatDate(vehicle.insurance_expires_on)}
+        </div>
+    );
+}
+
+/**
+ * Whether it carries everything it should, as the link to its inventory.
+ */
+function InventoryLink({ vehicle }: { vehicle: Vehicle }) {
+    return (
+        <Link
+            href={items(vehicle.id)}
+            className="group inline-flex items-center gap-1.5 rounded-sm py-1 whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        >
+            <span className="sr-only">Inventario de {vehicle.model}: </span>
+            {vehicle.items_to_replace_count > 0 ? (
+                <span className="inline-flex items-center gap-1.5 font-medium text-amber-700 dark:text-amber-300">
+                    <TriangleAlert className="size-4 shrink-0" />
+                    {vehicle.items_to_replace_count} por reponer
+                </span>
+            ) : vehicle.items_count > 0 ? (
+                'Completo'
+            ) : (
+                'Sin artículos'
+            )}
+            <ChevronRight
+                aria-hidden="true"
+                className="size-4 shrink-0 opacity-60 transition-opacity group-hover:opacity-100"
+            />
+        </Link>
+    );
+}
+
+/**
  * An inactive vehicle does not warn, so it cannot say it is up to date.
  */
 function maintenanceSummary(vehicle: Vehicle): string {
@@ -143,7 +202,13 @@ function VehicleList({
                                 Vehículo
                             </th>
                             <th scope="col" className="px-4 py-3 font-medium">
+                                Ocupación
+                            </th>
+                            <th scope="col" className="px-4 py-3 font-medium">
                                 Mantenimiento
+                            </th>
+                            <th scope="col" className="px-4 py-3 font-medium">
+                                Inventario
                             </th>
                             <th
                                 scope="col"
@@ -181,15 +246,28 @@ function VehicleList({
                                 className="data-[editing=true]:bg-muted/50"
                             >
                                 <td className="px-4 py-3">
-                                    <div className="font-medium wrap-anywhere">
+                                    <Link
+                                        href={maintenances(vehicle.id)}
+                                        className="rounded-sm font-medium wrap-anywhere underline decoration-muted-foreground/50 underline-offset-4 outline-none hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring"
+                                    >
                                         {vehicle.model}
-                                    </div>
+                                    </Link>
                                     <div className="font-mono text-xs whitespace-nowrap text-muted-foreground">
                                         {vehicle.plate_number ?? 'Sin placas'}
                                     </div>
+                                    <DocumentExpiry vehicle={vehicle} />
+                                </td>
+                                <td className="px-4 py-3">
+                                    <BookingNotes
+                                        bookings={vehicle.bookings}
+                                        className="min-w-52"
+                                    />
                                 </td>
                                 <td className="px-4 py-3">
                                     <MaintenanceLink vehicle={vehicle} />
+                                </td>
+                                <td className="px-4 py-3">
+                                    <InventoryLink vehicle={vehicle} />
                                 </td>
                                 <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
                                     {formatNumber(vehicle.tank_capacity_liters)}{' '}
@@ -242,7 +320,10 @@ function VehicleList({
                                                         : vehicle.maintenances_count >
                                                             0
                                                           ? 'No se puede eliminar: tiene mantenimientos registrados. Desactívalo en su lugar.'
-                                                          : undefined
+                                                          : vehicle.item_events_count >
+                                                              0
+                                                            ? 'No se puede eliminar: su inventario ya tiene historial. Desactívalo en su lugar.'
+                                                            : undefined
                                                 }
                                             />
                                         </div>
@@ -288,7 +369,9 @@ function VehicleForm({
                     {({ processing, errors }) => (
                         <>
                             <div className="grid gap-2">
-                                <Label htmlFor="vehicle-model">Modelo</Label>
+                                <Label htmlFor="vehicle-model" required>
+                                    Modelo
+                                </Label>
                                 <Input
                                     id="vehicle-model"
                                     name="model"
@@ -314,10 +397,7 @@ function VehicleForm({
 
                             <div className="grid gap-2">
                                 <Label htmlFor="vehicle-plate-number">
-                                    Placas{' '}
-                                    <span className="font-normal text-muted-foreground">
-                                        (opcional)
-                                    </span>
+                                    Placas
                                 </Label>
                                 <Input
                                     id="vehicle-plate-number"
@@ -344,7 +424,10 @@ function VehicleForm({
 
                             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                                 <div className="grid content-start gap-2">
-                                    <Label htmlFor="vehicle-tank-capacity">
+                                    <Label
+                                        htmlFor="vehicle-tank-capacity"
+                                        required
+                                    >
                                         Tanque (litros)
                                     </Label>
                                     <Input
@@ -376,7 +459,10 @@ function VehicleForm({
                                 </div>
 
                                 <div className="grid content-start gap-2">
-                                    <Label htmlFor="vehicle-km-per-liter">
+                                    <Label
+                                        htmlFor="vehicle-km-per-liter"
+                                        required
+                                    >
                                         Rendimiento (km/L)
                                     </Label>
                                     <Input
@@ -402,6 +488,68 @@ function VehicleForm({
                                     <InputError
                                         id="vehicle-km-per-liter-error"
                                         message={errors.km_per_liter}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                                <div className="grid content-start gap-2">
+                                    <Label
+                                        htmlFor="vehicle-insurance-expires-on"
+                                        required
+                                    >
+                                        Vence el seguro
+                                    </Label>
+                                    <Input
+                                        id="vehicle-insurance-expires-on"
+                                        name="insurance_expires_on"
+                                        type="date"
+                                        defaultValue={
+                                            vehicle?.insurance_expires_on ??
+                                            undefined
+                                        }
+                                        required
+                                        disabled={processing}
+                                        aria-invalid={Boolean(
+                                            errors.insurance_expires_on,
+                                        )}
+                                        aria-describedby={
+                                            errors.insurance_expires_on
+                                                ? 'vehicle-insurance-expires-on-error'
+                                                : undefined
+                                        }
+                                    />
+                                    <InputError
+                                        id="vehicle-insurance-expires-on-error"
+                                        message={errors.insurance_expires_on}
+                                    />
+                                </div>
+
+                                <div className="grid content-start gap-2">
+                                    <Label htmlFor="vehicle-verification-expires-on">
+                                        Vence la verificación
+                                    </Label>
+                                    <Input
+                                        id="vehicle-verification-expires-on"
+                                        name="verification_expires_on"
+                                        type="date"
+                                        defaultValue={
+                                            vehicle?.verification_expires_on ??
+                                            undefined
+                                        }
+                                        disabled={processing}
+                                        aria-invalid={Boolean(
+                                            errors.verification_expires_on,
+                                        )}
+                                        aria-describedby={
+                                            errors.verification_expires_on
+                                                ? 'vehicle-verification-expires-on-error'
+                                                : undefined
+                                        }
+                                    />
+                                    <InputError
+                                        id="vehicle-verification-expires-on-error"
+                                        message={errors.verification_expires_on}
                                     />
                                 </div>
                             </div>

@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Enums\FuelLevel;
 use App\Enums\InspectionResult;
 use App\Enums\VehicleCheckPoint;
+use App\Http\Requests\Concerns\ChecksVehicleItems;
 use App\Models\VehicleInspection;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -12,10 +13,13 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 
 /**
- * The person responsible fills in the vehicle checklist, or checks the vehicle again. Every point is sent each time.
+ * The person responsible fills in the vehicle checklist, or checks the vehicle again. Every point and
+ * every article of its inventory is sent each time.
  */
 class SaveVehicleInspectionRequest extends FormRequest
 {
+    use ChecksVehicleItems;
+
     /**
      * Largest photo accepted, in kilobytes (10 MB, enough for a photo taken with a phone).
      */
@@ -45,10 +49,11 @@ class SaveVehicleInspectionRequest extends FormRequest
             'departure_km' => ['required', 'integer', 'min:0', 'max:'.self::MaxOdometerKm],
             'departure_fuel_level' => ['required', Rule::enum(FuelLevel::class)],
             'notes' => ['nullable', 'string', 'max:1000'],
-            'items' => ['required', 'array:'.implode(',', array_column(VehicleCheckPoint::cases(), 'value'))],
+            'items' => ['required', 'array:'.implode(',', array_column(VehicleCheckPoint::asked(), 'value'))],
+            ...$this->articleRules($this->inspection()->itemsToCheck()),
         ];
 
-        foreach (VehicleCheckPoint::cases() as $point) {
+        foreach (VehicleCheckPoint::asked() as $point) {
             $key = "items.{$point->value}";
 
             $rules["{$key}.result"] = ['required', Rule::enum(InspectionResult::class)];
@@ -85,6 +90,7 @@ class SaveVehicleInspectionRequest extends FormRequest
             'items.*.photo.uploaded' => 'No se pudo subir la foto. Intenta de nuevo.',
             'items.*.photo.mimes' => 'La foto debe ser JPG, PNG o WEBP.',
             'items.*.photo.max' => 'La foto no puede pesar más de 10 MB.',
+            ...$this->articleMessages(),
         ];
     }
 
@@ -115,7 +121,7 @@ class SaveVehicleInspectionRequest extends FormRequest
     {
         $points = [];
 
-        foreach (VehicleCheckPoint::cases() as $point) {
+        foreach (VehicleCheckPoint::asked() as $point) {
             $key = "items.{$point->value}";
             $comment = trim($this->string("{$key}.comment")->toString());
             $photo = $this->file("{$key}.photo");

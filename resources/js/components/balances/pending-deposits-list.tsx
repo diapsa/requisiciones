@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { Check, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { NonDeductibleBadge } from '@/components/requisitions/non-deductible-badge';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { formatCurrency, formatDateRange } from '@/lib/catalogs';
 import { show } from '@/routes/requisitions';
@@ -33,10 +34,15 @@ export function PendingDepositsList({
                         >
                             <div className="grid min-w-0 gap-0.5">
                                 <p className="truncate font-semibold">
-                                    {deposit.requester ?? '—'}
+                                    {deposit.requester}
                                 </p>
-                                <p className="truncate font-mono text-xs text-muted-foreground">
-                                    {deposit.number}
+                                <p className="flex min-w-0 items-center gap-1.5">
+                                    <span className="truncate font-mono text-xs text-muted-foreground">
+                                        {deposit.number}
+                                    </span>
+                                    {deposit.is_deductible === false && (
+                                        <NonDeductibleBadge className="shrink-0" />
+                                    )}
                                 </p>
                                 <p className="truncate text-muted-foreground">
                                     {formatDateRange(

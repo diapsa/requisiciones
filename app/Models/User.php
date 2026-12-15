@@ -18,6 +18,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property int $id
  * @property string $name
  * @property string $email
+ * @property string|null $signature_path The image of their signature, in the private disk; printed in the PDF once they send or authorize.
  * @property Carbon|null $email_verified_at
  * @property string $password
  * @property string|null $two_factor_secret
@@ -28,11 +29,14 @@ use Spatie\Permission\Traits\HasRoles;
  * @property Carbon|null $updated_at
  */
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
+#[Hidden(['password', 'signature_path', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasRoles, Notifiable, TwoFactorAuthenticatable;
+
+    /** Where the signatures are kept: private, nobody opens them by a public link. */
+    public const string SignatureDisk = 'local';
 
     /** @return HasMany<BankAccount, $this> */
     public function bankAccounts(): HasMany
@@ -53,7 +57,7 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
-     * Whether the user appears in requisitions, approvals or bank accounts.
+     * Whether the user appears in requisitions, approvals, bank accounts or the history of the equipment.
      * Deleting a user with history would break those records, so they have to stay.
      */
     public function hasHistory(): bool
@@ -61,7 +65,10 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->requisitions()->withTrashed()->exists()
             || $this->approvals()->exists()
             || $this->bankAccounts()->exists()
-            || Requisition::query()->where('closed_by', $this->id)->exists();
+            || Requisition::query()->where('closed_by', $this->id)->exists()
+            || EquipmentLoan::query()->whereAny(['handed_out_by', 'received_by'], $this->id)->exists()
+            || EquipmentEvent::query()->where('user_id', $this->id)->exists()
+            || VehicleItemEvent::query()->where('user_id', $this->id)->exists();
     }
 
     /**

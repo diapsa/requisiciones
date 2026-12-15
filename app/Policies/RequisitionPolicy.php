@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Enums\ApprovalStage;
 use App\Enums\RequisitionStatus;
+use App\Enums\Role;
 use App\Models\Requisition;
 use App\Models\User;
 
@@ -41,16 +42,28 @@ class RequisitionPolicy
     }
 
     /**
+     * The requester cancels their own trip; the manager, anyone's (docs/reglas-de-negocio.md#cancelación).
+     */
+    public function cancel(User $user, Requisition $requisition): bool
+    {
+        return ($requisition->requester_id === $user->id || $user->can('approve requisitions'))
+            && $requisition->acceptsCancellation();
+    }
+
+    /**
      * Whoever's turn it is: any coordinator first, then any manager. The role is enough; nobody is assigned to a requester.
-     * Nobody decides on their own requisition.
+     * A coordinator gives the first authorization of their own requisition too; the final one is always someone else's.
      */
     public function decide(User $user, Requisition $requisition): bool
     {
-        if ($requisition->requester_id === $user->id) {
+        $stage = $requisition->currentApprovalStage();
+        $coordinatorAuthorizesOwn = $stage === ApprovalStage::Coordinator && $user->hasRole(Role::Coordinator);
+
+        if ($requisition->requester_id === $user->id && ! $coordinatorAuthorizesOwn) {
             return false;
         }
 
-        return match ($requisition->currentApprovalStage()) {
+        return match ($stage) {
             ApprovalStage::Coordinator => $user->can('approve team requisitions'),
             ApprovalStage::Manager => $user->can('approve requisitions'),
             ApprovalStage::DepositConfirmation, null => false,
@@ -66,6 +79,16 @@ class RequisitionPolicy
         return $requisition->requester_id === $user->id
             && $user->can('register deposits')
             && $requisition->acceptsDeposits();
+    }
+
+    /**
+     * Whoever looks after the equipment assigns it to the trip, their own included, from the draft until the
+     * requisition is finished (docs/reglas-de-negocio.md#equipos).
+     */
+    public function chooseEquipment(User $user, Requisition $requisition): bool
+    {
+        return $user->can('manage equipment')
+            && $requisition->acceptsEquipment();
     }
 
     public function closeSettlement(User $user, Requisition $requisition): bool

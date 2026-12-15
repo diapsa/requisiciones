@@ -4,10 +4,12 @@ namespace App\Models;
 
 use App\Enums\FuelLevel;
 use App\Enums\InspectionResult;
+use App\Enums\VehicleItemStatus;
 use Carbon\CarbonImmutable;
 use Database\Factories\VehicleInspectionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -163,13 +165,54 @@ class VehicleInspection extends Model
     }
 
     /**
-     * How many points need attention, from the loaded items when they are loaded.
+     * How many points need attention and how many articles of the vehicle were broken or lost, from the loaded
+     * relations when they are loaded.
      */
     public function attentionCount(): int
     {
         $items = $this->relationLoaded('items') ? $this->items : $this->items()->get();
+        $checks = $this->relationLoaded('itemChecks') ? $this->itemChecks : $this->itemChecks()->get();
 
-        return $items->where('result', InspectionResult::NeedsAttention)->count();
+        return $items->where('result', InspectionResult::NeedsAttention)->count()
+            + $checks->filter(fn (VehicleItemCheck $check): bool => $check->problem() !== null)->count();
+    }
+
+    /**
+     * What has to be looked for in the vehicle before it leaves: what was already checked on this trip and, until it
+     * is back, anything else it carries, which is not saved yet.
+     *
+     * @return Collection<int, VehicleItemCheck>
+     */
+    public function itemsToCheck(): Collection
+    {
+        $checks = $this->itemChecks()->orderBy('id')->get();
+
+        if ($this->arrived_at !== null) {
+            return $checks;
+        }
+
+        $newItems = VehicleItem::query()
+            ->where('vehicle_id', $this->vehicle_id)
+            ->whereKeyNot($checks->pluck('vehicle_item_id')->all())
+            ->orderBy('name')
+            ->orderBy('number')
+            ->get();
+
+        foreach ($newItems as $item) {
+            $checks->push($this->itemChecks()->make(['vehicle_item_id' => $item->id, 'name' => $item->label()])->setRelation('vehicleItem', $item));
+        }
+
+        return $checks;
+    }
+
+    /**
+     * What left with the vehicle and has to come back with it.
+     *
+     * @return Collection<int, VehicleItemCheck>
+     */
+    public function itemsToReturn(): Collection
+    {
+        return $this->itemChecks()->where('departure_status', '!=', VehicleItemStatus::Missing)->orderBy('id')->get();
     }
 
     /** @return BelongsTo<Requisition, $this> */
@@ -200,5 +243,15 @@ class VehicleInspection extends Model
     public function items(): HasMany
     {
         return $this->hasMany(VehicleInspectionItem::class);
+    }
+
+    /**
+     * How what the vehicle carries was found.
+     *
+     * @return HasMany<VehicleItemCheck, $this>
+     */
+    public function itemChecks(): HasMany
+    {
+        return $this->hasMany(VehicleItemCheck::class);
     }
 }

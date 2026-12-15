@@ -27,7 +27,6 @@ erDiagram
     departments ||--o{ requisitions : "classifies"
     business_units ||--o{ requisitions : "issues"
     projects ||--o{ requisitions : "charged to"
-    requisitions |o--o{ requisitions : "parent of"
     requisitions ||--|{ requisition_items : "contains"
     requisitions ||--o{ payments : "has"
     requisitions ||--o{ expense_reports : "settled by"
@@ -39,6 +38,7 @@ erDiagram
     expense_types ||--o{ expenses : "classifies"
     expense_types ||--o{ expense_rates : "has"
     vehicles |o--o{ requisition_items : "used in"
+    vehicles |o--o{ requisitions : "taken in"
     requisitions ||--o{ vehicle_inspections : "checks"
     vehicles ||--o{ vehicle_inspections : "inspected in"
     vehicles ||--o{ vehicle_maintenances : "serviced in"
@@ -47,11 +47,33 @@ erDiagram
     users ||--o{ vehicle_inspections : "inspects"
     users ||--o{ vehicle_inspections : "assigns"
     vehicle_inspections ||--|{ vehicle_inspection_items : "contains"
+    vehicles ||--o{ vehicle_items : "carries"
+    vehicle_inspections ||--o{ vehicle_item_checks : "checks"
+    vehicle_items ||--o{ vehicle_item_checks : "checked in"
+    vehicles ||--o{ vehicle_item_events : "logs"
+    vehicle_items ||--o{ vehicle_item_events : "logs"
+    vehicle_inspections |o--o{ vehicle_item_events : "logs"
+    users ||--o{ vehicle_item_events : "causes"
+    business_units ||--o{ equipment : "keeps"
+    business_units |o--o{ equipment : "keeps the case of"
+    business_units ||--o{ equipment_items : "keeps"
+    equipment ||--o{ equipment_items : "includes"
+    requisitions ||--o{ equipment_loans : "takes"
+    equipment ||--o{ equipment_loans : "goes out in"
+    users |o--o{ equipment_loans : "hands out"
+    users |o--o{ equipment_loans : "receives"
+    equipment_loans ||--o{ equipment_loan_items : "contains"
+    equipment_items |o--o{ equipment_loan_items : "goes out as"
+    equipment ||--o{ equipment_events : "logs"
+    equipment_items |o--o{ equipment_events : "logs"
+    equipment_loans |o--o{ equipment_events : "logs"
+    users ||--o{ equipment_events : "causes"
 
     users {
         bigint id PK
         varchar name
         varchar email UK
+        varchar signature_path
         bigint coordinator_id FK
     }
     bank_accounts {
@@ -61,8 +83,6 @@ erDiagram
         varchar account_holder
         varchar account_type
         text account_number
-        varchar bank_city
-        varchar branch_number
         boolean is_active
     }
     departments {
@@ -86,6 +106,10 @@ erDiagram
         decimal tank_capacity_liters
         decimal km_per_liter
         boolean is_active
+        date insurance_expires_on
+        date verification_expires_on
+        varchar insurance_last_notice
+        varchar verification_last_notice
     }
     expense_types {
         bigint id PK
@@ -108,13 +132,13 @@ erDiagram
         bigint id PK
         varchar number UK
         int sequence
-        varchar suffix
-        bigint parent_id FK
         bigint requester_id FK
         bigint bank_account_id FK
         bigint department_id FK
         bigint business_unit_id FK
         bigint project_id FK
+        bigint vehicle_id FK
+        boolean is_deductible
         text service_description
         varchar service_location
         date requested_on
@@ -231,6 +255,105 @@ erDiagram
         text comment
         varchar photo_path
     }
+    vehicle_items {
+        bigint id PK
+        bigint vehicle_id FK
+        varchar name
+        smallint number
+        varchar serial_number
+        varchar status
+        text comments
+        timestamp deleted_at
+    }
+    vehicle_item_checks {
+        bigint id PK
+        bigint vehicle_inspection_id FK
+        bigint vehicle_item_id FK
+        varchar name
+        varchar departure_status
+        text departure_comment
+        varchar arrival_status
+        text arrival_comment
+    }
+    vehicle_item_events {
+        bigint id PK
+        bigint vehicle_id FK
+        bigint vehicle_item_id FK
+        varchar item_name
+        bigint vehicle_inspection_id FK
+        bigint user_id FK
+        varchar type
+        json changes
+        text reason
+    }
+    equipment {
+        bigint id PK
+        varchar name
+        varchar description
+        varchar serial_number UK
+        varchar brand
+        varchar model
+        bigint business_unit_id FK
+        varchar place
+        bigint case_business_unit_id FK
+        varchar condition
+        date purchased_on
+        varchar supplier
+        varchar calibration_path
+        text comments
+        boolean is_active
+        timestamp reviewed_at
+    }
+    equipment_items {
+        bigint id PK
+        bigint equipment_id FK
+        varchar name
+        varchar serial_number
+        varchar brand
+        varchar model
+        bigint business_unit_id FK
+        varchar place
+        varchar condition
+        text comments
+        timestamp deleted_at
+    }
+    equipment_loans {
+        bigint id PK
+        bigint requisition_id FK
+        bigint equipment_id FK
+        bigint handed_out_by FK
+        timestamp handed_out_at
+        varchar departure_condition
+        timestamp confirmed_at
+        text confirmation_notes
+        bigint received_by FK
+        timestamp returned_at
+        varchar return_condition
+        text return_notes
+    }
+    equipment_loan_items {
+        bigint id PK
+        bigint equipment_loan_id FK
+        bigint equipment_item_id FK
+        varchar name
+        varchar serial_number
+        varchar condition_out
+        boolean was_received
+        varchar condition_in
+        text comment
+    }
+    equipment_events {
+        bigint id PK
+        bigint equipment_id FK
+        bigint equipment_item_id FK
+        varchar item_name
+        bigint equipment_loan_id FK
+        bigint user_id FK
+        varchar type
+        json changes
+        varchar condition
+        text reason
+    }
 ```
 
 `approvals` es una relación polimórfica: `approvable_type` indica si el registro es de una requisición (`requisition`), de una comprobación (`expense_report`) o de un pago (`payment`, el depósito que registra el solicitante), y `approvable_id` cuál. Los alias están en el morph map de `AppServiceProvider`.
@@ -252,6 +375,7 @@ Tabla de Laravel; se le agrega `coordinator_id`.
 | id             | bigint unsigned, PK               |                                                                                                    |                      |
 | name           | varchar(255)                      | Nombre completo                                                                                    | Solicitante          |
 | email          | varchar(255), único               | Correo para iniciar sesión                                                                         |                      |
+| signature_path | varchar(255), nulo                | Imagen de su firma en el disco privado; se imprime en el PDF cuando envía o autoriza               |                      |
 | coordinator_id | bigint unsigned, FK → users, nulo | **Sin uso**: cualquier coordinador autoriza, basta con el rol. Pendiente de eliminar con el senior | Autoriza coordinador |
 
 ### bank_accounts
@@ -266,8 +390,6 @@ Cuentas del empleado para depósitos y reembolsos. No se editan: si cambia la cu
 | account_holder | varchar(150)                | Titular                                  | Nombre (datos bancarios) |
 | account_type   | varchar(20)                 | `debit_card`, `account` o `clabe`        | "(No. de tarjeta)"       |
 | account_number | text, cifrado               | Número de tarjeta, cuenta o CLABE        | Cuenta / Cta. bancaria   |
-| bank_city      | varchar(100), nulo          | Plaza                                    | Plaza                    |
-| branch_number  | varchar(20), nulo           | Sucursal                                 | Sucursal                 |
 | is_active      | boolean, por defecto true   | Si se puede usar en nuevas requisiciones |                          |
 
 ### departments
@@ -295,14 +417,18 @@ Cuentas del empleado para depósitos y reembolsos. No se editan: si cambia la cu
 
 ### vehicles
 
-| Campo                | Tipo                      | Descripción          | Origen                         |
-| -------------------- | ------------------------- | -------------------- | ------------------------------ |
-| id                   | bigint unsigned, PK       |                      |                                |
-| model                | varchar(100)              | Modelo del vehículo  | Etiqueta del concepto Traslado |
-| plate_number         | varchar(20), nulo         | Placas               |                                |
-| tank_capacity_liters | decimal(6,2)              | Capacidad del tanque | Auto litros del tanque         |
-| km_per_liter         | decimal(6,2)              | Rendimiento          | Eficiencia km/L                |
-| is_active            | boolean, por defecto true | Si se puede elegir   |                                |
+| Campo                    | Tipo                      | Descripción                                                         | Origen                         |
+| ------------------------ | ------------------------- | ------------------------------------------------------------------- | ------------------------------ |
+| id                       | bigint unsigned, PK       |                                                                     |                                |
+| model                    | varchar(100)              | Modelo del vehículo                                                 | Etiqueta del concepto Traslado |
+| plate_number             | varchar(20), nulo         | Placas                                                              |                                |
+| tank_capacity_liters     | decimal(6,2)              | Capacidad del tanque                                                | Auto litros del tanque         |
+| km_per_liter             | decimal(6,2)              | Rendimiento                                                         | Eficiencia km/L                |
+| is_active                | boolean, por defecto true | Si se puede elegir                                                  |                                |
+| insurance_expires_on     | date, nulo                | Último día en que vale el seguro. Obligatorio en el formulario      |                                |
+| verification_expires_on  | date, nulo                | Último día en que vale la verificación                              |                                |
+| insurance_last_notice    | varchar(30), nulo         | Último aviso del seguro que se mandó por correo (`soon:2027-01-15`) |                                |
+| verification_last_notice | varchar(30), nulo         | Último aviso de la verificación que se mandó por correo             |                                |
 
 ### expense_types
 
@@ -334,28 +460,31 @@ Tarifas con vigencia, para que un cambio no altere requisiciones anteriores.
 
 ### requisitions
 
-| Campo               | Tipo                                     | Descripción                                                    | Origen                                 |
-| ------------------- | ---------------------------------------- | -------------------------------------------------------------- | -------------------------------------- |
-| id                  | bigint unsigned, PK                      |                                                                |                                        |
-| number              | varchar(50), único                       | Folio completo, generado por el sistema                        | No. de requisición                     |
-| sequence            | int unsigned                             | Consecutivo del folio                                          | Folio                                  |
-| suffix              | varchar(5), nulo                         | Sufijo de requisición complementaria (`B`)                     | Folio                                  |
-| parent_id           | bigint unsigned, FK → requisitions, nulo | Requisición original de una complementaria                     |                                        |
-| requester_id        | bigint unsigned, FK → users              | Solicitante                                                    | Solicitante                            |
-| bank_account_id     | bigint unsigned, FK → bank_accounts      | Cuenta donde se deposita                                       | Datos bancarios                        |
-| department_id       | bigint unsigned, FK → departments        | Área                                                           | Área                                   |
-| business_unit_id    | bigint unsigned, FK → business_units     | Unidad de negocio                                              | Folio / unidad de negocio              |
-| project_id          | bigint unsigned, FK → projects           | Proyecto                                                       | Proyecto                               |
-| service_description | text                                     | Qué se va a hacer                                              | Descripción del servicio               |
-| service_location    | varchar(100), nulo                       | Ciudad del servicio                                            | Ciudad sin etiqueta en la comprobación |
-| requested_on        | date                                     | Fecha de solicitud                                             | Fecha de solicitud                     |
-| starts_on / ends_on | date                                     | Fechas del servicio                                            | Duración de servicio                   |
-| status              | varchar(30)                              | Estado (ver [reglas de negocio](reglas-de-negocio.md#estados)) |                                        |
-| approved_amount     | decimal(12,2), nulo                      | Total autorizado; nulo hasta que se aprueba                    | Total depósito aprobado                |
-| submitted_at        | timestamp, nulo                          | Cuándo el solicitante la envió                                 | Firma del solicitante                  |
-| terms_accepted_at   | timestamp, nulo                          | Cuándo aceptó los compromisos                                  | Compromisos                            |
-| closed_at           | timestamp, nulo                          | Cuándo se cerró el saldo                                       |                                        |
-| closed_by           | bigint unsigned, FK → users, nulo        | Quién cerró el saldo (gerente o administrador)                 |                                        |
+| Campo               | Tipo                                 | Descripción                                                         | Origen                                          |
+| ------------------- | ------------------------------------ | ------------------------------------------------------------------- | ----------------------------------------------- |
+| id                  | bigint unsigned, PK                  |                                                                     |                                                 |
+| number              | varchar(50), único                   | Folio completo, generado por el sistema                             | No. de requisición                              |
+| sequence            | int unsigned                         | Consecutivo del folio                                               | Folio                                           |
+| requester_id        | bigint unsigned, FK → users          | Solicitante                                                         | Solicitante                                     |
+| bank_account_id     | bigint unsigned, FK → bank_accounts  | Cuenta donde se deposita                                            | Datos bancarios                                 |
+| department_id       | bigint unsigned, FK → departments    | Área                                                                | Área                                            |
+| business_unit_id    | bigint unsigned, FK → business_units | Unidad de negocio                                                   | Folio / unidad de negocio                       |
+| project_id          | bigint unsigned, FK → projects       | Proyecto                                                            | Proyecto                                        |
+| vehicle_id          | bigint unsigned, FK → vehicles, nulo | Vehículo de la empresa que se lleva, aunque no pida gasolina        | No está en el Excel                             |
+| is_deductible       | boolean, default true                | Falso en la [requisición NC](reglas-de-negocio.md#requisiciones-nc) | Requisición aparte para lo que no tiene factura |
+| service_description | text                                 | Qué se va a hacer                                                   | Descripción del servicio                        |
+| service_location    | varchar(100), nulo                   | Ciudad del servicio                                                 | Ciudad sin etiqueta en la comprobación          |
+| requested_on        | date                                 | Fecha de solicitud                                                  | Fecha de solicitud                              |
+| starts_on / ends_on | date                                 | Fechas del servicio                                                 | Duración de servicio                            |
+| status              | varchar(30)                          | Estado (ver [reglas de negocio](reglas-de-negocio.md#estados))      |                                                 |
+| approved_amount     | decimal(12,2), nulo                  | Total autorizado; nulo hasta que se aprueba                         | Total depósito aprobado                         |
+| submitted_at        | timestamp, nulo                      | Cuándo el solicitante la envió                                      | Firma del solicitante                           |
+| terms_accepted_at   | timestamp, nulo                      | Cuándo aceptó los compromisos                                       | Compromisos                                     |
+| closed_at           | timestamp, nulo                      | Cuándo se cerró el saldo                                            |                                                 |
+| closed_by           | bigint unsigned, FK → users, nulo    | Quién cerró el saldo (gerente o administrador)                      |                                                 |
+| cancelled_at        | timestamp, nulo                      | Cuándo se canceló                                                   |                                                 |
+| cancelled_by        | bigint unsigned, FK → users, nulo    | Quién la canceló (solicitante, gerente o administrador)             |                                                 |
+| cancellation_reason | varchar(500), nulo                   | Por qué se canceló                                                  |                                                 |
 
 ### requisition_items
 
@@ -540,18 +669,18 @@ Qué servicios programados se hicieron en cada mantenimiento. Llave primaria: la
 
 ### vehicle_inspection_items
 
-Un renglón por cada uno de los 25 puntos de la revisión. Índice único en `(vehicle_inspection_id, check_point)`.
+Un renglón por cada uno de los 18 puntos de la revisión. Índice único en `(vehicle_inspection_id, check_point)`.
 
-| Campo                 | Tipo                                      | Descripción                                                                           | Origen |
-| --------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------- | ------ |
-| id                    | bigint unsigned, PK                       |                                                                                       |        |
-| vehicle_inspection_id | bigint unsigned, FK → vehicle_inspections | Revisión                                                                              |        |
-| check_point           | varchar(40)                               | Punto revisado; valores del enum `VehicleCheckPoint` (ver tabla abajo)                |        |
-| result                | varchar(20)                               | `ok` (bien o sí), `needs_attention` (requiere atención o no) o `not_applicable`       |        |
-| comment               | text, nulo                                | Comentario; obligatorio con `needs_attention`, excepto en Documentos y Equipo a bordo |        |
-| photo_path            | varchar(255), nulo                        | Foto opcional (JPG, PNG o WEBP de hasta 10 MB), en el disco privado                   |        |
+| Campo                 | Tipo                                      | Descripción                                                                     | Origen |
+| --------------------- | ----------------------------------------- | ------------------------------------------------------------------------------- | ------ |
+| id                    | bigint unsigned, PK                       |                                                                                 |        |
+| vehicle_inspection_id | bigint unsigned, FK → vehicle_inspections | Revisión                                                                        |        |
+| check_point           | varchar(40)                               | Punto revisado; valores del enum `VehicleCheckPoint` (ver tabla abajo)          |        |
+| result                | varchar(20)                               | `ok` (bien o sí), `needs_attention` (requiere atención o no) o `not_applicable` |        |
+| comment               | text, nulo                                | Comentario; obligatorio con `needs_attention`, excepto en Documentos            |        |
+| photo_path            | varchar(255), nulo                        | Foto opcional (JPG, PNG o WEBP de hasta 10 MB), en el disco privado             |        |
 
-Los puntos son un enum y no un catálogo: la lista es fija y viene de la política de DIAPSA, el orden en pantalla es el del enum y agregar uno no requiere migración. En pantalla se agrupan para llenarlos más rápido en el celular. Los grupos Documentos y Equipo a bordo preguntan si el vehículo lo lleva (`VehicleCheckPoint::isCarried()`); los demás, en qué estado está.
+Los puntos son un enum y no un catálogo: la lista es fija y viene de la política de DIAPSA, el orden en pantalla es el del enum y agregar uno no requiere migración. En pantalla se agrupan para llenarlos más rápido en el celular. El grupo Documentos pregunta si el vehículo lo lleva (`VehicleCheckPoint::isCarried()`); los demás, en qué estado está. Equipo a bordo ya no se pregunta (`VehicleCheckPoint::asked()`): ahora es el inventario del vehículo (`vehicle_item_checks`), y solo lo tienen las revisiones anteriores.
 
 | Grupo               | `check_point`           | En pantalla                                          |
 | ------------------- | ----------------------- | ---------------------------------------------------- |
@@ -580,6 +709,151 @@ Los puntos son un enum y no un catálogo: la lista es fija y viene de la políti
 | Eléctrico y confort | `wipers`                | Limpiaparabrisas y líquido limpiaparabrisas          |
 | Eléctrico y confort | `air_conditioning`      | Aire acondicionado y climatización                   |
 | Ruta                | `planned_route`         | Ruta planeada                                        |
+
+### vehicle_items
+
+Lo que lleva cada vehículo, una fila por pieza (ver [reglas](reglas-de-negocio.md#inventario-del-vehículo)). Los que se dan de baja no se borran (`deleted_at`).
+
+| Campo         | Tipo                           | Descripción                                                         |
+| ------------- | ------------------------------ | ------------------------------------------------------------------- |
+| id            | bigint unsigned, PK            |                                                                     |
+| vehicle_id    | bigint unsigned, FK → vehicles | Vehículo                                                            |
+| name          | varchar(150)                   | Artículo                                                            |
+| number        | smallint unsigned, nulo        | Qué pieza es; vacío si es la única                                  |
+| serial_number | varchar(60), nulo              | Número de serie                                                     |
+| status        | varchar(20)                    | `good` (bueno), `fair` (regular), `poor` (malo) o `missing` (falta) |
+| comments      | text, nulo                     | Comentarios                                                         |
+| created_at    | timestamp                      |                                                                     |
+| updated_at    | timestamp                      |                                                                     |
+| deleted_at    | timestamp, nulo                | Cuándo se dio de baja                                               |
+
+### vehicle_item_checks
+
+Cómo se encontró cada artículo del vehículo al salir a un viaje y al regresar. Único por `(vehicle_inspection_id, vehicle_item_id)`.
+
+| Campo                 | Tipo                                      | Descripción                                                |
+| --------------------- | ----------------------------------------- | ---------------------------------------------------------- |
+| id                    | bigint unsigned, PK                       |                                                            |
+| vehicle_inspection_id | bigint unsigned, FK → vehicle_inspections | Revisión                                                   |
+| vehicle_item_id       | bigint unsigned, FK → vehicle_items       | Artículo                                                   |
+| name                  | varchar(150)                              | Cómo se llamaba en ese viaje                               |
+| departure_status      | varchar(20)                               | Estado al salir: `good`, `fair`, `poor` o `missing`        |
+| departure_comment     | text, nulo                                | Qué pasó, si faltaba o estaba malo                         |
+| arrival_status        | varchar(20), nulo                         | Estado al regresar; vacío si no ha regresado o si no salió |
+| arrival_comment       | text, nulo                                | Qué pasó en el viaje                                       |
+| created_at            | timestamp                                 |                                                            |
+| updated_at            | timestamp                                 |                                                            |
+
+### vehicle_item_events
+
+El historial de lo que lleva cada vehículo. No se edita ni se borra.
+
+| Campo                 | Tipo                                            | Descripción                                                              |
+| --------------------- | ----------------------------------------------- | ------------------------------------------------------------------------ |
+| id                    | bigint unsigned, PK                             |                                                                          |
+| vehicle_id            | bigint unsigned, FK → vehicles                  | Vehículo                                                                 |
+| vehicle_item_id       | bigint unsigned, FK → vehicle_items             | Artículo                                                                 |
+| item_name             | varchar(150)                                    | Cómo se llamaba                                                          |
+| vehicle_inspection_id | bigint unsigned, FK → vehicle_inspections, nulo | Viaje en el que pasó                                                     |
+| user_id               | bigint unsigned, FK → users                     | Quién lo hizo                                                            |
+| type                  | varchar(20)                                     | `added`, `edited`, `departure`, `arrival`, `replaced` o `retired`        |
+| changes               | json                                            | Qué cambió: `[{"field", "from", "to"}]`, con las palabras de ese momento |
+| reason                | text, nulo                                      | Por qué                                                                  |
+| created_at            | timestamp                                       | Cuándo                                                                   |
+
+### equipment
+
+Los equipos de trabajo (ver [reglas](reglas-de-negocio.md#equipos)). **Origen**: los renglones en azul del Excel de control de inventario.
+
+| Campo                 | Tipo                                       | Descripción                                                       | Origen          |
+| --------------------- | ------------------------------------------ | ----------------------------------------------------------------- | --------------- |
+| id                    | bigint unsigned, PK                        |                                                                   | No. artículo    |
+| name                  | varchar(100)                               | Nombre (`UP15000`)                                                | Nombre          |
+| description           | varchar(150)                               | Qué equipo es                                                     | Descripción     |
+| serial_number         | varchar(60), nulo, único                   | Número de serie                                                   | N° de serie     |
+| brand                 | varchar(100), nulo                         | Marca                                                             | Marca           |
+| model                 | varchar(100), nulo                         | Modelo                                                            | Modelo          |
+| business_unit_id      | bigint unsigned, FK → business_units       | Ciudad donde se guarda                                            | Departamento    |
+| place                 | varchar(20)                                | `safe` (caja fuerte), `office` (oficina) o `case` (maletín)       | Lugar           |
+| case_business_unit_id | bigint unsigned, FK → business_units, nulo | Ciudad donde está su maletín                                      | Maletín         |
+| condition             | varchar(20)                                | `good` (buena), `fair` (media), `poor` (mala) o `missing` (falta) | Condición       |
+| purchased_on          | date, nulo                                 | Fecha de compra                                                   | Fecha de compra |
+| supplier              | varchar(150), nulo                         | Proveedor                                                         | Proveedor       |
+| calibration_path      | varchar(255), nulo                         | Calibración (PDF o imagen), en el disco privado                   | Calibración     |
+| comments              | text, nulo                                 | Comentarios                                                       | Comentarios     |
+| is_active             | boolean, por defecto true                  | Si se puede elegir                                                |                 |
+| reviewed_at           | timestamp, nulo                            | Última vez que se revisó con todos sus artículos                  |                 |
+
+### equipment_items
+
+Los artículos que incluye cada equipo, una pieza por renglón. Los que se dan de baja se conservan con `deleted_at` (soft delete). **Origen**: los renglones debajo de cada equipo en el mismo Excel.
+
+| Campo            | Tipo                                 | Descripción                                                                      | Origen       |
+| ---------------- | ------------------------------------ | -------------------------------------------------------------------------------- | ------------ |
+| id               | bigint unsigned, PK                  |                                                                                  | No. artículo |
+| equipment_id     | bigint unsigned, FK → equipment      | Equipo                                                                           |              |
+| name             | varchar(150)                         | Qué artículo es                                                                  | Descripción  |
+| serial_number    | varchar(60), nulo                    | Número de serie; obligatorio y único al guardar, vacío solo en piezas anteriores | N° de serie  |
+| brand            | varchar(100), nulo                   | Marca                                                                            | Marca        |
+| model            | varchar(100), nulo                   | Modelo                                                                           | Modelo       |
+| business_unit_id | bigint unsigned, FK → business_units | Ciudad donde se guarda                                                           | Departamento |
+| place            | varchar(20)                          | `safe`, `office` o `case`                                                        | Lugar        |
+| condition        | varchar(20)                          | `good`, `fair`, `poor` o `missing` (falta)                                       | Condición    |
+| comments         | text, nulo                           | Comentarios                                                                      | Comentarios  |
+| deleted_at       | timestamp, nulo                      | Cuándo se dio de baja                                                            |              |
+
+### equipment_loans
+
+Un equipo que pide una requisición, desde que se elige hasta que regresa. Índice único en `(requisition_id, equipment_id)`. De aquí salen el responsable, el proyecto y la disponibilidad del equipo.
+
+| Campo               | Tipo                               | Descripción                                                     |
+| ------------------- | ---------------------------------- | --------------------------------------------------------------- |
+| id                  | bigint unsigned, PK                |                                                                 |
+| requisition_id      | bigint unsigned, FK → requisitions | Viaje que lo pide                                               |
+| equipment_id        | bigint unsigned, FK → equipment    | Equipo                                                          |
+| handed_out_by       | bigint unsigned, FK → users, nulo  | Quién lo entregó                                                |
+| handed_out_at       | timestamp, nulo                    | Cuándo salió; vacío si todavía no sale                          |
+| departure_condition | varchar(20), nulo                  | Condición en que salió: `good` o `fair`                         |
+| confirmed_at        | timestamp, nulo                    | Cuándo confirmó quien se lo llevó                               |
+| confirmation_notes  | text, nulo                         | Qué dice que no recibió, u observaciones                        |
+| received_by         | bigint unsigned, FK → users, nulo  | Quién lo recibió                                                |
+| returned_at         | timestamp, nulo                    | Cuándo regresó; vacío si sigue en campo                         |
+| return_condition    | varchar(20), nulo                  | Condición en que regresó: `good`, `fair`, `poor` o `missing`    |
+| return_notes        | text, nulo                         | Observaciones al recibirlo; obligatorias con `poor` o `missing` |
+
+### equipment_loan_items
+
+Los artículos con los que salió el equipo. Guarda el nombre y el número de serie de ese momento, para que el historial no cambie si después se edita o se borra el artículo.
+
+| Campo             | Tipo                                        | Descripción                                                          |
+| ----------------- | ------------------------------------------- | -------------------------------------------------------------------- |
+| id                | bigint unsigned, PK                         |                                                                      |
+| equipment_loan_id | bigint unsigned, FK → equipment_loans       | Salida                                                               |
+| equipment_item_id | bigint unsigned, FK → equipment_items, nulo | Artículo                                                             |
+| name              | varchar(150)                                | Qué artículo era                                                     |
+| serial_number     | varchar(60), nulo                           | Número de serie de la pieza que salió                                |
+| condition_out     | varchar(20)                                 | Condición al salir                                                   |
+| was_received      | boolean, nulo                               | Si quien se lo llevó dice que lo recibió; vacío mientras no confirma |
+| condition_in      | varchar(20), nulo                           | Condición al regresar: `good`, `fair`, `poor` o `missing`            |
+| comment           | text, nulo                                  | Qué pasó; obligatorio con `poor` o `missing`                         |
+
+### equipment_events
+
+El historial de los equipos y sus artículos (ver [reglas](reglas-de-negocio.md#equipos)). No se edita ni se borra; solo desaparece con un equipo registrado por error.
+
+| Campo             | Tipo                                        | Descripción                                                                                     |
+| ----------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| id                | bigint unsigned, PK                         |                                                                                                 |
+| equipment_id      | bigint unsigned, FK → equipment             | Equipo                                                                                          |
+| equipment_item_id | bigint unsigned, FK → equipment_items, nulo | Artículo; vacío si es del equipo                                                                |
+| item_name         | varchar(150), nulo                          | Cómo se llamaba el artículo                                                                     |
+| equipment_loan_id | bigint unsigned, FK → equipment_loans, nulo | Salida en la que pasó                                                                           |
+| user_id           | bigint unsigned, FK → users                 | Quién lo hizo                                                                                   |
+| type              | varchar(20)                                 | `added`, `edited`, `handed_out`, `not_received`, `returned`, `reviewed`, `replaced` o `retired` |
+| changes           | json                                        | Qué cambió: `[{"field", "from", "to"}]`, con las palabras de ese momento                        |
+| condition         | varchar(20), nulo                           | Condición en que quedó, si cambió                                                               |
+| reason            | text, nulo                                  | Por qué                                                                                         |
+| created_at        | timestamp                                   | Cuándo                                                                                          |
 
 ## Campos calculados
 
@@ -617,3 +891,9 @@ No se guardan; el sistema los calcula al mostrarlos.
 | PDF de requisición, comprobación o reporte | `document_exports`         |
 | Revisión del vehículo                      | `vehicle_inspections`      |
 | Punto de la revisión del vehículo          | `vehicle_inspection_items` |
+| Artículo del vehículo                      | `vehicle_items`            |
+| Revisión de un artículo del vehículo       | `vehicle_item_checks`      |
+| Equipo                                     | `equipment`                |
+| Artículo del equipo                        | `equipment_items`          |
+| Salida y devolución de un equipo           | `equipment_loans`          |
+| Artículo que salió con un equipo           | `equipment_loan_items`     |

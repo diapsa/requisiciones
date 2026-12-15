@@ -183,7 +183,9 @@ function DepartmentForm({
                     {({ processing, errors }) => (
                         <>
                             <div className="grid gap-2">
-                                <Label htmlFor="department-name">Nombre</Label>
+                                <Label htmlFor="department-name" required>
+                                    Nombre
+                                </Label>
                                 <Input
                                     id="department-name"
                                     name="name"

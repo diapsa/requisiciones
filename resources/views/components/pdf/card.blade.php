@@ -1,6 +1,6 @@
-@props(['title'])
+@props(['title', 'keepTogether' => false])
 
-<section class="section">
+<section @class(['section', 'keep-together' => $keepTogether])>
     <h2>{{ $title }}</h2>
     <div {{ $attributes }}>
         {{ $slot }}

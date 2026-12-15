@@ -1,4 +1,5 @@
 import { Form } from '@inertiajs/react';
+import { RequiredMark } from '@/components/ui/label';
 import { TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { show as proof } from '@/actions/App/Http/Controllers/DepositProofController';
@@ -30,6 +31,7 @@ export function RequisitionSettlementCard({
     canClose,
     closed,
     vehiclesMissingKm,
+    equipmentOut,
 }: {
     requisitionId: number;
     settlement: RequisitionSettlement;
@@ -37,6 +39,8 @@ export function RequisitionSettlementCard({
     closed: boolean;
     /** Vehicles that left and still miss a reading of the destination or of the return. */
     vehiclesMissingKm: string[];
+    /** Equipment that left and has not come back. */
+    equipmentOut: string[];
 }) {
     const pending = settlement.pending_balance;
     const hasBalance = pending !== '0.00';
@@ -57,6 +61,7 @@ export function RequisitionSettlementCard({
                         requisitionId={requisitionId}
                         pending={pending}
                         vehiclesMissingKm={vehiclesMissingKm}
+                        equipmentOut={equipmentOut}
                     />
                 )}
             </CardHeader>
@@ -152,10 +157,12 @@ function CloseSettlementDialog({
     requisitionId,
     pending,
     vehiclesMissingKm,
+    equipmentOut,
 }: {
     requisitionId: number;
     pending: string;
     vehiclesMissingKm: string[];
+    equipmentOut: string[];
 }) {
     const hasBalance = pending !== '0.00';
     const isReimbursement = pending.startsWith('-');
@@ -196,6 +203,16 @@ function CloseSettlementDialog({
                     </p>
                 )}
 
+                {equipmentOut.length > 0 && (
+                    <p className="flex gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-100">
+                        <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                        <span>
+                            Todavía no regresan: {equipmentOut.join(', ')}. La
+                            devolución se puede registrar después de cerrar.
+                        </span>
+                    </p>
+                )}
+
                 <Form
                     {...store.form(requisitionId)}
                     options={{ preserveScroll: true }}
@@ -226,7 +243,10 @@ function CloseSettlementDialog({
                                         />
                                     ) : (
                                         <label className={fieldClass}>
-                                            Tipo de movimiento
+                                            <span>
+                                                Tipo de movimiento
+                                                <RequiredMark />
+                                            </span>
                                             <select
                                                 name="type"
                                                 className={selectClass}
@@ -254,7 +274,10 @@ function CloseSettlementDialog({
                                         message={errors.type}
                                     />
                                     <label className={fieldClass}>
-                                        Fecha del movimiento
+                                        <span>
+                                            Fecha del movimiento
+                                            <RequiredMark />
+                                        </span>
                                         <Input
                                             type="date"
                                             name="paid_on"
@@ -267,7 +290,10 @@ function CloseSettlementDialog({
                                     />
                                     {!payroll && (
                                         <label className={fieldClass}>
-                                            Forma de pago
+                                            <span>
+                                                Forma de pago
+                                                <RequiredMark />
+                                            </span>
                                             <select
                                                 name="payment_method"
                                                 className={selectClass}
@@ -301,7 +327,7 @@ function CloseSettlementDialog({
                                         message={errors.payment_method}
                                     />
                                     <label className={fieldClass}>
-                                        Referencia (opcional)
+                                        Referencia
                                         <Input
                                             name="reference"
                                             maxLength={100}
@@ -312,10 +338,10 @@ function CloseSettlementDialog({
                                         message={errors.reference}
                                     />
                                     <label className={fieldClass}>
-                                        Comprobante{' '}
-                                        {needsProof
-                                            ? '(obligatorio)'
-                                            : '(opcional)'}
+                                        <span>
+                                            Comprobante
+                                            {needsProof && <RequiredMark />}
+                                        </span>
                                         <Input
                                             name="proof"
                                             type="file"

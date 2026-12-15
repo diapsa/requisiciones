@@ -1,3 +1,5 @@
+import type { Booking } from './requisitions';
+
 export type Department = {
     id: number;
     name: string;
@@ -72,7 +74,53 @@ export type Vehicle = {
     requisitions_count: number;
     maintenances_count: number;
     scheduled_services_count: number;
+    items_count: number;
+    item_events_count: number;
+    /** Articles of its inventory that are broken or missing. */
+    items_to_replace_count: number;
+    bookings: Booking[];
     service_warnings: ScheduledService[];
+    insurance_expires_on: string | null;
+    verification_expires_on: string | null;
+    /** Insurance or verification close to expiring or already expired; empty for an inactive vehicle. */
+    document_warnings: DocumentWarning[];
+};
+
+/**
+ * Insurance or verification that expires within 15 days, or already expired. remaining_days is negative once it
+ * expired. It only warns.
+ */
+export type DocumentWarning = {
+    document: 'insurance' | 'verification';
+    name: string;
+    expires_on: string;
+    remaining_days: number;
+    status: 'soon' | 'overdue';
+};
+
+/**
+ * A vehicle with insurance or verification close to expiring or already expired, for the panel.
+ */
+export type VehicleWithExpiringDocuments = {
+    id: number;
+    model: string;
+    plate_number: string | null;
+    document_warnings: DocumentWarning[];
+};
+
+/**
+ * What every page about a vehicle shows on top.
+ */
+export type VehicleHeading = {
+    id: number;
+    model: string;
+    plate_number: string | null;
+    is_active: boolean;
+    current_km: number | null;
+    /** Services that are close or overdue. */
+    service_warnings_count: number;
+    /** Articles of its inventory that are broken or missing. */
+    items_to_replace_count: number;
 };
 
 export type CalculationMethod =
@@ -122,8 +170,6 @@ export type BankAccount = {
     account_holder: string;
     account_type: BankAccountType;
     account_number_last_digits: string;
-    bank_city: string | null;
-    branch_number: string | null;
     is_active: boolean;
     requisitions_count: number;
 };

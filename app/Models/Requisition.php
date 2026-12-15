@@ -28,13 +28,18 @@ use Illuminate\Validation\ValidationException;
  * @property CarbonImmutable $requested_on
  * @property CarbonImmutable $starts_on
  * @property CarbonImmutable $ends_on
+ * @property int|null $vehicle_id The company vehicle the trip takes, whether or not it asks for fuel.
+ * @property bool $is_deductible False for an NC requisition: its expenses have no invoice and its deposit comes from another account.
  * @property string|null $approved_amount
  * @property CarbonImmutable|null $submitted_at
  * @property CarbonImmutable|null $terms_accepted_at
  * @property CarbonImmutable|null $closed_at
  * @property int|null $closed_by
+ * @property CarbonImmutable|null $cancelled_at
+ * @property int|null $cancelled_by
+ * @property string|null $cancellation_reason
  */
-#[Fillable(['number', 'sequence', 'suffix', 'parent_id', 'requester_id', 'bank_account_id', 'department_id', 'business_unit_id', 'project_id', 'service_description', 'service_location', 'requested_on', 'starts_on', 'ends_on', 'status', 'approved_amount', 'submitted_at', 'terms_accepted_at', 'closed_at', 'closed_by'])]
+#[Fillable(['number', 'sequence', 'requester_id', 'bank_account_id', 'department_id', 'business_unit_id', 'project_id', 'vehicle_id', 'is_deductible', 'service_description', 'service_location', 'requested_on', 'starts_on', 'ends_on', 'status', 'approved_amount', 'submitted_at', 'terms_accepted_at', 'closed_at', 'closed_by', 'cancelled_at', 'cancelled_by', 'cancellation_reason'])]
 class Requisition extends Model
 {
     /**
@@ -44,6 +49,18 @@ class Requisition extends Model
      */
     public const array StatusesAcceptingVehicleInspections = [
         RequisitionStatus::Draft,
+        RequisitionStatus::Submitted,
+        RequisitionStatus::Approved,
+        RequisitionStatus::AdvanceReceived,
+    ];
+
+    /**
+     * From when it is sent until it is finished, the trip keeps its vehicles and equipment occupied on its dates
+     * (docs/reglas-de-negocio.md#vehículos-y-equipos-ocupados).
+     *
+     * @var list<RequisitionStatus>
+     */
+    public const array OccupyingStatuses = [
         RequisitionStatus::Submitted,
         RequisitionStatus::Approved,
         RequisitionStatus::AdvanceReceived,
@@ -61,11 +78,14 @@ class Requisition extends Model
             'starts_on' => 'date',
             'ends_on' => 'date',
             'status' => RequisitionStatus::class,
+            'is_deductible' => 'boolean',
             'approved_amount' => 'decimal:2',
             'submitted_at' => 'datetime',
             'terms_accepted_at' => 'datetime',
             'closed_at' => 'datetime',
             'closed_by' => 'integer',
+            'cancelled_at' => 'datetime',
+            'cancelled_by' => 'integer',
         ];
     }
 
@@ -107,13 +127,15 @@ class Requisition extends Model
     /**
      * Sent requisitions waiting for the user's decision: the ones no coordinator has authorized yet for a coordinator,
      * the ones a coordinator already authorized for a manager, and all of them for an administrator.
-     * Nobody is asked to decide on their own requisitions.
+     * A coordinator also gets their own, because they give its first authorization; nobody else is asked about their own.
      *
      * @param  Builder<Requisition>  $query
      */
     public function scopeAwaitingDecisionBy(Builder $query, User $user): void
     {
-        $query->where('status', RequisitionStatus::Submitted)->where('requester_id', '!=', $user->id);
+        $query->where('status', RequisitionStatus::Submitted);
+
+        $notTheirOwn = fn (Builder $requisitions) => $requisitions->where('requester_id', '!=', $user->id);
 
         $approvedByCoordinator = fn (Builder $approvals) => $approvals
             ->where('stage', ApprovalStage::Coordinator)
@@ -123,16 +145,19 @@ class Requisition extends Model
                 ->orWhereColumn('approvals.decided_at', '>=', 'requisitions.submitted_at'));
 
         if ($user->hasRole(Role::Admin)) {
+            $notTheirOwn($query);
+
             return;
         }
 
         if ($user->can('approve requisitions')) {
-            $query->whereHas('approvals', $approvedByCoordinator);
+            $notTheirOwn($query)->whereHas('approvals', $approvedByCoordinator);
 
             return;
         }
 
-        $query->whereDoesntHave('approvals', $approvedByCoordinator);
+        $query->whereDoesntHave('approvals', $approvedByCoordinator)
+            ->unless($user->hasRole(Role::Coordinator), $notTheirOwn);
     }
 
     /**
@@ -173,6 +198,16 @@ class Requisition extends Model
     }
 
     /**
+     * A sent trip can be cancelled until the deposit is registered; from then on the money has gone out, and it is
+     * settled with the expense reports (docs/reglas-de-negocio.md#cancelación).
+     */
+    public function acceptsCancellation(): bool
+    {
+        return in_array($this->status, [RequisitionStatus::Submitted, RequisitionStatus::Approved], true)
+            && ! $this->expenseReports()->exists();
+    }
+
+    /**
      * Expenses are reported once the requisition is authorized, with or without the deposit registered yet,
      * because the requester may have paid something out of pocket.
      */
@@ -200,14 +235,24 @@ class Requisition extends Model
     }
 
     /**
-     * The vehicles the trip uses, taken from its items, sorted by model.
+     * The equipment is chosen like the vehicles are checked: any time before the requisition is finished
+     * (docs/reglas-de-negocio.md#equipos). An NC requisition takes none: it goes in the deductible one of the trip.
+     */
+    public function acceptsEquipment(): bool
+    {
+        return $this->is_deductible && $this->acceptsVehicleInspections();
+    }
+
+    /**
+     * The vehicles the trip uses, the one it takes and those of its fuel items, sorted by model.
      *
      * @return Collection<int, Vehicle>
      */
     public function inspectableVehicles(): Collection
     {
         return Vehicle::query()
-            ->whereIn('id', $this->items()->whereNotNull('vehicle_id')->select('vehicle_id'))
+            ->whereKey($this->vehicle_id)
+            ->orWhereIn('id', $this->items()->whereNotNull('vehicle_id')->select('vehicle_id'))
             ->orderBy('model')
             ->orderBy('id')
             ->get();
@@ -270,34 +315,16 @@ class Requisition extends Model
     }
 
     /**
-     * Folio as in the Excel files: consecutive_UNIT_PROJECT[_suffix], for example 089_SALT_CLIENTE.
+     * Folio as in the Excel files: consecutive_UNIT_PROJECT, for example 089_SALT_CLIENTE.
      * Reads the codes by id, so it follows a business unit or project that was just changed.
      */
     public function folio(): string
     {
-        $parts = [
+        return implode('_', [
             str_pad((string) $this->sequence, 3, '0', STR_PAD_LEFT),
             BusinessUnit::query()->findOrFail($this->business_unit_id)->code,
             Project::query()->findOrFail($this->project_id)->code,
-        ];
-
-        if ($this->suffix !== null) {
-            $parts[] = $this->suffix;
-        }
-
-        return implode('_', $parts);
-    }
-
-    /** @return BelongsTo<Requisition, $this> */
-    public function parent(): BelongsTo
-    {
-        return $this->belongsTo(Requisition::class, 'parent_id');
-    }
-
-    /** @return HasMany<Requisition, $this> */
-    public function children(): HasMany
-    {
-        return $this->hasMany(Requisition::class, 'parent_id');
+        ]);
     }
 
     /** @return BelongsTo<User, $this> */
@@ -310,6 +337,12 @@ class Requisition extends Model
     public function closedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'closed_by');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function cancelledBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cancelled_by');
     }
 
     /** @return BelongsTo<BankAccount, $this> */
@@ -336,6 +369,12 @@ class Requisition extends Model
         return $this->belongsTo(Project::class);
     }
 
+    /** @return BelongsTo<Vehicle, $this> */
+    public function vehicle(): BelongsTo
+    {
+        return $this->belongsTo(Vehicle::class);
+    }
+
     /** @return HasMany<RequisitionItem, $this> */
     public function items(): HasMany
     {
@@ -358,6 +397,16 @@ class Requisition extends Model
     public function vehicleInspections(): HasMany
     {
         return $this->hasMany(VehicleInspection::class);
+    }
+
+    /**
+     * The work equipment the trip asks for.
+     *
+     * @return HasMany<EquipmentLoan, $this>
+     */
+    public function equipmentLoans(): HasMany
+    {
+        return $this->hasMany(EquipmentLoan::class);
     }
 
     /** @return MorphMany<Approval, $this> */

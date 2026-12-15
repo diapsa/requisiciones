@@ -1,4 +1,5 @@
 import { Form } from '@inertiajs/react';
+import { RequiredMark } from '@/components/ui/label';
 import type { LucideIcon } from 'lucide-react';
 import {
     BadgeCheck,
@@ -36,12 +37,17 @@ import {
     X,
     Zap,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { show as arrivalPhoto } from '@/actions/App/Http/Controllers/VehicleArrivalPhotoController';
 import { show as photo } from '@/actions/App/Http/Controllers/VehicleInspectionPhotoController';
 import { update } from '@/actions/App/Http/Controllers/VehicleInspectionController';
 import InputError from '@/components/input-error';
+import {
+    VehicleArticleChecks,
+    VehicleArticlesSummary,
+} from '@/components/requisitions/vehicle-articles';
+import type { ArticleAnswers } from '@/components/requisitions/vehicle-articles';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -71,7 +77,7 @@ const kmFormatter = new Intl.NumberFormat('es-MX');
  * "45,200 km", or a dash while the reading is missing.
  */
 export function formatKm(km: number | null): string {
-    return km === null ? '—' : `${kmFormatter.format(km)} km`;
+    return km === null ? '' : `${kmFormatter.format(km)} km`;
 }
 
 /**
@@ -299,24 +305,41 @@ function InspectionForm({
         departureKm !== null &&
         inspection.previous_km !== null &&
         departureKm < inspection.previous_km;
-    const totalCount = options.checkPoints.length;
-    const checkedCount = options.checkPoints.filter(
-        (point) => results[point.value] !== undefined,
-    ).length;
-    const pendingCount = totalCount - checkedCount;
-    const attentionCount = options.checkPoints.filter(
-        (point) => results[point.value] === 'needs_attention',
-    ).length;
-
-    const conditionPoints = options.checkPoints.filter(
-        (point) => !point.is_carried,
+    const articles = inspection.articles;
+    const [articleAnswers, setArticleAnswers] = useState<ArticleAnswers>(() =>
+        Object.fromEntries(
+            articles.map((article) => [
+                article.id,
+                article.departure_status ?? undefined,
+            ]),
+        ),
     );
+    const askedPoints = options.checkPoints.filter((point) => point.is_asked);
+    const checkedArticles = articles.filter(
+        ({ id }) => articleAnswers[id] !== undefined,
+    );
+    const totalCount = askedPoints.length + articles.length;
+    const checkedCount =
+        askedPoints.filter((point) => results[point.value] !== undefined)
+            .length + checkedArticles.length;
+    const pendingCount = totalCount - checkedCount;
+    const attentionCount =
+        askedPoints.filter(
+            (point) => results[point.value] === 'needs_attention',
+        ).length +
+        checkedArticles.filter(
+            ({ id }) =>
+                articleAnswers[id] === 'poor' ||
+                articleAnswers[id] === 'missing',
+        ).length;
+
+    const conditionPoints = askedPoints.filter((point) => !point.is_carried);
     const pendingConditionCount = conditionPoints.filter(
         (point) => results[point.value] === undefined,
     ).length;
 
     /**
-     * Documents and equipment are left out: each one has to be looked for in the vehicle.
+     * The documents and the inventory are left out: each one has to be looked for in the vehicle.
      */
     function markPendingAsOk() {
         setResults((current) => ({
@@ -453,19 +476,16 @@ function InspectionForm({
                                         </span>
                                         <span className="text-xs text-muted-foreground">
                                             Luego cambia lo que no esté bien.
-                                            Documentos y equipo se marcan uno
-                                            por uno.
+                                            Los documentos y el inventario se
+                                            marcan uno por uno.
                                         </span>
                                     </span>
                                 </button>
                             )}
 
-                            {groupCheckPoints(options.checkPoints).map(
-                                (group) => (
-                                    <section
-                                        key={group.name}
-                                        className="grid gap-2.5"
-                                    >
+                            {groupCheckPoints(askedPoints).map((group) => (
+                                <Fragment key={group.name}>
+                                    <section className="grid gap-2.5">
                                         <div className="flex items-end justify-between px-1">
                                             <div className="grid gap-0.5">
                                                 <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
@@ -526,18 +546,54 @@ function InspectionForm({
                                             ))}
                                         </ol>
                                     </section>
-                                ),
-                            )}
+
+                                    {/* Next to the documents: both are looked for inside the vehicle. */}
+                                    {group.points[0].is_carried &&
+                                        articles.length > 0 && (
+                                            <section className="grid gap-2.5">
+                                                <div className="flex items-end justify-between px-1">
+                                                    <div className="grid gap-0.5">
+                                                        <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                                            Inventario del
+                                                            vehículo
+                                                        </h3>
+                                                        <p className="text-sm">
+                                                            ¿El vehículo lo
+                                                            lleva y en qué
+                                                            estado?
+                                                        </p>
+                                                    </div>
+                                                    <span className="text-xs text-muted-foreground tabular-nums">
+                                                        {checkedArticles.length}
+                                                        /{articles.length}
+                                                    </span>
+                                                </div>
+                                                <VehicleArticleChecks
+                                                    articles={articles}
+                                                    moment="departure"
+                                                    answers={articleAnswers}
+                                                    onAnswer={(id, status) =>
+                                                        setArticleAnswers(
+                                                            (current) => ({
+                                                                ...current,
+                                                                [id]: status,
+                                                            }),
+                                                        )
+                                                    }
+                                                    errors={errors}
+                                                    disabled={processing}
+                                                />
+                                            </section>
+                                        )}
+                                </Fragment>
+                            ))}
 
                             <section className="grid gap-2">
                                 <label
                                     htmlFor="inspection-notes"
                                     className="px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
                                 >
-                                    Observaciones generales{' '}
-                                    <span className="font-normal normal-case">
-                                        (opcional)
-                                    </span>
+                                    Observaciones generales
                                 </label>
                                 <textarea
                                     id="inspection-notes"
@@ -638,7 +694,10 @@ export function OdometerInput({
                 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
             >
                 <Gauge className="size-4" />
-                {label}
+                <span>
+                    {label}
+                    {required && <RequiredMark />}
+                </span>
             </label>
             <div
                 className={cn(
@@ -750,7 +809,10 @@ export function FuelLevelPicker({
         <fieldset className="grid gap-1.5">
             <legend className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <Fuel className="size-4" />
-                {label}
+                <span>
+                    {label}
+                    <RequiredMark />
+                </span>
             </legend>
             <div
                 className={cn(
@@ -814,7 +876,7 @@ function FuelReading({
     const selected = levels.find((option) => option.value === level);
 
     if (!selected) {
-        return '—';
+        return null;
     }
 
     return (
@@ -946,9 +1008,14 @@ function CheckPointField({
                             htmlFor={`inspection-${value}-comment`}
                             className="text-xs font-medium"
                         >
-                            {needsComment
-                                ? '¿Qué requiere atención?'
-                                : 'Comentario (opcional)'}
+                            {needsComment ? (
+                                <>
+                                    ¿Qué requiere atención?
+                                    <RequiredMark />
+                                </>
+                            ) : (
+                                'Comentario'
+                            )}
                         </label>
                         <textarea
                             id={`inspection-${value}-comment`}
@@ -1130,15 +1197,21 @@ function InspectionSummary({
     const items = new Map(
         inspection.items.map((item) => [item.check_point, item]),
     );
-    const attentionPoints = options.checkPoints.filter(
+    const points = options.checkPoints.filter(
+        (point) => point.is_asked || items.has(point.value),
+    );
+    const attentionPoints = points.filter(
         (point) => items.get(point.value)?.result === 'needs_attention',
     );
-    const otherPoints = options.checkPoints.filter(
+    const otherPoints = points.filter(
         (point) => items.get(point.value)?.result !== 'needs_attention',
     );
-    const okCount = inspection.items.filter(
-        (item) => item.result === 'ok',
-    ).length;
+    const articles = inspection.articles.filter(
+        (article) => article.departure_status !== null,
+    );
+    const okCount =
+        inspection.items.filter((item) => item.result === 'ok').length +
+        articles.filter((article) => article.problem === null).length;
 
     return (
         <>
@@ -1151,10 +1224,10 @@ function InspectionSummary({
                         <CircleCheck className="size-3.5" />
                         {okCount} bien
                     </span>
-                    {attentionPoints.length > 0 && (
+                    {inspection.attention_count > 0 && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-brand-orange/25 px-2.5 py-1 text-brand-orange">
                             <TriangleAlert className="size-3.5" />
-                            {attentionPoints.length} con atención
+                            {inspection.attention_count} con atención
                         </span>
                     )}
                 </div>
@@ -1177,6 +1250,10 @@ function InspectionSummary({
                             requisitionId={requisitionId}
                             inspectionId={inspection.id}
                         />
+                    )}
+
+                    {articles.length > 0 && (
+                        <VehicleArticlesSummary articles={articles} />
                     )}
 
                     {groupCheckPoints(otherPoints).map((group) => (

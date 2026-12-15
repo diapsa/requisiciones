@@ -8,6 +8,10 @@ import {
 } from 'lucide-react';
 import { PendingDecisionList } from '@/components/authorizations/pending-decision-list';
 import { AttentionList } from '@/components/dashboard/attention-list';
+import {
+    EquipmentToConfirmList,
+    PendingEquipmentLink,
+} from '@/components/dashboard/equipment-notices';
 import { StatBand } from '@/components/dashboard/stat-band';
 import type { Stat } from '@/components/dashboard/stat-band';
 import { EmptyState } from '@/components/empty-state';
@@ -18,6 +22,7 @@ import { RequisitionList } from '@/components/requisitions/requisition-list';
 import { SectionHeading } from '@/components/section-heading';
 import { Button } from '@/components/ui/button';
 import { DueServices } from '@/components/vehicles/due-services';
+import { ExpiringDocuments } from '@/components/vehicles/expiring-documents';
 import { formatCurrency } from '@/lib/catalogs';
 import { dashboard } from '@/routes';
 import { index as authorizationsIndex } from '@/routes/authorizations';
@@ -29,9 +34,12 @@ import type {
     DashboardApprovals,
     DashboardBalances,
     DashboardCounts,
+    EquipmentToConfirm,
+    PendingEquipmentCounts,
     PendingVehicleArrival,
     RequisitionListItem,
     VehicleWithDueServices,
+    VehicleWithExpiringDocuments,
 } from '@/types';
 
 const todayFormatter = new Intl.DateTimeFormat('es-MX', {
@@ -151,6 +159,9 @@ export default function Dashboard({
     assignedInspections,
     pendingArrivals,
     dueServices,
+    expiringDocuments,
+    unconfirmedEquipment,
+    pendingEquipment,
     recentRequisitions,
     approvals,
     balances,
@@ -161,6 +172,10 @@ export default function Dashboard({
     assignedInspections: AssignedVehicleInspection[];
     pendingArrivals: PendingVehicleArrival[];
     dueServices: VehicleWithDueServices[];
+    expiringDocuments: VehicleWithExpiringDocuments[];
+    unconfirmedEquipment: EquipmentToConfirm[];
+    /** Null for whoever does not look after the equipment. */
+    pendingEquipment: PendingEquipmentCounts | null;
     recentRequisitions: RequisitionListItem[];
     approvals: DashboardApprovals | null;
     balances: DashboardBalances | null;
@@ -208,6 +223,18 @@ export default function Dashboard({
 
                 {dueServices.length > 0 && (
                     <DueServices vehicles={dueServices} />
+                )}
+
+                {expiringDocuments.length > 0 && (
+                    <ExpiringDocuments vehicles={expiringDocuments} />
+                )}
+
+                {unconfirmedEquipment.length > 0 && (
+                    <EquipmentToConfirmList equipment={unconfirmedEquipment} />
+                )}
+
+                {pendingEquipment && (
+                    <PendingEquipmentLink counts={pendingEquipment} />
                 )}
 
                 {balances && balances.ready_to_settle > 0 && (

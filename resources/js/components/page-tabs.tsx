@@ -8,6 +8,8 @@ export type PageTab = {
     title: string;
     href: NonNullable<InertiaLinkProps['href']>;
     icon: LucideIcon;
+    /** How many things need attention there. */
+    warnings?: number;
 };
 
 /**
@@ -19,9 +21,9 @@ export function PageTabs({ label, tabs }: { label: string; tabs: PageTab[] }) {
     return (
         <nav
             aria-label={label}
-            className="inline-flex max-w-full self-start overflow-x-auto rounded-lg border bg-muted/50 p-1"
+            className="inline-flex max-w-full [scrollbar-width:none] self-start overflow-x-auto rounded-lg border bg-muted/50 p-1"
         >
-            {tabs.map(({ title, href, icon: Icon }) => {
+            {tabs.map(({ title, href, icon: Icon, warnings = 0 }) => {
                 const isCurrent = isCurrentUrl(href);
 
                 return (
@@ -31,13 +33,26 @@ export function PageTabs({ label, tabs }: { label: string; tabs: PageTab[] }) {
                         prefetch
                         aria-current={isCurrent ? 'page' : undefined}
                         className={cn(
-                            'inline-flex shrink-0 items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
+                            'inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1.5 text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:gap-2 sm:px-3',
                             isCurrent &&
-                                'bg-background text-foreground shadow-xs dark:bg-card',
+                                'bg-background text-foreground shadow-xs ring-1 ring-border dark:bg-accent',
                         )}
                     >
-                        <Icon aria-hidden="true" className="size-4" />
+                        <Icon
+                            aria-hidden="true"
+                            className={cn(
+                                'hidden size-4 sm:block',
+                                isCurrent &&
+                                    'text-brand-navy dark:text-brand-orange',
+                            )}
+                        />
                         {title}
+                        {warnings > 0 && (
+                            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-orange px-1.5 text-xs font-semibold text-brand-navy tabular-nums">
+                                {warnings}
+                                <span className="sr-only"> por atender</span>
+                            </span>
+                        )}
                     </Link>
                 );
             })}

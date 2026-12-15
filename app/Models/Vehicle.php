@@ -3,6 +3,9 @@
 namespace App\Models;
 
 use App\Enums\ServiceStatus;
+use App\Enums\VehicleCheckPoint;
+use App\Enums\VehicleDocument;
+use App\Enums\VehicleItemStatus;
 use Database\Factories\VehicleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -10,14 +13,18 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Date;
 
 /**
  * The decimal:2 casts always give numeric strings, such as "15.00".
  *
  * @property numeric-string $tank_capacity_liters
  * @property numeric-string $km_per_liter
+ * @property Carbon|null $insurance_expires_on
+ * @property Carbon|null $verification_expires_on
  */
-#[Fillable(['model', 'plate_number', 'tank_capacity_liters', 'km_per_liter', 'is_active'])]
+#[Fillable(['model', 'plate_number', 'tank_capacity_liters', 'km_per_liter', 'is_active', 'insurance_expires_on', 'verification_expires_on'])]
 class Vehicle extends Model
 {
     /** @use HasFactory<VehicleFactory> */
@@ -28,6 +35,11 @@ class Vehicle extends Model
      */
     public const array ServiceRelations = ['latestInspection', 'latestMaintenance', 'scheduledServices.maintenances'];
 
+    /**
+     * How many days before the insurance or the verification expires the warnings start.
+     */
+    public const int DocumentWarningDays = 15;
+
     /** @return array<string, string> */
     protected function casts(): array
     {
@@ -35,7 +47,19 @@ class Vehicle extends Model
             'tank_capacity_liters' => 'decimal:2',
             'km_per_liter' => 'decimal:2',
             'is_active' => 'boolean',
+            'insurance_expires_on' => 'date',
+            'verification_expires_on' => 'date',
         ];
+    }
+
+    /**
+     * The trips that take it, whether or not they ask for fuel.
+     *
+     * @return HasMany<Requisition, $this>
+     */
+    public function requisitions(): HasMany
+    {
+        return $this->hasMany(Requisition::class);
     }
 
     /** @return HasMany<RequisitionItem, $this> */
@@ -48,6 +72,29 @@ class Vehicle extends Model
     public function inspections(): HasMany
     {
         return $this->hasMany(VehicleInspection::class);
+    }
+
+    /** @return HasMany<VehicleItem, $this> */
+    public function items(): HasMany
+    {
+        return $this->hasMany(VehicleItem::class);
+    }
+
+    /** @return HasMany<VehicleItemEvent, $this> */
+    public function itemEvents(): HasMany
+    {
+        return $this->hasMany(VehicleItemEvent::class);
+    }
+
+    /**
+     * What every new vehicle starts with; afterwards each one has its own list.
+     */
+    public function addFirstItems(): void
+    {
+        $this->items()->createMany(array_map(
+            fn (VehicleCheckPoint $point): array => ['name' => $point->label(), 'status' => VehicleItemStatus::Good],
+            VehicleCheckPoint::inventory(),
+        ));
     }
 
     /** @return HasMany<VehicleMaintenance, $this> */
@@ -91,6 +138,24 @@ class Vehicle extends Model
     }
 
     /**
+     * What identifies the vehicle on every page about it, and how many things each of those pages warns about.
+     *
+     * @return array{id: int, model: string, plate_number: string|null, is_active: bool, current_km: int|null, service_warnings_count: int, items_to_replace_count: int}
+     */
+    public function header(): array
+    {
+        return [
+            'id' => $this->id,
+            'model' => $this->model,
+            'plate_number' => $this->plate_number,
+            'is_active' => $this->is_active,
+            'current_km' => $this->currentKm(),
+            'service_warnings_count' => $this->is_active ? count($this->serviceWarnings()) : 0,
+            'items_to_replace_count' => $this->items()->whereIn('status', VehicleItemStatus::unusable())->count(),
+        ];
+    }
+
+    /**
      * Every scheduled service with when it is due, the most urgent first.
      *
      * @return list<array{id: int, name: string, interval_km: int|null, interval_months: int|null, baseline_on: string, baseline_km: int, last_on: string, last_km: int, due_on: string|null, due_km: int|null, remaining_days: int|null, remaining_km: int|null, status: string}>
@@ -117,5 +182,42 @@ class Vehicle extends Model
             $this->serviceSchedule(),
             fn (array $service): bool => $service['status'] !== ServiceStatus::OnTime->value,
         ));
+    }
+
+    /**
+     * The insurance and verification that expire within 15 days or already expired. They only warn; the vehicle can still be used.
+     *
+     * @return list<array{document: string, name: string, expires_on: string, remaining_days: int, status: string}>
+     */
+    public function documentWarnings(): array
+    {
+        $warnings = [];
+
+        foreach (VehicleDocument::cases() as $document) {
+            $expiresOn = match ($document) {
+                VehicleDocument::Insurance => $this->insurance_expires_on,
+                VehicleDocument::Verification => $this->verification_expires_on,
+            };
+
+            if ($expiresOn === null) {
+                continue;
+            }
+
+            $remainingDays = (int) Date::today()->diffInDays($expiresOn, false);
+
+            if ($remainingDays > self::DocumentWarningDays) {
+                continue;
+            }
+
+            $warnings[] = [
+                'document' => $document->value,
+                'name' => $document->label(),
+                'expires_on' => $expiresOn->toDateString(),
+                'remaining_days' => $remainingDays,
+                'status' => $remainingDays < 0 ? ServiceStatus::Overdue->value : ServiceStatus::Soon->value,
+            ];
+        }
+
+        return $warnings;
     }
 }

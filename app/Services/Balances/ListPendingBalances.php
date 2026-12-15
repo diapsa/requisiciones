@@ -24,8 +24,8 @@ class ListPendingBalances
 
     /**
      * @return array{
-     *     pendingDeposits: list<array{id: int, number: string, requester: string|null, project: array<string, mixed>|null, starts_on: string, ends_on: string, approved_amount: string|null, deposited_amount: string, missing_amount: string, bank_account: array<string, mixed>|null}>,
-     *     pendingSettlements: array<int, array{id: int, number: string, requester: string|null, project: array<string, mixed>|null, advances: string, approved_expenses: string, balance: string, pending_balance: string}>,
+     *     pendingDeposits: list<array{id: int, number: string, is_deductible: bool, requester: string|null, project: array<string, mixed>|null, starts_on: string, ends_on: string, approved_amount: string|null, deposited_amount: string, missing_amount: string, bank_account: array<string, mixed>|null}>,
+     *     pendingSettlements: array<int, array{id: int, number: string, is_deductible: bool, requester: string|null, project: array<string, mixed>|null, advances: string, approved_expenses: string, balance: string, pending_balance: string}>,
      *     summary: array{to_deposit: string, to_reimburse: string, to_recover: string},
      * }
      */
@@ -44,7 +44,7 @@ class ListPendingBalances
     /**
      * Authorized advances still missing money, oldest first.
      *
-     * @return list<array{id: int, number: string, requester: string|null, project: array<string, mixed>|null, starts_on: string, ends_on: string, approved_amount: string|null, deposited_amount: string, missing_amount: string, bank_account: array<string, mixed>|null}>
+     * @return list<array{id: int, number: string, is_deductible: bool, requester: string|null, project: array<string, mixed>|null, starts_on: string, ends_on: string, approved_amount: string|null, deposited_amount: string, missing_amount: string, bank_account: array<string, mixed>|null}>
      */
     private function pendingDeposits(): array
     {
@@ -79,6 +79,7 @@ class ListPendingBalances
             $pendingDeposits[] = [
                 'id' => $requisition->id,
                 'number' => $requisition->number,
+                'is_deductible' => $requisition->is_deductible,
                 'requester' => $requisition->requester?->name,
                 'project' => $requisition->project?->only(['code', 'name']),
                 'starts_on' => $requisition->starts_on->toDateString(),
@@ -96,7 +97,7 @@ class ListPendingBalances
     /**
      * Requisitions of other people ready to settle, by the date the trip ended.
      *
-     * @return array<int, array{id: int, number: string, requester: string|null, project: array<string, mixed>|null, advances: string, approved_expenses: string, balance: string, pending_balance: string}>
+     * @return array<int, array{id: int, number: string, is_deductible: bool, requester: string|null, project: array<string, mixed>|null, advances: string, approved_expenses: string, balance: string, pending_balance: string}>
      */
     private function pendingSettlements(User $manager): array
     {
@@ -109,6 +110,7 @@ class ListPendingBalances
             ->map(fn (Requisition $requisition): array => [
                 'id' => $requisition->id,
                 'number' => $requisition->number,
+                'is_deductible' => $requisition->is_deductible,
                 'requester' => $requisition->requester?->name,
                 'project' => $requisition->project?->only(['code', 'name']),
                 ...$this->calculateSettlement->handle($requisition),

@@ -50,6 +50,7 @@ class BalanceControllerTest extends TestCase
     {
         $withoutDeposit = $this->authorizedRequisition('1500.50');
         $partiallyDeposited = $this->authorizedRequisition('2000.00', RequisitionStatus::AdvanceReceived);
+        $partiallyDeposited->update(['is_deductible' => false]);
         Payment::factory()->for($partiallyDeposited)->create(['amount' => '0.10']);
         Payment::factory()->for($partiallyDeposited)->create(['amount' => '0.20']);
         Payment::factory()->for($partiallyDeposited)->create(['type' => PaymentType::Refund, 'amount' => '500.00']);
@@ -70,6 +71,10 @@ class BalanceControllerTest extends TestCase
             array_column($deposits, 'id'),
         );
 
+        $isDeductibleById = array_column($deposits, 'is_deductible', 'id');
+        $this->assertTrue($isDeductibleById[$withoutDeposit->id]);
+        $this->assertFalse($isDeductibleById[$partiallyDeposited->id]);
+
         $missingById = array_column($deposits, 'missing_amount', 'id');
         $this->assertSame('1500.50', $missingById[$withoutDeposit->id]);
         $this->assertSame('1999.70', $missingById[$partiallyDeposited->id]);
@@ -87,12 +92,14 @@ class BalanceControllerTest extends TestCase
         string $toRecover,
     ): void {
         $requisition = $this->readyRequisition($advance, $expenses);
+        $requisition->update(['is_deductible' => false]);
 
         $this->actingAs($this->manager)
             ->get(route('balances.index'))
             ->assertInertia(fn (Assert $page) => $page
                 ->has('pendingSettlements', 1)
                 ->where('pendingSettlements.0.id', $requisition->id)
+                ->where('pendingSettlements.0.is_deductible', false)
                 ->where('pendingSettlements.0.advances', $advance)
                 ->where('pendingSettlements.0.approved_expenses', $expenses)
                 ->where('pendingSettlements.0.pending_balance', $pendingBalance)

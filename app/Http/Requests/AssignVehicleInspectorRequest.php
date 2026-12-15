@@ -76,8 +76,8 @@ class AssignVehicleInspectorRequest extends FormRequest
                 $requisition = $this->requisition();
                 $vehicleId = $this->integer('vehicle_id');
 
-                if (! $requisition->items()->where('vehicle_id', $vehicleId)->exists()) {
-                    $validator->errors()->add('vehicle_id', 'Ese vehículo no está en las partidas de la requisición.');
+                if (! $requisition->inspectableVehicles()->contains('id', $vehicleId)) {
+                    $validator->errors()->add('vehicle_id', 'Ese vehículo no va en el viaje.');
                 } elseif ($requisition->vehicleInspections()->where('vehicle_id', $vehicleId)->exists()) {
                     $validator->errors()->add('vehicle_id', 'Ese vehículo ya tiene responsable de revisión.');
                 }

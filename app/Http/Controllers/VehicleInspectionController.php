@@ -33,7 +33,7 @@ class VehicleInspectionController extends Controller
      */
     public function update(SaveVehicleInspectionRequest $request, Requisition $requisition, VehicleInspection $vehicleInspection, #[CurrentUser] User $user, SaveVehicleInspection $saveInspection): RedirectResponse
     {
-        $inspection = $saveInspection->handle($requisition, $vehicleInspection, $user, $request->departure(), $request->notes(), $request->points());
+        $inspection = $saveInspection->handle($requisition, $vehicleInspection, $user, $request->departure(), $request->notes(), $request->points(), $request->articles());
         $attentionCount = $inspection->attentionCount();
 
         Inertia::flash('toast', $attentionCount === 0

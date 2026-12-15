@@ -232,7 +232,7 @@ Reglas propias de este proyecto. Boost reescribe el bloque `<laravel-boost-guide
 
 - Están en `docs/reglas-de-negocio.md`. Léelas antes de tocar autorizaciones, depósitos, comprobaciones o saldos.
 - Roles: `requester` (Solicitante), `coordinator` (primera autorización), `manager` (Gerente: autorización final, revisa comprobaciones y cierra saldos) y `admin` (todo). Basta con el rol: no se asigna un coordinador a cada solicitante.
-- Nadie autoriza, revisa ni cierra lo propio, ni siquiera el administrador.
+- Nadie autoriza, revisa ni cierra lo propio, ni siquiera el administrador. La única excepción: el coordinador da la primera autorización de sus propias requisiciones (no de sus comprobaciones); la final sigue siendo de otro gerente.
 - El gerente deposita fuera del sistema; quien registra el depósito es el solicitante.
 
 ## Antes de dar algo por terminado
@@ -246,5 +246,5 @@ Reglas propias de este proyecto. Boost reescribe el bloque `<laravel-boost-guide
 
 ## Documentación
 
-- El manual de usuario está en `docs/manual-de-usuario.docx`, con diagramas y capturas en `docs/manual/`.
+- Los manuales de usuario (uno por rol, en Word, con sus capturas) se guardan fuera del repositorio y no se versionan.
 - Las capturas de la aplicación se toman en modo oscuro.

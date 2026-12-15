@@ -1,14 +1,17 @@
 import { Head, setLayoutProps } from '@inertiajs/react';
-import { Pencil } from 'lucide-react';
+import { Ban, Pencil } from 'lucide-react';
 import { useState } from 'react';
+import { NonDeductibleBadge } from '@/components/requisitions/non-deductible-badge';
 import { destroy } from '@/actions/App/Http/Controllers/RequisitionController';
 import { store as decide } from '@/actions/App/Http/Controllers/RequisitionDecisionController';
 import { store as requestPdf } from '@/actions/App/Http/Controllers/RequisitionPdfController';
 import { DecisionBar } from '@/components/authorizations/decision-bar';
 import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog';
 import { DocumentPdfButton } from '@/components/document-pdf-button';
+import { CancelRequisitionDialog } from '@/components/requisitions/cancel-requisition-dialog';
 import { RequisitionApprovalsCard } from '@/components/requisitions/requisition-approvals-card';
 import { RequisitionDepositsCard } from '@/components/requisitions/requisition-deposits-card';
+import { RequisitionEquipmentCard } from '@/components/requisitions/requisition-equipment-card';
 import { RequisitionExpenseReportsCard } from '@/components/requisitions/requisition-expense-reports-card';
 import { RequisitionSettlementCard } from '@/components/requisitions/requisition-settlement-card';
 import { RequisitionFormDialog } from '@/components/requisitions/requisition-form-dialog';
@@ -23,11 +26,14 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { formatCurrency, formatDate, formatDateRange } from '@/lib/catalogs';
 import { index, show } from '@/routes/requisitions';
 import type {
+    EquipmentConditionOption,
     ExpenseReportSummary,
     PaymentMethodOption,
     RequisitionApproval,
     RequisitionDeposit,
     RequisitionDetail,
+    RequisitionEquipmentLoan,
+    RequisitionEquipmentOption,
     RequisitionFormOptions,
     RequisitionFormValues,
     RequisitionItem,
@@ -38,6 +44,11 @@ import type {
 } from '@/types';
 
 const millisecondsPerDay = 24 * 60 * 60 * 1000;
+
+const cancelledAtFormatter = new Intl.DateTimeFormat('es-MX', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+});
 
 /**
  * From authorization on, the requisition has an advance to follow.
@@ -67,6 +78,9 @@ export default function RequisitionsShow({
     approvals,
     vehicleInspections,
     inspectionOptions,
+    equipmentLoans,
+    equipmentOptions,
+    equipmentConditions,
     pendingStage,
     can,
     paymentMethods,
@@ -81,11 +95,15 @@ export default function RequisitionsShow({
     approvals: RequisitionApproval[];
     vehicleInspections: RequisitionVehicleInspection[];
     inspectionOptions: VehicleInspectionOptions;
+    equipmentLoans: RequisitionEquipmentLoan[];
+    equipmentOptions: RequisitionEquipmentOption[] | null;
+    equipmentConditions: EquipmentConditionOption[];
     pendingStage: string | null;
     can: {
         update: boolean;
         delete: boolean;
         decide: boolean;
+        cancel: boolean;
         registerDeposit: boolean;
         createExpenseReport: boolean;
         closeSettlement: boolean;
@@ -109,6 +127,9 @@ export default function RequisitionsShow({
 
     const days = serviceDays(requisition.starts_on, requisition.ends_on);
     const hasAdvance = statusesWithAdvance.includes(requisition.status);
+    const equipmentOut = equipmentLoans
+        .filter(({ status }) => status === 'out')
+        .map(({ equipment }) => equipment.name);
     const vehiclesMissingKm = vehicleInspections
         .filter(
             ({ inspection }) =>
@@ -141,6 +162,9 @@ export default function RequisitionsShow({
                             <h1 className="font-mono text-xl font-semibold tracking-tight wrap-anywhere sm:text-2xl">
                                 {requisition.number}
                             </h1>
+                            {requisition.is_deductible === false && (
+                                <NonDeductibleBadge />
+                            )}
                             <RequisitionStatusBadge
                                 status={requisition.status}
                                 label={requisition.status_label}
@@ -176,6 +200,13 @@ export default function RequisitionsShow({
                                 Editar datos
                             </Button>
                         )}
+                        {can.cancel && (
+                            <CancelRequisitionDialog
+                                requisitionId={requisition.id}
+                                number={requisition.number}
+                                equipmentOut={equipmentOut}
+                            />
+                        )}
                         {can.delete && (
                             <DeleteCatalogItemDialog
                                 itemName={requisition.number}
@@ -210,13 +241,39 @@ export default function RequisitionsShow({
                                 </span>
                             </Detail>
                             <Detail label="Proyecto">
-                                {requisition.project?.name ?? '—'}
+                                {requisition.project?.name}
                             </Detail>
                             <Detail label="Cuenta para el depósito">
-                                {requisition.bank_account ?? '—'}
+                                {requisition.bank_account}
                             </Detail>
                         </dl>
                     </CardContent>
+                    {requisition.cancellation && (
+                        <CardContent className="border-t pt-5">
+                            <div className="flex gap-3 text-sm">
+                                <Ban
+                                    aria-hidden="true"
+                                    className="mt-0.5 size-4 shrink-0 text-destructive-foreground"
+                                />
+                                <div className="grid gap-1">
+                                    <p className="font-medium">
+                                        Cancelada
+                                        {requisition.cancellation
+                                            .cancelled_at &&
+                                            ` el ${cancelledAtFormatter.format(new Date(requisition.cancellation.cancelled_at))}`}
+                                        {requisition.cancellation
+                                            .cancelled_by &&
+                                            ` por ${requisition.cancellation.cancelled_by}`}
+                                    </p>
+                                    {requisition.cancellation.reason && (
+                                        <p className="whitespace-pre-line text-muted-foreground">
+                                            {requisition.cancellation.reason}
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
+                        </CardContent>
+                    )}
                     {requisition.status !== 'cancelled' && (
                         <CardContent className="border-t pt-5">
                             <RequisitionProgress
@@ -262,15 +319,30 @@ export default function RequisitionsShow({
                                 canClose={can.closeSettlement}
                                 closed={requisition.status === 'closed'}
                                 vehiclesMissingKm={vehiclesMissingKm}
+                                equipmentOut={equipmentOut}
                             />
                         )}
 
                         {vehicleInspections.length > 0 && (
                             <RequisitionVehicleInspectionsCard
                                 requisitionId={requisition.id}
+                                trip={requisition}
                                 entries={vehicleInspections}
+                                vehicles={itemForm?.vehicles ?? []}
                                 options={inspectionOptions}
                                 canAssign={can.assignInspectors}
+                            />
+                        )}
+
+                        {(equipmentLoans.length > 0 ||
+                            (equipmentOptions?.length ?? 0) > 0) && (
+                            <RequisitionEquipmentCard
+                                requisitionId={requisition.id}
+                                trip={requisition}
+                                requester={requisition.requester}
+                                loans={equipmentLoans}
+                                options={equipmentOptions}
+                                conditions={equipmentConditions}
                             />
                         )}
 
@@ -294,15 +366,15 @@ export default function RequisitionsShow({
                                     <Detail label="Proyecto">
                                         {requisition.project
                                             ? `${requisition.project.code} · ${requisition.project.name}`
-                                            : '—'}
+                                            : null}
                                     </Detail>
                                     <Detail label="Unidad de negocio">
                                         {requisition.business_unit
                                             ? `${requisition.business_unit.code} · ${requisition.business_unit.name}`
-                                            : '—'}
+                                            : null}
                                     </Detail>
                                     <Detail label="Área">
-                                        {requisition.department ?? '—'}
+                                        {requisition.department}
                                     </Detail>
                                 </dl>
                             </CardContent>

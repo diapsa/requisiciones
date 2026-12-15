@@ -44,8 +44,8 @@ class SubmitRequisitionRequest extends FormRequest
     }
 
     /**
-     * A requisition needs something to authorize and someone to give the first authorization: any coordinator
-     * other than the requester.
+     * A requisition needs something to authorize and someone to give the first authorization: any coordinator,
+     * the requester included when they are one.
      *
      * @return array<int, callable(Validator): void>
      */
@@ -59,7 +59,7 @@ class SubmitRequisitionRequest extends FormRequest
                     $validator->errors()->add('requisition', 'Agrega al menos una partida antes de enviarla.');
                 }
 
-                if (! User::role(Role::Coordinator)->whereKeyNot($requisition->requester_id)->exists()) {
+                if (! User::role(Role::Coordinator)->exists()) {
                     $validator->errors()->add('requisition', 'No hay ningún coordinador que pueda autorizarla. Pídele al administrador que le dé ese rol a alguien en Usuarios.');
                 }
             },

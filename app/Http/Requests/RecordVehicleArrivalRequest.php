@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\FuelLevel;
+use App\Http\Requests\Concerns\ChecksVehicleItems;
 use App\Models\VehicleInspection;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -10,10 +11,12 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 
 /**
- * How the vehicle comes back from the trip: the odometer, the fuel and any damage.
+ * How the vehicle comes back from the trip: the odometer, the fuel, any damage and what it carries.
  */
 class RecordVehicleArrivalRequest extends FormRequest
 {
+    use ChecksVehicleItems;
+
     /**
      * See VehicleInspectionPolicy::recordArrival.
      */
@@ -36,6 +39,7 @@ class RecordVehicleArrivalRequest extends FormRequest
             'arrival_damage' => ['nullable', 'required_if_accepted:has_damage', 'string', 'max:500'],
             'arrival_photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:'.SaveVehicleInspectionRequest::MaxPhotoKilobytes],
             'remove_arrival_photo' => ['nullable', 'boolean'],
+            ...$this->articleRules($this->inspection()->itemsToReturn()),
         ];
     }
 
@@ -58,6 +62,7 @@ class RecordVehicleArrivalRequest extends FormRequest
             'arrival_photo.uploaded' => 'No se pudo subir la foto. Intenta de nuevo.',
             'arrival_photo.mimes' => 'La foto debe ser JPG, PNG o WEBP.',
             'arrival_photo.max' => 'La foto no puede pesar más de 10 MB.',
+            ...$this->articleMessages(),
         ];
     }
 

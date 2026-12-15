@@ -141,19 +141,6 @@ function BankAccountList({ bankAccounts }: { bankAccounts: BankAccount[] }) {
                                                 }
                                             </span>
                                         </div>
-                                        {(bankAccount.bank_city ||
-                                            bankAccount.branch_number) && (
-                                            <div className="text-xs text-muted-foreground">
-                                                {[
-                                                    bankAccount.bank_city &&
-                                                        `Plaza ${bankAccount.bank_city}`,
-                                                    bankAccount.branch_number &&
-                                                        `Sucursal ${bankAccount.branch_number}`,
-                                                ]
-                                                    .filter(Boolean)
-                                                    .join(' · ')}
-                                            </div>
-                                        )}
                                     </td>
                                     <td className="px-4 py-3">
                                         <Badge
@@ -270,7 +257,7 @@ function BankAccountForm({
                     {({ processing, errors }) => (
                         <>
                             <div className="grid gap-2">
-                                <Label htmlFor="bank-account-user">
+                                <Label htmlFor="bank-account-user" required>
                                     Empleado
                                 </Label>
                                 <Select
@@ -308,7 +295,7 @@ function BankAccountForm({
                             </div>
 
                             <div className="grid gap-2">
-                                <Label htmlFor="bank-account-holder">
+                                <Label htmlFor="bank-account-holder" required>
                                     Titular
                                 </Label>
                                 <Input
@@ -334,7 +321,10 @@ function BankAccountForm({
                             </div>
 
                             <div className="grid gap-2">
-                                <Label htmlFor="bank-account-bank-name">
+                                <Label
+                                    htmlFor="bank-account-bank-name"
+                                    required
+                                >
                                     Banco
                                 </Label>
                                 <Input
@@ -359,7 +349,9 @@ function BankAccountForm({
                             </div>
 
                             <div className="grid gap-2">
-                                <Label htmlFor="bank-account-type">Tipo</Label>
+                                <Label htmlFor="bank-account-type" required>
+                                    Tipo
+                                </Label>
                                 <Select
                                     name="account_type"
                                     defaultValue="clabe"
@@ -400,7 +392,7 @@ function BankAccountForm({
                             </div>
 
                             <div className="grid gap-2">
-                                <Label htmlFor="bank-account-number">
+                                <Label htmlFor="bank-account-number" required>
                                     Número
                                 </Label>
                                 <Input
@@ -433,62 +425,6 @@ function BankAccountForm({
                                     id="bank-account-number-error"
                                     message={errors.account_number}
                                 />
-                            </div>
-
-                            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-                                <div className="grid content-start gap-2">
-                                    <Label htmlFor="bank-account-city">
-                                        Plaza{' '}
-                                        <span className="font-normal text-muted-foreground">
-                                            (opcional)
-                                        </span>
-                                    </Label>
-                                    <Input
-                                        id="bank-account-city"
-                                        name="bank_city"
-                                        maxLength={100}
-                                        autoComplete="off"
-                                        disabled={processing}
-                                        aria-invalid={Boolean(errors.bank_city)}
-                                        aria-describedby={
-                                            errors.bank_city
-                                                ? 'bank-account-city-error'
-                                                : undefined
-                                        }
-                                    />
-                                    <InputError
-                                        id="bank-account-city-error"
-                                        message={errors.bank_city}
-                                    />
-                                </div>
-
-                                <div className="grid content-start gap-2">
-                                    <Label htmlFor="bank-account-branch">
-                                        Sucursal{' '}
-                                        <span className="font-normal text-muted-foreground">
-                                            (opcional)
-                                        </span>
-                                    </Label>
-                                    <Input
-                                        id="bank-account-branch"
-                                        name="branch_number"
-                                        maxLength={20}
-                                        autoComplete="off"
-                                        disabled={processing}
-                                        aria-invalid={Boolean(
-                                            errors.branch_number,
-                                        )}
-                                        aria-describedby={
-                                            errors.branch_number
-                                                ? 'bank-account-branch-error'
-                                                : undefined
-                                        }
-                                    />
-                                    <InputError
-                                        id="bank-account-branch-error"
-                                        message={errors.branch_number}
-                                    />
-                                </div>
                             </div>
 
                             <div className="flex justify-end">

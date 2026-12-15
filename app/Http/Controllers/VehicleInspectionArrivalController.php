@@ -6,6 +6,7 @@ use App\Http\Requests\RecordVehicleArrivalRequest;
 use App\Models\Requisition;
 use App\Models\User;
 use App\Models\VehicleInspection;
+use App\Models\VehicleItemCheck;
 use App\Services\VehicleInspections\RecordVehicleArrival;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
@@ -18,16 +19,26 @@ class VehicleInspectionArrivalController extends Controller
      */
     public function update(RecordVehicleArrivalRequest $request, Requisition $requisition, VehicleInspection $vehicleInspection, #[CurrentUser] User $user, RecordVehicleArrival $recordArrival): RedirectResponse
     {
-        $inspection = $recordArrival->handle($requisition, $vehicleInspection, $user, $request->arrival(), $request->photo(), $request->removesPhoto());
+        $inspection = $recordArrival->handle($requisition, $vehicleInspection, $user, $request->arrival(), $request->photo(), $request->removesPhoto(), $request->articles());
         $distanceKm = $inspection->distanceKm();
 
         $message = $distanceKm === null
             ? 'Se registró el regreso.'
             : 'Se registró el regreso: '.number_format($distanceKm).' km recorridos.';
 
-        Inertia::flash('toast', $inspection->arrival_damage === null
-            ? ['type' => 'success', 'message' => $message]
-            : ['type' => 'warning', 'message' => "{$message} El vehículo regresó con un daño."]);
+        $lostCount = $inspection->itemChecks()->get()->filter(fn (VehicleItemCheck $check): bool => $check->wentWrongOnTheTrip())->count();
+
+        if ($inspection->arrival_damage !== null) {
+            $message .= ' El vehículo regresó con un daño.';
+        }
+
+        if ($lostCount > 0) {
+            $message .= $lostCount === 1
+                ? ' Un artículo de su inventario falta o regresó en mal estado.'
+                : " {$lostCount} artículos de su inventario faltan o regresaron en mal estado.";
+        }
+
+        Inertia::flash('toast', ['type' => $inspection->arrival_damage === null && $lostCount === 0 ? 'success' : 'warning', 'message' => $message]);
 
         return to_route('requisitions.show', $requisition);
     }
