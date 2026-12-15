@@ -18,6 +18,7 @@ import { VehicleSelectItems } from '@/components/requisitions/vehicle-select-ite
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
+    DialogClose,
     DialogContent,
     DialogDescription,
     DialogHeader,
@@ -118,7 +119,6 @@ export function RequisitionFormDialog({
                     key={requisition?.id ?? 'new'}
                     options={options}
                     requisition={requisition}
-                    onCancel={() => onOpenChange(false)}
                     onSaved={() => onOpenChange(false)}
                 />
             </DialogContent>
@@ -129,12 +129,10 @@ export function RequisitionFormDialog({
 function RequisitionForm({
     options,
     requisition,
-    onCancel,
     onSaved,
 }: {
     options: RequisitionFormOptions;
     requisition?: RequisitionFormValues;
-    onCancel: () => void;
     onSaved: () => void;
 }) {
     const isEditing = requisition !== undefined;
@@ -332,14 +330,15 @@ function RequisitionForm({
                     </div>
 
                     <div className="flex flex-col-reverse gap-3 border-t bg-muted/40 px-6 py-4 sm:flex-row sm:items-center sm:justify-end">
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            onClick={onCancel}
-                            disabled={processing}
-                        >
-                            Cancelar
-                        </Button>
+                        <DialogClose asChild>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                disabled={processing}
+                            >
+                                Cancelar
+                            </Button>
+                        </DialogClose>
                         <Button
                             type="submit"
                             disabled={processing || !hasBankAccount}

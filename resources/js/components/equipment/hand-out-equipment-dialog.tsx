@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
+    DialogClose,
     DialogContent,
     DialogDescription,
     DialogHeader,
@@ -134,14 +135,15 @@ export function HandOutEquipmentDialog({
                             </div>
 
                             <div className="flex flex-col-reverse gap-3 border-t bg-muted/40 px-6 py-4 sm:flex-row sm:justify-end">
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    onClick={() => onOpenChange(false)}
-                                    disabled={processing}
-                                >
-                                    Cancelar
-                                </Button>
+                                <DialogClose asChild>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        disabled={processing}
+                                    >
+                                        Cancelar
+                                    </Button>
+                                </DialogClose>
                                 <Button type="submit" disabled={processing}>
                                     {processing && <Spinner />}
                                     {stays

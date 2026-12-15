@@ -9,6 +9,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
+    DialogClose,
     DialogContent,
     DialogDescription,
     DialogHeader,
@@ -88,7 +89,6 @@ export function ExpenseDialog({
                     expenseReportId={expenseReportId}
                     options={options}
                     expense={expense}
-                    onCancel={() => onOpenChange(false)}
                     onSaved={() => onOpenChange(false)}
                 />
             </DialogContent>
@@ -100,13 +100,11 @@ function ExpenseForm({
     expenseReportId,
     options,
     expense,
-    onCancel,
     onSaved,
 }: {
     expenseReportId: number;
     options: ExpenseFormOptions;
     expense?: Expense;
-    onCancel: () => void;
     onSaved: () => void;
 }) {
     const [expenseTypeId, setExpenseTypeId] = useState(
@@ -480,14 +478,15 @@ function ExpenseForm({
                     </div>
 
                     <div className="flex flex-col-reverse gap-3 border-t bg-muted/40 px-6 py-4 sm:flex-row sm:items-center sm:justify-end">
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            onClick={onCancel}
-                            disabled={processing}
-                        >
-                            Cancelar
-                        </Button>
+                        <DialogClose asChild>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                disabled={processing}
+                            >
+                                Cancelar
+                            </Button>
+                        </DialogClose>
                         <Button type="submit" disabled={processing}>
                             {processing && <Spinner />}
                             {expense ? 'Guardar cambios' : 'Agregar gasto'}

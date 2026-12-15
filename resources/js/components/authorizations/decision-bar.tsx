@@ -6,6 +6,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
+    DialogClose,
     DialogContent,
     DialogDescription,
     DialogHeader,
@@ -217,14 +218,15 @@ export function DecisionBar({
                                         />
                                     </div>
                                     <div className="flex justify-end gap-2 border-t bg-muted/40 px-6 py-4">
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            onClick={() => setDecision(null)}
-                                            disabled={processing}
-                                        >
-                                            Cancelar
-                                        </Button>
+                                        <DialogClose asChild>
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                disabled={processing}
+                                            >
+                                                Cancelar
+                                            </Button>
+                                        </DialogClose>
                                         <Button
                                             type="submit"
                                             variant={

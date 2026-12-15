@@ -1,6 +1,7 @@
 import { Form } from '@inertiajs/react';
 import { CheckCheck, PackageCheck } from 'lucide-react';
 import { useState } from 'react';
+import type { MouseEvent } from 'react';
 import { store } from '@/actions/App/Http/Controllers/EquipmentReturnController';
 import {
     ArticleCheck,
@@ -12,12 +13,14 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
+    DialogClose,
     DialogContent,
     DialogDescription,
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
+import { announceFormChange } from '@/lib/forms';
 import { countLabel } from '@/lib/users';
 import type {
     EquipmentCondition,
@@ -54,7 +57,8 @@ export function ReceiveEquipmentDialog({
         setAnswers((current) => ({ ...current, [key]: condition }));
     }
 
-    function answerAsItLeft() {
+    function answerAsItLeft(event: MouseEvent<HTMLButtonElement>) {
+        announceFormChange(event);
         setAnswers((current) => ({
             ...current,
             ...Object.fromEntries(
@@ -184,14 +188,15 @@ export function ReceiveEquipmentDialog({
                                         )}
                                     </p>
                                 )}
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    onClick={() => onOpenChange(false)}
-                                    disabled={processing}
-                                >
-                                    Cancelar
-                                </Button>
+                                <DialogClose asChild>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        disabled={processing}
+                                    >
+                                        Cancelar
+                                    </Button>
+                                </DialogClose>
                                 <Button type="submit" disabled={processing}>
                                     {processing && <Spinner />}
                                     Registrar devolución
