@@ -2,7 +2,7 @@
 
 Los colores dicen quién lo hace: azul, el solicitante; morado, el coordinador; naranja, el gerente; gris, el administrador, y turquesa, el coordinador, el gerente o el administrador. El rojo es un rechazo o una cancelación y el verde, el cierre. Las líneas punteadas son opcionales o solo avisan.
 
-- El administrador también puede hacer lo del coordinador y lo del gerente, pero nadie autoriza, revisa ni cierra lo propio, ni siquiera él.
+- El administrador también puede hacer lo del coordinador y lo del gerente, pero nadie autoriza, revisa ni cierra lo propio, ni siquiera él. La excepción es el coordinador, que da también la primera autorización de sus propias requisiciones.
 - Una [requisición NC](reglas-de-negocio.md#requisiciones-nc) sigue el mismo camino que la comprobable, pero sin vehículo, gasolina ni equipos.
 
 ```mermaid

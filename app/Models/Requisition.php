@@ -127,13 +127,15 @@ class Requisition extends Model
     /**
      * Sent requisitions waiting for the user's decision: the ones no coordinator has authorized yet for a coordinator,
      * the ones a coordinator already authorized for a manager, and all of them for an administrator.
-     * Nobody is asked to decide on their own requisitions.
+     * A coordinator also gets their own, because they give its first authorization; nobody else is asked about their own.
      *
      * @param  Builder<Requisition>  $query
      */
     public function scopeAwaitingDecisionBy(Builder $query, User $user): void
     {
-        $query->where('status', RequisitionStatus::Submitted)->where('requester_id', '!=', $user->id);
+        $query->where('status', RequisitionStatus::Submitted);
+
+        $notTheirOwn = fn (Builder $requisitions) => $requisitions->where('requester_id', '!=', $user->id);
 
         $approvedByCoordinator = fn (Builder $approvals) => $approvals
             ->where('stage', ApprovalStage::Coordinator)
@@ -143,16 +145,19 @@ class Requisition extends Model
                 ->orWhereColumn('approvals.decided_at', '>=', 'requisitions.submitted_at'));
 
         if ($user->hasRole(Role::Admin)) {
+            $notTheirOwn($query);
+
             return;
         }
 
         if ($user->can('approve requisitions')) {
-            $query->whereHas('approvals', $approvedByCoordinator);
+            $notTheirOwn($query)->whereHas('approvals', $approvedByCoordinator);
 
             return;
         }
 
-        $query->whereDoesntHave('approvals', $approvedByCoordinator);
+        $query->whereDoesntHave('approvals', $approvedByCoordinator)
+            ->unless($user->hasRole(Role::Coordinator), $notTheirOwn);
     }
 
     /**

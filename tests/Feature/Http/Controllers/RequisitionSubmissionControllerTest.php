@@ -59,7 +59,21 @@ class RequisitionSubmissionControllerTest extends TestCase
         $this->assertSame(RequisitionStatus::Draft, $requisition->refresh()->status);
     }
 
-    public function test_does_not_send_it_when_no_other_coordinator_could_give_the_first_authorization(): void
+    public function test_does_not_send_it_when_there_is_no_coordinator_to_give_the_first_authorization(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $requester = User::factory()->create()->assignRole(Role::Requester);
+        $requisition = Requisition::factory()->for($requester, 'requester')->create();
+        RequisitionItem::factory()->for($requisition)->create();
+
+        $this->actingAs($requester)
+            ->post(route('requisitions.submission.store', $requisition), ['terms' => 'on'])
+            ->assertSessionHasErrors(['requisition' => 'No hay ningún coordinador que pueda autorizarla. Pídele al administrador que le dé ese rol a alguien en Usuarios.']);
+
+        $this->assertSame(RequisitionStatus::Draft, $requisition->refresh()->status);
+    }
+
+    public function test_the_only_coordinator_sends_their_own_requisition_because_they_can_authorize_it(): void
     {
         $this->seed(RolePermissionSeeder::class);
         $onlyCoordinator = User::factory()->create()->assignRole(Role::Coordinator);
@@ -68,9 +82,9 @@ class RequisitionSubmissionControllerTest extends TestCase
 
         $this->actingAs($onlyCoordinator)
             ->post(route('requisitions.submission.store', $requisition), ['terms' => 'on'])
-            ->assertSessionHasErrors(['requisition' => 'No hay ningún coordinador que pueda autorizarla. Pídele al administrador que le dé ese rol a alguien en Usuarios.']);
+            ->assertSessionHasNoErrors();
 
-        $this->assertSame(RequisitionStatus::Draft, $requisition->refresh()->status);
+        $this->assertSame(RequisitionStatus::Submitted, $requisition->refresh()->status);
     }
 
     public function test_only_the_requester_sends_their_own_draft(): void
