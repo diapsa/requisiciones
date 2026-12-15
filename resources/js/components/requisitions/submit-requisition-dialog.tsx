@@ -41,7 +41,7 @@ const policies: { title: string; rules: string[] }[] = [
         title: 'Comprobación',
         rules: [
             'Se comprueba por rubro: gasolina con gasolina, alimentos con alimentos.',
-            'Si regresas del 1 al 15 del mes, tienes 5 días; del 16 al 22, 3 días; del 23 a fin de mes, la comprobación es diaria.',
+            'Comprueba a más tardar el último día del mes en que termina el viaje.',
             'Si no compruebas en el plazo, se descuenta del siguiente pago de nómina. Lo que excedas y no compruebes se descuenta del siguiente anticipo.',
         ],
     },
