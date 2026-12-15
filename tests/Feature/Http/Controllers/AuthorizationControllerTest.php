@@ -30,6 +30,8 @@ class AuthorizationControllerTest extends TestCase
 
     private Requisition $waitingForManager;
 
+    private Requisition $coordinatorsOwn;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -49,22 +51,41 @@ class AuthorizationControllerTest extends TestCase
             'decision' => ApprovalDecision::Approved,
             'decided_at' => now(),
         ]);
-        $this->sent($this->coordinator, hoursAgo: 1);
+        $this->coordinatorsOwn = $this->sent($this->coordinator, hoursAgo: 1);
         Requisition::factory()->for($requester, 'requester')->create();
     }
 
-    public function test_any_coordinator_sees_what_no_coordinator_has_authorized_except_their_own(): void
+    public function test_any_coordinator_sees_what_no_coordinator_has_authorized_including_their_own(): void
     {
         $this->actingAs($this->coordinator)
             ->get(route('authorizations.index'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('authorizations/index')
-                ->has('requisitions', 2)
+                ->has('requisitions', 3)
                 ->where('requisitions.0.number', $this->waitingForCoordinator->number)
                 ->where('requisitions.0.requester', 'Daniel Herrera')
                 ->where('requisitions.0.stage', 'Coordinador')
                 ->where('requisitions.1.number', $this->fromAnotherRequester->number)
+                ->where('requisitions.2.number', $this->coordinatorsOwn->number)
+            );
+    }
+
+    public function test_a_manager_does_not_see_their_own_requisition_waiting_for_the_final_authorization(): void
+    {
+        $managersOwn = $this->sent($this->manager, hoursAgo: 1);
+        $managersOwn->approvals()->create([
+            'approver_id' => $this->coordinator->id,
+            'stage' => ApprovalStage::Coordinator,
+            'decision' => ApprovalDecision::Approved,
+            'decided_at' => now(),
+        ]);
+
+        $this->actingAs($this->manager)
+            ->get(route('authorizations.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('requisitions', 1)
+                ->where('requisitions.0.number', $this->waitingForManager->number)
             );
     }
 
