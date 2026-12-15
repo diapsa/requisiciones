@@ -10,13 +10,13 @@ use Illuminate\Support\Str;
 class AcceptInvitation
 {
     /**
-     * The invited user when the link is still valid: the account is not active yet and the token has not expired or been used.
+     * The invited user when the link is still valid: the account is neither active nor deactivated, and the token has not expired or been used.
      */
     public function invitedUser(string $email, string $token): ?User
     {
         $user = User::query()->where('email', $email)->first();
 
-        if ($user === null || $user->hasVerifiedEmail()) {
+        if ($user === null || $user->hasVerifiedEmail() || $user->isDeactivated()) {
             return null;
         }
 

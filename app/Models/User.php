@@ -6,6 +6,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -20,6 +21,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string $email
  * @property string|null $signature_path The image of their signature, in the private disk; printed in the PDF once they send or authorize.
  * @property Carbon|null $email_verified_at
+ * @property Carbon|null $deactivated_at When their access was taken away; their history stays.
  * @property string $password
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
@@ -71,6 +73,21 @@ class User extends Authenticatable implements MustVerifyEmail
             || VehicleItemEvent::query()->where('user_id', $this->id)->exists();
     }
 
+    public function isDeactivated(): bool
+    {
+        return $this->deactivated_at !== null;
+    }
+
+    /**
+     * Users who were not deactivated, including those who have not accepted their invitation yet.
+     *
+     * @param  Builder<User>  $query
+     */
+    public function scopeEnabled(Builder $query): void
+    {
+        $query->whereNull('deactivated_at');
+    }
+
     /**
      * Get the attributes that should be cast.
      *
@@ -80,6 +97,7 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return [
             'email_verified_at' => 'datetime',
+            'deactivated_at' => 'datetime',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
         ];

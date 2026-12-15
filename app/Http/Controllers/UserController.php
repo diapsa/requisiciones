@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\RequisitionStatus;
 use App\Enums\Role;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
@@ -32,19 +33,18 @@ class UserController extends Controller
                 ->with('roles:id,name')
                 ->withCount([
                     'requisitions' => fn ($query) => $query->withTrashed(),
+                    'requisitions as unsettled_requisitions_count' => fn ($query) => $query
+                        ->whereIn('status', [RequisitionStatus::Approved, RequisitionStatus::AdvanceReceived]),
                     'approvals',
                     'bankAccounts',
                 ])
                 ->orderBy('name')
                 ->get()
                 ->map(fn (User $user): array => [
-                    'id' => $user->id,
-                    'name' => $user->name,
-                    'email' => $user->email,
+                    ...$user->only(['id', 'name', 'email', 'requisitions_count', 'approvals_count', 'unsettled_requisitions_count']),
                     'role' => $user->getRoleNames()->first(),
-                    'requisitions_count' => $user->requisitions_count,
-                    'approvals_count' => $user->approvals_count,
                     'is_active' => $user->hasVerifiedEmail(),
+                    'is_deactivated' => $user->isDeactivated(),
                     'invitation' => $user->hasVerifiedEmail() ? null : $this->invitationStatus($invitationsSentAt->get($user->email)),
                     'has_history' => $user->requisitions_count + $user->approvals_count + $user->bank_accounts_count > 0,
                 ]),
@@ -68,13 +68,14 @@ class UserController extends Controller
     }
 
     /**
-     * Update a user's data and role. A pending user whose email changed gets the invitation at the new address.
+     * Update a user's data and role. A pending user whose email changed gets the invitation at the new address, unless
+     * they are deactivated.
      */
     public function update(UpdateUserRequest $request, User $user, UpdateUser $updateUser, SendUserInvitation $sendUserInvitation): RedirectResponse
     {
         $updateUser->handle($user, $request->userAttributes());
 
-        if (! $user->wasChanged('email') || $user->hasVerifiedEmail()) {
+        if (! $user->wasChanged('email') || $user->hasVerifiedEmail() || $user->isDeactivated()) {
             Inertia::flash('toast', ['type' => 'success', 'message' => 'Usuario actualizado.']);
 
             return to_route('users.index');
@@ -99,7 +100,7 @@ class UserController extends Controller
         }
 
         if ($user->hasHistory()) {
-            Inertia::flash('toast', ['type' => 'error', 'message' => 'No se puede eliminar: tiene requisiciones, autorizaciones, cuentas bancarias o salidas de equipo.']);
+            Inertia::flash('toast', ['type' => 'error', 'message' => 'No se puede eliminar: tiene requisiciones, autorizaciones, cuentas bancarias o salidas de equipo. Desactívalo en su lugar.']);
 
             return to_route('users.index');
         }

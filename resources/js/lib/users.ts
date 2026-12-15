@@ -6,12 +6,25 @@ import {
     UsersRound,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import type { UserListItem } from '@/types';
 
 /** Filter value that matches every user. */
 export const ALL = 'all';
 
 export const ACTIVE_ACCOUNTS = 'active';
 export const PENDING_ACCOUNTS = 'pending';
+export const DEACTIVATED_ACCOUNTS = 'deactivated';
+
+/**
+ * Account filter the user belongs to. A deactivated user is only that, whether they chose a password or not.
+ */
+export function accountFilterOf(user: UserListItem): string {
+    if (user.is_deactivated) {
+        return DEACTIVATED_ACCOUNTS;
+    }
+
+    return user.is_active ? ACTIVE_ACCOUNTS : PENDING_ACCOUNTS;
+}
 
 export const REQUESTER = 'requester';
 

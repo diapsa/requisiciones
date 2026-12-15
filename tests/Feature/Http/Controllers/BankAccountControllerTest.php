@@ -63,6 +63,20 @@ class BankAccountControllerTest extends TestCase
             );
     }
 
+    public function test_keeps_the_accounts_of_a_deactivated_employee_without_offering_them_for_new_ones(): void
+    {
+        $employee = User::factory()->deactivated()->create(['name' => 'Ana']);
+        BankAccount::factory()->for($employee)->create();
+
+        $this->actingAs($this->userWithRole('admin'))
+            ->get(route('bank-accounts.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('bankAccounts.0.user.name', 'Ana')
+                ->has('users', 1)
+                ->whereNot('users.0.id', $employee->id)
+            );
+    }
+
     public function test_never_sends_the_full_account_number_to_the_browser(): void
     {
         BankAccount::factory()->create(['account_number' => self::VALID_CLABE]);

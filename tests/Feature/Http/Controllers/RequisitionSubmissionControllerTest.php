@@ -73,6 +73,21 @@ class RequisitionSubmissionControllerTest extends TestCase
         $this->assertSame(RequisitionStatus::Draft, $requisition->refresh()->status);
     }
 
+    public function test_does_not_send_it_when_the_only_coordinator_is_deactivated(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        User::factory()->deactivated()->create()->assignRole(Role::Coordinator);
+        $requester = User::factory()->create()->assignRole(Role::Requester);
+        $requisition = Requisition::factory()->for($requester, 'requester')->create();
+        RequisitionItem::factory()->for($requisition)->create();
+
+        $this->actingAs($requester)
+            ->post(route('requisitions.submission.store', $requisition), ['terms' => 'on'])
+            ->assertSessionHasErrors('requisition');
+
+        $this->assertSame(RequisitionStatus::Draft, $requisition->refresh()->status);
+    }
+
     public function test_the_only_coordinator_sends_their_own_requisition_because_they_can_authorize_it(): void
     {
         $this->seed(RolePermissionSeeder::class);
