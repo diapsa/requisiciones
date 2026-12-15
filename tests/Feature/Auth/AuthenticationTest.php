@@ -53,6 +53,17 @@ class AuthenticationTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_login_errors_are_shown_in_spanish()
+    {
+        $user = User::factory()->create();
+
+        $this->post(route('login.store'), ['email' => $user->email, 'password' => 'wrong-password'])
+            ->assertSessionHasErrors(['email' => 'El correo o la contraseña no son correctos.']);
+
+        $this->post(route('login.store'), ['email' => $user->email])
+            ->assertSessionHasErrors(['password' => 'El campo contraseña es obligatorio.']);
+    }
+
     public function test_users_can_not_authenticate_with_invalid_password()
     {
         $user = User::factory()->create();

@@ -10,6 +10,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
+    DialogClose,
     DialogContent,
     DialogDescription,
     DialogHeader,
@@ -93,7 +94,6 @@ export function RequisitionItemDialog({
                     requisitionId={requisitionId}
                     options={options}
                     item={item}
-                    onCancel={() => onOpenChange(false)}
                     onSaved={() => onOpenChange(false)}
                 />
             </DialogContent>
@@ -105,13 +105,11 @@ function ItemForm({
     requisitionId,
     options,
     item,
-    onCancel,
     onSaved,
 }: {
     requisitionId: number;
     options: RequisitionItemFormOptions;
     item?: RequisitionItem;
-    onCancel: () => void;
     onSaved: () => void;
 }) {
     const [expenseTypeId, setExpenseTypeId] = useState(
@@ -194,14 +192,15 @@ function ItemForm({
                             </p>
                         )}
                         <div className="flex shrink-0 justify-end gap-2 sm:ml-auto">
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                onClick={onCancel}
-                                disabled={processing}
-                            >
-                                Cancelar
-                            </Button>
+                            <DialogClose asChild>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    disabled={processing}
+                                >
+                                    Cancelar
+                                </Button>
+                            </DialogClose>
                             <Button
                                 type="submit"
                                 disabled={processing || !expenseType}

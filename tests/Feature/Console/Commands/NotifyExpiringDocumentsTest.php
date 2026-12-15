@@ -86,12 +86,13 @@ class NotifyExpiringDocumentsTest extends TestCase
         $coordinator = User::factory()->create()->assignRole(Role::Coordinator);
         $requester = User::factory()->create()->assignRole(Role::Requester);
         $invited = User::factory()->unverified()->create()->assignRole(Role::Admin);
+        $deactivated = User::factory()->deactivated()->create()->assignRole(Role::Admin);
         $this->vehicle->update(['insurance_expires_on' => '2026-12-20']);
 
         $this->artisan('vehicles:notify-expiring-documents')->assertSuccessful();
 
         Notification::assertSentTo([$this->admin, $manager, $coordinator], VehicleDocumentsExpiring::class);
-        Notification::assertNotSentTo([$requester, $invited], VehicleDocumentsExpiring::class);
+        Notification::assertNotSentTo([$requester, $invited, $deactivated], VehicleDocumentsExpiring::class);
     }
 
     public function test_sends_nothing_for_an_inactive_vehicle(): void

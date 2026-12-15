@@ -41,6 +41,7 @@ use App\Http\Controllers\RequisitionSettlementController;
 use App\Http\Controllers\RequisitionSubmissionController;
 use App\Http\Controllers\ScheduledServiceController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\UserDeactivationController;
 use App\Http\Controllers\UserInvitationController;
 use App\Http\Controllers\VehicleArrivalPhotoController;
 use App\Http\Controllers\VehicleController;
@@ -135,6 +136,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('can:manage users')->group(function () {
         Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::post('users/{user}/invitation', [UserInvitationController::class, 'store'])->name('users.invitation.store');
+        Route::post('users/{user}/deactivation', [UserDeactivationController::class, 'store'])->name('users.deactivation.store');
+        Route::delete('users/{user}/deactivation', [UserDeactivationController::class, 'destroy'])->name('users.deactivation.destroy');
     });
 
     Route::get('balances', [BalanceController::class, 'index'])

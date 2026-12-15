@@ -74,6 +74,7 @@ erDiagram
         varchar name
         varchar email UK
         varchar signature_path
+        timestamp deactivated_at
         bigint coordinator_id FK
     }
     bank_accounts {
@@ -368,7 +369,7 @@ La columna **Origen** indica de qué parte de los formatos de Excel viene cada d
 
 ### users
 
-Tabla de Laravel; se le agrega `coordinator_id`.
+Tabla de Laravel; se le agregan `signature_path`, `deactivated_at` y `coordinator_id`.
 
 | Campo          | Tipo                              | Descripción                                                                                        | Origen               |
 | -------------- | --------------------------------- | -------------------------------------------------------------------------------------------------- | -------------------- |
@@ -376,6 +377,7 @@ Tabla de Laravel; se le agrega `coordinator_id`.
 | name           | varchar(255)                      | Nombre completo                                                                                    | Solicitante          |
 | email          | varchar(255), único               | Correo para iniciar sesión                                                                         |                      |
 | signature_path | varchar(255), nulo                | Imagen de su firma en el disco privado; se imprime en el PDF cuando envía o autoriza               |                      |
+| deactivated_at | timestamp, nulo                   | Cuándo se le quitó el acceso; vacío si puede entrar                                                |                      |
 | coordinator_id | bigint unsigned, FK → users, nulo | **Sin uso**: cualquier coordinador autoriza, basta con el rol. Pendiente de eliminar con el senior | Autoriza coordinador |
 
 ### bank_accounts

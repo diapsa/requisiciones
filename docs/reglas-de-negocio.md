@@ -15,8 +15,16 @@ Se manejan con `spatie/laravel-permission`. No hay registro público: el adminis
 
 - Basta con el rol: no se asigna un coordinador a cada solicitante. Cualquier coordinador puede dar la primera autorización y cualquier gerente la final.
 - El coordinador da también la primera autorización de sus propias requisiciones; la autorización final siempre es de un gerente distinto. Fuera de eso, nadie autoriza sus propias requisiciones ni comprobaciones.
-- Una requisición solo se puede enviar si hay al menos un coordinador, sea o no el solicitante.
+- Una requisición solo se puede enviar si hay al menos un coordinador que no esté desactivado, sea o no el solicitante.
 - El gerente deposita fuera del sistema; quien lo registra es el solicitante, porque el gerente no siempre tiene tiempo.
+
+### Desactivar usuarios
+
+A quien ya tiene historial no se le borra, se le desactiva (`users.deactivated_at`). Lo hace el administrador desde «Usuarios»; nadie se desactiva a sí mismo.
+
+- **Acceso**: no puede entrar, recuperar su contraseña ni usar su invitación, y si tenía una sesión abierta se cierra. Al activarlo de nuevo entra con la misma contraseña.
+- **Dónde deja de aparecer**: no se puede elegir como responsable de revisar un vehículo ni para una cuenta bancaria nueva, y no recibe los avisos de vehículos. Su historial se conserva y sigue en los filtros.
+- **Requisiciones sin cerrar**: solo el solicitante captura sus comprobaciones, así que lo que le falte comprobar queda detenido hasta activarlo. La pantalla avisa cuántas tiene autorizadas sin cerrar, pero no lo impide.
 
 ## Estados
 

@@ -70,7 +70,7 @@ class NotifyDueServices extends Command
     {
         $isSent = false;
 
-        foreach (User::permission('manage vehicle maintenances')->whereNotNull('email_verified_at')->get() as $user) {
+        foreach (User::permission('manage vehicle maintenances')->enabled()->whereNotNull('email_verified_at')->get() as $user) {
             try {
                 $user->notify($notification);
                 $isSent = true;

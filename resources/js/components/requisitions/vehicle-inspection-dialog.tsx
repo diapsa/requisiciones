@@ -38,7 +38,7 @@ import {
     Zap,
 } from 'lucide-react';
 import { Fragment, useEffect, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { show as arrivalPhoto } from '@/actions/App/Http/Controllers/VehicleArrivalPhotoController';
 import { show as photo } from '@/actions/App/Http/Controllers/VehicleInspectionPhotoController';
 import { update } from '@/actions/App/Http/Controllers/VehicleInspectionController';
@@ -51,11 +51,13 @@ import type { ArticleAnswers } from '@/components/requisitions/vehicle-articles'
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
+    DialogClose,
     DialogContent,
     DialogDescription,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
+import { announceFormChange } from '@/lib/forms';
 import { cn } from '@/lib/utils';
 import type {
     FuelLevel,
@@ -226,7 +228,6 @@ export function VehicleInspectionDialog({
                         requisitionId={requisitionId}
                         entry={entry}
                         options={options}
-                        onCancel={() => onOpenChange(false)}
                         onSaved={() => onOpenChange(false)}
                     />
                 )}
@@ -276,7 +277,6 @@ function InspectionForm({
     requisitionId,
     entry,
     options,
-    onCancel,
     onSaved,
 }: {
     requisitionId: number;
@@ -284,7 +284,6 @@ function InspectionForm({
         inspection: VehicleInspectionDetail;
     };
     options: VehicleInspectionOptions;
-    onCancel: () => void;
     onSaved: () => void;
 }) {
     const inspection = entry.inspection;
@@ -341,7 +340,8 @@ function InspectionForm({
     /**
      * The documents and the inventory are left out: each one has to be looked for in the vehicle.
      */
-    function markPendingAsOk() {
+    function markPendingAsOk(event: MouseEvent<HTMLButtonElement>) {
+        announceFormChange(event);
         setResults((current) => ({
             ...Object.fromEntries(
                 conditionPoints.map((point) => [point.value, 'ok']),
@@ -629,15 +629,16 @@ function InspectionForm({
                             </div>
                         )}
                         <div className="flex items-center gap-3">
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                onClick={onCancel}
-                                disabled={processing}
-                                className="hidden sm:inline-flex"
-                            >
-                                Cancelar
-                            </Button>
+                            <DialogClose asChild>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    disabled={processing}
+                                    className="hidden sm:inline-flex"
+                                >
+                                    Cancelar
+                                </Button>
+                            </DialogClose>
                             <p className="hidden flex-1 text-xs text-muted-foreground sm:block">
                                 Lo que requiere atención no impide el viaje: se
                                 le avisa a quien autoriza.

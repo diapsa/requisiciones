@@ -12,6 +12,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
+    DialogClose,
     DialogContent,
     DialogDescription,
     DialogHeader,
@@ -158,14 +159,15 @@ export function ReviewEquipmentDialog({
                                         )}
                                     </p>
                                 )}
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    onClick={() => onOpenChange(false)}
-                                    disabled={processing}
-                                >
-                                    Cancelar
-                                </Button>
+                                <DialogClose asChild>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        disabled={processing}
+                                    >
+                                        Cancelar
+                                    </Button>
+                                </DialogClose>
                                 <Button type="submit" disabled={processing}>
                                     {processing && <Spinner />}
                                     Guardar revisión

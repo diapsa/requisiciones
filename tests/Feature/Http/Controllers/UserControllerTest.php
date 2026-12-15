@@ -193,6 +193,18 @@ class UserControllerTest extends TestCase
         Notification::assertSentTo($user, UserInvitation::class);
     }
 
+    public function test_does_not_invite_a_deactivated_pending_user_when_their_email_changes(): void
+    {
+        $user = $this->userWithRole(Role::Requester, ['email_verified_at' => null, 'deactivated_at' => now()]);
+
+        $this->actingAs($this->userWithRole(Role::Admin))
+            ->put(route('users.update', $user), $this->validPayload(['email' => 'ana.lopez@diapsa.test']))
+            ->assertInertiaFlash('toast.message', 'Usuario actualizado.');
+
+        $this->assertSame('ana.lopez@diapsa.test', $user->refresh()->email);
+        Notification::assertNothingSent();
+    }
+
     public function test_an_administrator_cannot_change_their_own_role(): void
     {
         $admin = $this->userWithRole(Role::Admin, ['email' => 'ana@diapsa.test']);
@@ -224,6 +236,18 @@ class UserControllerTest extends TestCase
             ->post(route('users.invitation.store', $user))
             ->assertRedirect(route('users.index'))
             ->assertInertiaFlash('toast.message', 'Esta cuenta ya está activa.');
+
+        Notification::assertNothingSent();
+    }
+
+    public function test_does_not_resend_the_invitation_to_a_deactivated_user(): void
+    {
+        $user = $this->userWithRole(Role::Requester, ['email_verified_at' => null, 'deactivated_at' => now()]);
+
+        $this->actingAs($this->userWithRole(Role::Admin))
+            ->post(route('users.invitation.store', $user))
+            ->assertRedirect(route('users.index'))
+            ->assertInertiaFlash('toast.message', 'Esta cuenta está desactivada. Actívala antes de reenviar la invitación.');
 
         Notification::assertNothingSent();
     }

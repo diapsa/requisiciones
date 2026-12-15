@@ -20,6 +20,12 @@ class UserInvitationController extends Controller
             return to_route('users.index');
         }
 
+        if ($user->isDeactivated()) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => 'Esta cuenta está desactivada. Actívala antes de reenviar la invitación.']);
+
+            return to_route('users.index');
+        }
+
         if (! $sendUserInvitation->handle($user)) {
             Inertia::flash('toast', ['type' => 'error', 'message' => 'No se pudo enviar la invitación. Espera un minuto e inténtalo de nuevo.']);
 

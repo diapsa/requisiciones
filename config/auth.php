@@ -62,8 +62,9 @@ return [
     */
 
     'providers' => [
+        // Ignores deactivated users; it is registered in AppServiceProvider.
         'users' => [
-            'driver' => 'eloquent',
+            'driver' => 'enabled-users',
             'model' => env('AUTH_MODEL', User::class),
         ],
 

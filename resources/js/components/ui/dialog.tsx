@@ -2,12 +2,94 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
 import * as React from "react"
 
+import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
+/** Tells the dialog that something was typed or chosen in its form. */
+const MarkDirtyContext = React.createContext<() => void>(() => {})
+
+/**
+ * Closing it by hand (Esc, the X or a DialogClose) asks first when its form has unsaved changes. After saving, the
+ * page closes it through `open`, which never asks.
+ */
 function Dialog({
+  open: openProp,
+  onOpenChange,
+  children,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+  const [ownOpen, setOwnOpen] = React.useState(false)
+  const open = openProp ?? ownOpen
+  const isDirty = React.useRef(false)
+  const [isConfirming, setIsConfirming] = React.useState(false)
+
+  function changeOpen(nextOpen: boolean) {
+    setOwnOpen(nextOpen)
+    onOpenChange?.(nextOpen)
+  }
+
+  const markDirty = React.useCallback(() => {
+    isDirty.current = true
+  }, [])
+
+  /* Saving can close it while the question is on screen, so both start over each time it opens or closes. */
+  const [wasOpen, setWasOpen] = React.useState(open)
+
+  if (wasOpen !== open) {
+    setWasOpen(open)
+    setIsConfirming(false)
+  }
+
+  React.useEffect(() => {
+    isDirty.current = false
+  }, [open])
+
+  return (
+    <DialogPrimitive.Root
+      data-slot="dialog"
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && isDirty.current) {
+          setIsConfirming(true)
+          return
+        }
+
+        changeOpen(nextOpen)
+      }}
+      {...props}
+    >
+      <MarkDirtyContext.Provider value={markDirty}>
+        {children}
+      </MarkDirtyContext.Provider>
+      <DialogPrimitive.Root open={isConfirming} onOpenChange={setIsConfirming}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>¿Cerrar sin guardar?</DialogTitle>
+            <DialogDescription>
+              Se perderá lo que capturaste.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogPrimitive.Close asChild>
+              <Button type="button" variant="outline">
+                Seguir editando
+              </Button>
+            </DialogPrimitive.Close>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => {
+                setIsConfirming(false)
+                changeOpen(false)
+              }}
+            >
+              Cerrar sin guardar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </DialogPrimitive.Root>
+    </DialogPrimitive.Root>
+  )
 }
 
 function DialogTrigger({
@@ -49,11 +131,15 @@ function DialogContent({
   children,
   keepOpenOnOutsideClick = false,
   onInteractOutside,
+  onInput,
+  onChange,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
-  /** For dialogs with a form: a click outside does not lose what was typed. */
+  /** For dialogs with a form: nothing typed is lost by a click outside, or by closing it without confirming. */
   keepOpenOnOutsideClick?: boolean
 }) {
+  const markDirty = React.useContext(MarkDirtyContext)
+
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
@@ -65,6 +151,20 @@ function DialogContent({
           }
 
           onInteractOutside?.(event)
+        }}
+        onInput={(event) => {
+          if (keepOpenOnOutsideClick) {
+            markDirty()
+          }
+
+          onInput?.(event)
+        }}
+        onChange={(event) => {
+          if (keepOpenOnOutsideClick) {
+            markDirty()
+          }
+
+          onChange?.(event)
         }}
         className={cn(
           "bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-xl border p-6 shadow-2xl duration-200 sm:max-w-lg",

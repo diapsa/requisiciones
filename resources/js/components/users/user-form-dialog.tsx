@@ -5,6 +5,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
+    DialogClose,
     DialogContent,
     DialogDescription,
     DialogHeader,
@@ -62,7 +63,6 @@ export function UserFormDialog({
                     user={user}
                     roles={roles}
                     invitationExpiresInHours={invitationExpiresInHours}
-                    onCancel={() => onOpenChange(false)}
                     onSaved={() => onOpenChange(false)}
                 />
             </DialogContent>
@@ -74,13 +74,11 @@ function UserForm({
     user,
     roles,
     invitationExpiresInHours,
-    onCancel,
     onSaved,
 }: {
     user?: UserListItem;
     roles: RoleOption[];
     invitationExpiresInHours: number;
-    onCancel: () => void;
     onSaved: () => void;
 }) {
     const isEditing = user !== undefined;
@@ -88,7 +86,7 @@ function UserForm({
 
     const footerNote = !isEditing
         ? `Le enviaremos la invitación a su correo. El enlace vence en ${invitationExpiresInHours} horas.`
-        : !user.is_active
+        : !user.is_active && !user.is_deactivated
           ? 'Su cuenta sigue pendiente. Si cambias el correo, le reenviaremos la invitación.'
           : null;
 
@@ -225,14 +223,15 @@ function UserForm({
                             </p>
                         )}
                         <div className="flex shrink-0 justify-end gap-2 sm:ml-auto">
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                onClick={onCancel}
-                                disabled={processing}
-                            >
-                                Cancelar
-                            </Button>
+                            <DialogClose asChild>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    disabled={processing}
+                                >
+                                    Cancelar
+                                </Button>
+                            </DialogClose>
                             <Button type="submit" disabled={processing}>
                                 {processing && <Spinner />}
                                 {isEditing

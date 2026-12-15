@@ -6,6 +6,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
+    DialogClose,
     DialogContent,
     DialogDescription,
     DialogHeader,
@@ -82,7 +83,6 @@ export function RegisterDepositDialog({
                     requisitionId={requisitionId}
                     pending={pending}
                     paymentMethods={paymentMethods}
-                    onCancel={() => setOpen(false)}
                     onSaved={() => setOpen(false)}
                 />
             </DialogContent>
@@ -94,13 +94,11 @@ function DepositForm({
     requisitionId,
     pending,
     paymentMethods,
-    onCancel,
     onSaved,
 }: {
     requisitionId: number;
     pending: number;
     paymentMethods: PaymentMethodOption[];
-    onCancel: () => void;
     onSaved: () => void;
 }) {
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
@@ -285,14 +283,15 @@ function DepositForm({
                     </div>
 
                     <div className="flex flex-col-reverse gap-3 border-t bg-muted/40 px-6 py-4 sm:flex-row sm:items-center sm:justify-end">
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            onClick={onCancel}
-                            disabled={processing}
-                        >
-                            Cancelar
-                        </Button>
+                        <DialogClose asChild>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                disabled={processing}
+                            >
+                                Cancelar
+                            </Button>
+                        </DialogClose>
                         <Button type="submit" disabled={processing}>
                             {processing && <Spinner />}
                             Registrar depósito

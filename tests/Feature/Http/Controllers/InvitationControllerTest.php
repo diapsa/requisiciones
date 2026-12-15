@@ -101,6 +101,20 @@ class InvitationControllerTest extends TestCase
         $this->assertTrue(Hash::check('contraseña-original', $user->refresh()->password));
     }
 
+    public function test_a_deactivated_user_cannot_use_their_invitation(): void
+    {
+        [$user, $token] = $this->invitedUser();
+        $user->forceFill(['deactivated_at' => now()])->save();
+
+        $this->get(route('invitation.show', ['token' => $token, 'email' => $user->email]))
+            ->assertInertia(fn (Assert $page) => $page->where('isValid', false));
+
+        $this->post(route('invitation.store'), $this->payload($token))
+            ->assertSessionHasErrors('email');
+
+        $this->assertFalse($user->refresh()->hasVerifiedEmail());
+    }
+
     /**
      * A user the administrator just registered, with their invitation token.
      *
