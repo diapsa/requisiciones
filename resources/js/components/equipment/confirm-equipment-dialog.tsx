@@ -9,6 +9,7 @@ import { textareaClassName } from '@/components/requisitions/vehicle-inspection-
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
+    DialogClose,
     DialogContent,
     DialogDescription,
     DialogHeader,
@@ -16,6 +17,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { announceFormChange } from '@/lib/forms';
 import type { RequisitionEquipmentLoan } from '@/types';
 
 type Answer = '0' | '1';
@@ -84,7 +86,8 @@ export function ConfirmEquipmentDialog({
                                             variant="outline"
                                             size="sm"
                                             className="justify-self-end"
-                                            onClick={() =>
+                                            onClick={(event) => {
+                                                announceFormChange(event);
                                                 setAnswers(
                                                     Object.fromEntries(
                                                         loan.items.map(
@@ -94,8 +97,8 @@ export function ConfirmEquipmentDialog({
                                                             ],
                                                         ),
                                                     ),
-                                                )
-                                            }
+                                                );
+                                            }}
                                             disabled={processing}
                                         >
                                             <CheckCheck />
@@ -161,14 +164,15 @@ export function ConfirmEquipmentDialog({
                             </div>
 
                             <div className="flex flex-col-reverse gap-3 border-t bg-muted/40 px-6 py-4 sm:flex-row sm:justify-end">
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    onClick={() => onOpenChange(false)}
-                                    disabled={processing}
-                                >
-                                    Cancelar
-                                </Button>
+                                <DialogClose asChild>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        disabled={processing}
+                                    >
+                                        Cancelar
+                                    </Button>
+                                </DialogClose>
                                 <Button type="submit" disabled={processing}>
                                     {processing && <Spinner />}
                                     Confirmar

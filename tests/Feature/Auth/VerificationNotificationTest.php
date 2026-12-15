@@ -33,6 +33,22 @@ class VerificationNotificationTest extends TestCase
         Notification::assertSentTo($user, VerifyEmail::class);
     }
 
+    public function test_the_verification_email_is_in_spanish(): void
+    {
+        $user = User::factory()->unverified()->create();
+
+        $mail = (new VerifyEmail)->toMail($user);
+
+        $this->assertSame('Verifica tu correo', $mail->subject);
+        $this->assertSame('Verificar correo', $mail->actionText);
+
+        $html = (string) $mail->render();
+
+        $this->assertStringContainsString('Usa el botón para confirmar que este correo es tuyo.', $html);
+        $this->assertStringContainsString('Si no puedes usar el botón «Verificar correo»', $html);
+        $this->assertStringContainsString('Saludos,', $html);
+    }
+
     public function test_does_not_send_verification_notification_if_email_is_verified(): void
     {
         Notification::fake();

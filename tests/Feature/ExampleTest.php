@@ -25,4 +25,11 @@ class ExampleTest extends TestCase
 
         $response->assertRedirect(route('dashboard'));
     }
+
+    public function test_an_unknown_page_says_so_in_spanish(): void
+    {
+        $this->get('/una-pagina-que-no-existe')
+            ->assertNotFound()
+            ->assertSee('No encontramos esta página');
+    }
 }
