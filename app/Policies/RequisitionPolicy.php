@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Enums\ApprovalStage;
 use App\Enums\RequisitionStatus;
+use App\Enums\Role;
 use App\Models\Requisition;
 use App\Models\User;
 
@@ -51,15 +52,18 @@ class RequisitionPolicy
 
     /**
      * Whoever's turn it is: any coordinator first, then any manager. The role is enough; nobody is assigned to a requester.
-     * Nobody decides on their own requisition.
+     * A coordinator gives the first authorization of their own requisition too; the final one is always someone else's.
      */
     public function decide(User $user, Requisition $requisition): bool
     {
-        if ($requisition->requester_id === $user->id) {
+        $stage = $requisition->currentApprovalStage();
+        $coordinatorAuthorizesOwn = $stage === ApprovalStage::Coordinator && $user->hasRole(Role::Coordinator);
+
+        if ($requisition->requester_id === $user->id && ! $coordinatorAuthorizesOwn) {
             return false;
         }
 
-        return match ($requisition->currentApprovalStage()) {
+        return match ($stage) {
             ApprovalStage::Coordinator => $user->can('approve team requisitions'),
             ApprovalStage::Manager => $user->can('approve requisitions'),
             ApprovalStage::DepositConfirmation, null => false,

@@ -14,8 +14,8 @@ Se manejan con `spatie/laravel-permission`. No hay registro público: el adminis
 | `admin`       | Administrador | Todo, incluidos usuarios y catálogos                                                                                                                                                 |
 
 - Basta con el rol: no se asigna un coordinador a cada solicitante. Cualquier coordinador puede dar la primera autorización y cualquier gerente la final.
-- Nadie autoriza sus propias requisiciones ni comprobaciones.
-- Una requisición solo se puede enviar si hay al menos un coordinador distinto del solicitante.
+- El coordinador da también la primera autorización de sus propias requisiciones; la autorización final siempre es de un gerente distinto. Fuera de eso, nadie autoriza sus propias requisiciones ni comprobaciones.
+- Una requisición solo se puede enviar si hay al menos un coordinador, sea o no el solicitante.
 - El gerente deposita fuera del sistema; quien lo registra es el solicitante, porque el gerente no siempre tiene tiempo.
 
 ## Estados
