@@ -24,7 +24,7 @@ class InvitationController extends Controller
         return Inertia::render('auth/accept-invitation', [
             'token' => $token,
             'email' => $email,
-            'name' => $invitedUser?->name,
+            'userName' => $invitedUser?->name,
             'isValid' => $invitedUser !== null,
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
         ]);
