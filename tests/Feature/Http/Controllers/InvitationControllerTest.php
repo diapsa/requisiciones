@@ -22,7 +22,7 @@ class InvitationControllerTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('auth/accept-invitation')
                 ->where('isValid', true)
-                ->where('name', 'Ana López')
+                ->where('userName', 'Ana López')
                 ->where('email', 'ana@diapsa.test')
                 ->where('token', $token)
             );
@@ -36,7 +36,7 @@ class InvitationControllerTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('isValid', false)
-                ->where('name', null)
+                ->where('userName', null)
             );
     }
 
