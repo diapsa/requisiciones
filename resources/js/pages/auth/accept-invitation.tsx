@@ -1,17 +1,15 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { store } from '@/actions/App/Http/Controllers/InvitationController';
 import InputError from '@/components/input-error';
-import PasswordInput from '@/components/password-input';
+import NewPasswordFields from '@/components/new-password-fields';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { login } from '@/routes';
 
 type Props = {
     token: string;
     email: string;
-    name: string | null;
+    userName: string | null;
     isValid: boolean;
     passwordRules: string;
 };
@@ -22,7 +20,6 @@ type Props = {
 export default function AcceptInvitation({
     token,
     email,
-    name,
     isValid,
     passwordRules,
 }: Props) {
@@ -54,61 +51,28 @@ export default function AcceptInvitation({
         <>
             <Head title="Activa tu cuenta" />
 
-            {name && (
-                <p className="mb-6 text-center text-sm">
-                    Hola, <span className="font-medium">{name}</span>. Elige la
-                    contraseña con la que vas a entrar.
-                </p>
-            )}
-
             <Form
                 {...store.form()}
                 transform={(data) => ({ ...data, token, email })}
-                resetOnError={['password', 'password_confirmation']}
             >
-                {({ processing, errors }) => (
+                {({ processing, errors, clearErrors }) => (
                     <div className="grid gap-6">
-                        <div className="grid gap-2">
-                            <Label htmlFor="email">Correo</Label>
-                            <Input
-                                id="email"
-                                type="email"
-                                name="email"
-                                autoComplete="email"
-                                value={email}
-                                readOnly
-                            />
-                            <InputError message={errors.email} />
-                        </div>
+                        {/* Not shown, but password managers need it to save the password for the right account. */}
+                        <input
+                            type="email"
+                            name="email"
+                            autoComplete="username"
+                            value={email}
+                            readOnly
+                            hidden
+                        />
+                        <InputError role="alert" message={errors.email} />
 
-                        <div className="grid gap-2">
-                            <Label htmlFor="password" required>
-                                Contraseña
-                            </Label>
-                            <PasswordInput
-                                id="password"
-                                name="password"
-                                autoComplete="new-password"
-                                required
-                                autoFocus
-                                passwordrules={passwordRules}
-                                aria-invalid={Boolean(errors.password)}
-                            />
-                            <InputError message={errors.password} />
-                        </div>
-
-                        <div className="grid gap-2">
-                            <Label htmlFor="password_confirmation" required>
-                                Confirma la contraseña
-                            </Label>
-                            <PasswordInput
-                                id="password_confirmation"
-                                name="password_confirmation"
-                                autoComplete="new-password"
-                                required
-                                passwordrules={passwordRules}
-                            />
-                        </div>
+                        <NewPasswordFields
+                            passwordRules={passwordRules}
+                            error={errors.password}
+                            onEdit={() => clearErrors('password')}
+                        />
 
                         <Button
                             type="submit"
@@ -125,7 +89,9 @@ export default function AcceptInvitation({
     );
 }
 
-AcceptInvitation.layout = {
-    title: 'Activa tu cuenta',
-    description: 'Configura la contraseña con la que vas a entrar al sistema.',
-};
+AcceptInvitation.layout = ({ userName, email, isValid }: Props) => ({
+    title: userName ? `Hola, ${userName}` : 'Activa tu cuenta',
+    description: isValid
+        ? `Crea la contraseña con la que vas a entrar con ${email}.`
+        : 'No pudimos abrir tu invitación.',
+});
