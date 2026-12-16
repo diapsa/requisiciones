@@ -92,14 +92,22 @@ enum VehicleCheckPoint: string
     }
 
     /**
-     * The points the checklist asks about. What the vehicle carries used to be here and is now checked with its
-     * inventory; the inspections filled in before keep those points.
+     * Whether the checklist still asks about the point. What the vehicle carries is now checked with its inventory and
+     * the planned route says nothing about the vehicle; the inspections filled in before keep those points.
+     */
+    public function isAsked(): bool
+    {
+        return ! $this->isInventory() && $this !== self::PlannedRoute;
+    }
+
+    /**
+     * The points the checklist asks about.
      *
      * @return list<self>
      */
     public static function asked(): array
     {
-        return array_values(array_filter(self::cases(), fn (self $point): bool => ! $point->isInventory()));
+        return array_values(array_filter(self::cases(), fn (self $point): bool => $point->isAsked()));
     }
 
     /**
@@ -125,7 +133,7 @@ enum VehicleCheckPoint: string
     public static function options(): array
     {
         return array_map(
-            fn (self $point): array => ['value' => $point->value, 'label' => $point->label(), 'group' => $point->group(), 'is_carried' => $point->isCarried(), 'is_asked' => ! $point->isInventory()],
+            fn (self $point): array => ['value' => $point->value, 'label' => $point->label(), 'group' => $point->group(), 'is_carried' => $point->isCarried(), 'is_asked' => $point->isAsked()],
             self::cases(),
         );
     }

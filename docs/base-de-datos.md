@@ -671,7 +671,7 @@ Qué servicios programados se hicieron en cada mantenimiento. Llave primaria: la
 
 ### vehicle_inspection_items
 
-Un renglón por cada uno de los 18 puntos de la revisión. Índice único en `(vehicle_inspection_id, check_point)`.
+Un renglón por cada uno de los 17 puntos de la revisión. Índice único en `(vehicle_inspection_id, check_point)`.
 
 | Campo                 | Tipo                                      | Descripción                                                                     | Origen |
 | --------------------- | ----------------------------------------- | ------------------------------------------------------------------------------- | ------ |
@@ -682,7 +682,7 @@ Un renglón por cada uno de los 18 puntos de la revisión. Índice único en `(v
 | comment               | text, nulo                                | Comentario; obligatorio con `needs_attention`, excepto en Documentos            |        |
 | photo_path            | varchar(255), nulo                        | Foto opcional (JPG, PNG o WEBP de hasta 10 MB), en el disco privado             |        |
 
-Los puntos son un enum y no un catálogo: la lista es fija y viene de la política de DIAPSA, el orden en pantalla es el del enum y agregar uno no requiere migración. En pantalla se agrupan para llenarlos más rápido en el celular. El grupo Documentos pregunta si el vehículo lo lleva (`VehicleCheckPoint::isCarried()`); los demás, en qué estado está. Equipo a bordo ya no se pregunta (`VehicleCheckPoint::asked()`): ahora es el inventario del vehículo (`vehicle_item_checks`), y solo lo tienen las revisiones anteriores.
+Los puntos son un enum y no un catálogo: la lista es fija y viene de la política de DIAPSA, el orden en pantalla es el del enum y agregar uno no requiere migración. En pantalla se agrupan para llenarlos más rápido en el celular. El grupo Documentos pregunta si el vehículo lo lleva (`VehicleCheckPoint::isCarried()`); los demás, en qué estado está. Dos grupos ya no se preguntan (`VehicleCheckPoint::asked()`) y solo los tienen las revisiones anteriores: Equipo a bordo, que ahora es el inventario del vehículo (`vehicle_item_checks`), y Ruta. Si el vehículo de una de esas revisiones se vuelve a revisar, esas respuestas se quitan; las de Equipo a bordo, solo si se revisa el inventario.
 
 | Grupo               | `check_point`           | En pantalla                                          |
 | ------------------- | ----------------------- | ---------------------------------------------------- |

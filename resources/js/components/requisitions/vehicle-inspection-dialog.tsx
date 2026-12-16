@@ -471,8 +471,7 @@ function InspectionForm({
                                     </span>
                                     <span className="grid gap-0.5 text-sm">
                                         <span className="font-semibold text-emerald-700 dark:text-emerald-300">
-                                            Marcar como Bien lo pendiente de
-                                            estado y ruta (
+                                            Marcar como Bien lo pendiente (
                                             {pendingConditionCount})
                                         </span>
                                         <span className="text-xs text-muted-foreground">

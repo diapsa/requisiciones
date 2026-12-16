@@ -52,7 +52,7 @@ flowchart TD
     end
 
     subgraph VEHICULO["7. Vehículo, solo si la comprobable sale en auto. No bloquea"]
-        V1["Solicitante asigna quién<br/>revisa el vehículo"] --> V2["El responsable revisa: 18 puntos,<br/>inventario, km y combustible"]
+        V1["Solicitante asigna quién<br/>revisa el vehículo"] --> V2["El responsable revisa: 17 puntos,<br/>inventario, km y combustible"]
         V2 --> V3["Km al llegar y al salir<br/>del destino"]
         V3 --> V4["Regreso: km, combustible,<br/>inventario y daños"]
     end
