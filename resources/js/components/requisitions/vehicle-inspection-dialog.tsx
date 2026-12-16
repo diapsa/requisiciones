@@ -37,11 +37,12 @@ import {
     X,
     Zap,
 } from 'lucide-react';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useId, useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import { show as arrivalPhoto } from '@/actions/App/Http/Controllers/VehicleArrivalPhotoController';
 import { show as photo } from '@/actions/App/Http/Controllers/VehicleInspectionPhotoController';
 import { update } from '@/actions/App/Http/Controllers/VehicleInspectionController';
+import { FileViewer } from '@/components/file-viewer';
 import InputError from '@/components/input-error';
 import {
     VehicleArticleChecks,
@@ -57,6 +58,8 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
+import { useFileInput } from '@/hooks/use-file-input';
+import { photoFiles } from '@/lib/files';
 import { announceFormChange } from '@/lib/forms';
 import { cn } from '@/lib/utils';
 import type {
@@ -67,8 +70,6 @@ import type {
     VehicleInspectionItem,
     VehicleInspectionOptions,
 } from '@/types';
-
-const acceptedPhotoTypes = 'image/jpeg,image/png,image/webp';
 
 export const textareaClassName =
     'flex min-h-20 w-full min-w-0 rounded-lg border border-input bg-card px-3 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/70 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 md:text-sm dark:aria-invalid:ring-destructive/40';
@@ -1069,7 +1070,8 @@ function CheckPointField({
 }
 
 /**
- * The camera button with a thumbnail of the photo: the one just taken or the one already saved.
+ * The camera button, where a photo can also be dropped, with a thumbnail of it: the one just taken or the one already
+ * saved.
  */
 export function PhotoField({
     name,
@@ -1086,64 +1088,78 @@ export function PhotoField({
     error?: string;
     disabled: boolean;
 }) {
-    const [previewUrl, setPreviewUrl] = useState<string | null>(null);
     const [removesPhoto, setRemovesPhoto] = useState(false);
-
-    useEffect(
-        () => () => {
-            if (previewUrl) {
-                URL.revokeObjectURL(previewUrl);
-            }
-        },
-        [previewUrl],
-    );
-
-    const thumbnailUrl = previewUrl ?? (removesPhoto ? null : savedPhotoUrl);
+    const {
+        selected,
+        problem,
+        isDraggingOver,
+        clear,
+        inputProps,
+        dropAreaProps,
+    } = useFileInput(photoFiles, {
+        disabled,
+        onFile: () => setRemovesPhoto(false),
+    });
+    const inputId = useId();
+    const message = problem ?? error;
+    const thumbnailUrl = selected?.url ?? (removesPhoto ? null : savedPhotoUrl);
 
     return (
         <div className="grid gap-1.5">
-            <div className="flex items-center gap-3">
+            <div {...dropAreaProps} className="flex items-center gap-3">
                 {thumbnailUrl && (
-                    <a
-                        href={thumbnailUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="size-16 shrink-0 overflow-hidden rounded-xl border bg-muted"
-                    >
-                        <img
-                            src={thumbnailUrl}
-                            alt={`Foto de ${label}`}
-                            className="size-full object-cover"
-                        />
-                    </a>
+                    <PhotoThumbnail url={thumbnailUrl} label={label} />
                 )}
                 <label
+                    htmlFor={inputId}
                     className={cn(
-                        'relative flex h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed px-3 text-sm font-medium transition-colors focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/70 hover:bg-muted/50',
-                        error && 'border-destructive',
+                        'relative flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-input px-3 py-2 text-sm font-medium transition-colors focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/70 hover:bg-muted/50',
+                        message && 'border-destructive',
+                        isDraggingOver &&
+                            'border-solid border-brand-orange bg-brand-orange/10',
                         disabled && 'pointer-events-none opacity-50',
                     )}
                 >
                     <Camera className="size-5 shrink-0 text-muted-foreground" />
-                    {thumbnailUrl ? 'Cambiar foto' : 'Tomar o elegir foto'}
+                    {isDraggingOver ? (
+                        'Suéltala aquí'
+                    ) : (
+                        <>
+                            <span className="pointer-coarse:hidden">
+                                {thumbnailUrl
+                                    ? 'Arrastra otra foto o haz clic para cambiarla'
+                                    : 'Arrastra la foto aquí o haz clic para elegirla'}
+                            </span>
+                            <span className="hidden pointer-coarse:inline">
+                                {thumbnailUrl
+                                    ? 'Cambiar foto'
+                                    : 'Tomar o elegir foto'}
+                            </span>
+                        </>
+                    )}
                     <input
-                        type="file"
+                        {...inputProps}
+                        id={inputId}
                         name={name}
-                        accept={acceptedPhotoTypes}
-                        disabled={disabled}
-                        onChange={(event) => {
-                            const file = event.target.files?.[0];
-                            setPreviewUrl(
-                                file ? URL.createObjectURL(file) : null,
-                            );
-                            setRemovesPhoto(false);
-                        }}
                         aria-label={`Foto de ${label}`}
-                        aria-invalid={Boolean(error)}
+                        aria-invalid={Boolean(message)}
                         className="sr-only"
                     />
                 </label>
-                {savedPhotoUrl && !previewUrl && !removesPhoto && (
+                {selected && (
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-12 shrink-0 rounded-xl text-muted-foreground"
+                        onClick={clear}
+                        disabled={disabled}
+                        aria-label="Quitar la foto elegida"
+                    >
+                        <X className="size-5" />
+                    </Button>
+                )}
+                {savedPhotoUrl && !selected && !removesPhoto && (
                     <Button
                         type="button"
                         variant="ghost"
@@ -1172,7 +1188,7 @@ export function PhotoField({
             {removesPhoto && (
                 <input type="hidden" name={removeName} value="1" />
             )}
-            <InputError message={error} />
+            <InputError role="alert" message={message ?? undefined} />
         </div>
     );
 }
@@ -1529,20 +1545,23 @@ function SummaryGroup({
     );
 }
 
+/**
+ * A small photo that opens complete over the page.
+ */
 function PhotoThumbnail({ url, label }: { url: string; label: string }) {
     return (
-        <a
-            href={url}
-            target="_blank"
-            rel="noreferrer"
-            className="ml-auto size-16 shrink-0 overflow-hidden rounded-xl border bg-muted"
-        >
-            <img
-                src={url}
-                alt={`Foto de ${label}`}
-                loading="lazy"
-                className="size-full object-cover"
-            />
-        </a>
+        <FileViewer url={url} title={`Foto de ${label}`} type="image/*">
+            <button
+                type="button"
+                className="ml-auto size-16 shrink-0 cursor-zoom-in overflow-hidden rounded-xl border bg-muted outline-none focus-visible:ring-[3px] focus-visible:ring-ring/70"
+            >
+                <img
+                    src={url}
+                    alt={`Foto de ${label}`}
+                    loading="lazy"
+                    className="size-full object-cover"
+                />
+            </button>
+        </FileViewer>
     );
 }

@@ -4,6 +4,8 @@ import { TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { show as proof } from '@/actions/App/Http/Controllers/DepositProofController';
 import { store } from '@/actions/App/Http/Controllers/RequisitionSettlementController';
+import { FileField, UploadProgress } from '@/components/file-field';
+import { FileViewer } from '@/components/file-viewer';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -18,6 +20,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { formatCurrency, formatDate } from '@/lib/catalogs';
+import { documentFiles } from '@/lib/files';
 import type { PaymentMethod, RequisitionSettlement } from '@/types';
 
 const closureDate = new Intl.DateTimeFormat('es-MX', {
@@ -118,18 +121,21 @@ export function RequisitionSettlementCard({
                                     </p>
                                 </div>
                                 {payment.has_proof && (
-                                    <Button asChild size="sm" variant="outline">
-                                        <a
-                                            href={proof.url([
-                                                requisitionId,
-                                                payment.id,
-                                            ])}
-                                            target="_blank"
-                                            rel="noreferrer"
+                                    <FileViewer
+                                        url={proof.url([
+                                            requisitionId,
+                                            payment.id,
+                                        ])}
+                                        title={`${payment.type_label} · ${formatCurrency(payment.amount)}`}
+                                    >
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
                                         >
                                             Ver comprobante
-                                        </a>
-                                    </Button>
+                                        </Button>
+                                    </FileViewer>
                                 )}
                             </li>
                         ))}
@@ -218,7 +224,7 @@ function CloseSettlementDialog({
                     options={{ preserveScroll: true }}
                     className="grid gap-4"
                 >
-                    {({ processing, errors }) => (
+                    {({ processing, errors, progress }) => (
                         <>
                             <input
                                 type="hidden"
@@ -337,22 +343,22 @@ function CloseSettlementDialog({
                                         role="alert"
                                         message={errors.reference}
                                     />
-                                    <label className={fieldClass}>
-                                        <span>
-                                            Comprobante
-                                            {needsProof && <RequiredMark />}
-                                        </span>
-                                        <Input
-                                            name="proof"
-                                            type="file"
-                                            accept=".pdf,.jpg,.jpeg,.png,.webp"
-                                            required={needsProof}
-                                        />
-                                    </label>
-                                    <InputError
-                                        role="alert"
-                                        message={errors.proof}
+                                    <FileField
+                                        id="settlement-proof"
+                                        name="proof"
+                                        label="Comprobante"
+                                        accepted={documentFiles}
+                                        required={needsProof}
+                                        error={errors.proof}
+                                        disabled={processing}
                                     />
+                                    {progress && (
+                                        <UploadProgress
+                                            percentage={
+                                                progress.percentage ?? 0
+                                            }
+                                        />
+                                    )}
                                 </>
                             )}
                             {!hasBalance && (

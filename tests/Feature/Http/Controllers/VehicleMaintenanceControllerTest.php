@@ -78,6 +78,10 @@ class VehicleMaintenanceControllerTest extends TestCase
         $this->get(route('vehicles.maintenances.receipt', [$this->vehicle, $maintenance]))
             ->assertOk()
             ->assertHeader('content-disposition', "inline; filename=mantenimiento-{$maintenance->id}.pdf");
+
+        $this->head(route('vehicles.maintenances.receipt', [$this->vehicle, $maintenance]))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
     }
 
     public function test_correcting_a_maintenance_replaces_its_receipt_and_deleting_it_removes_the_file(): void

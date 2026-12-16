@@ -2,11 +2,13 @@ import { Form, Head, router, usePage } from '@inertiajs/react';
 import { Link } from '@inertiajs/react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import SignatureController from '@/actions/App/Http/Controllers/Settings/SignatureController';
+import { FileField } from '@/components/file-field';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { signatureFiles } from '@/lib/files';
 import { edit } from '@/routes/profile';
 import type { Auth } from '@/types';
 import { send } from '@/routes/verification';
@@ -169,24 +171,17 @@ function SignatureSettings({ version }: { version: string | null }) {
             >
                 {({ processing, errors }) => (
                     <>
-                        <div className="grid gap-2">
-                            <Label htmlFor="signature" required>
-                                {version ? 'Cambiar firma' : 'Subir firma'}
-                            </Label>
-                            <Input
-                                id="signature"
-                                name="signature"
-                                type="file"
-                                accept=".png,.jpg,.jpeg"
-                                required
-                                disabled={processing}
-                            />
-                            <p className="text-xs text-muted-foreground">
-                                PNG con fondo transparente o blanco, de hasta 2
-                                MB.
-                            </p>
-                            <InputError message={errors.signature} />
-                        </div>
+                        <FileField
+                            key={version}
+                            id="signature"
+                            name="signature"
+                            label={version ? 'Cambiar firma' : 'Subir firma'}
+                            accepted={signatureFiles}
+                            hint="PNG con fondo transparente o blanco, de hasta 2 MB."
+                            required
+                            error={errors.signature}
+                            disabled={processing}
+                        />
 
                         <div className="flex flex-wrap items-center gap-3">
                             <Button disabled={processing}>Guardar firma</Button>

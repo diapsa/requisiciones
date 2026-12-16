@@ -4,6 +4,8 @@ import {
     store,
     update,
 } from '@/actions/App/Http/Controllers/VehicleMaintenanceController';
+import { show as savedReceipt } from '@/actions/App/Http/Controllers/VehicleMaintenanceReceiptController';
+import { FileField } from '@/components/file-field';
 import InputError from '@/components/input-error';
 import { textareaClassName } from '@/components/requisitions/vehicle-inspection-dialog';
 import { Button } from '@/components/ui/button';
@@ -20,6 +22,7 @@ import { Label, RequiredMark } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { LabelledInput } from '@/components/vehicles/labelled-input';
 import { today } from '@/lib/catalogs';
+import { documentFiles } from '@/lib/files';
 import type { ScheduledService, VehicleMaintenance } from '@/types';
 
 /**
@@ -226,17 +229,20 @@ export function MaintenanceFormDialog({
                                     disabled={processing}
                                     error={errors.cost}
                                 />
-                                <div className="sm:col-span-2">
-                                    <LabelledInput
-                                        form="maintenance"
+                                <div className="min-w-0 sm:col-span-2">
+                                    <FileField
+                                        id="maintenance-receipt"
                                         name="receipt"
                                         label="Factura o foto"
-                                        type="file"
-                                        accept=".pdf,.jpg,.jpeg,.png,.webp"
-                                        hint={
+                                        accepted={documentFiles}
+                                        savedUrl={
                                             maintenance?.has_receipt
-                                                ? 'Ya hay un archivo guardado. Si eliges otro, lo reemplaza.'
-                                                : 'PDF, JPG, PNG o WEBP de hasta 10 MB.'
+                                                ? savedReceipt.url({
+                                                      vehicle: vehicleId,
+                                                      maintenance:
+                                                          maintenance.id,
+                                                  })
+                                                : null
                                         }
                                         disabled={processing}
                                         error={errors.receipt}

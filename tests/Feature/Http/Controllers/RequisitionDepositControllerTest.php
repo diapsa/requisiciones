@@ -193,6 +193,11 @@ class RequisitionDepositControllerTest extends TestCase
                 ->assertHeader('content-disposition', "inline; filename=comprobante-{$requisition->number}-{$payment->id}.pdf");
         }
 
+        $this->actingAs($this->coordinator)
+            ->head(route('requisitions.deposits.proof', [$requisition, $payment]))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+
         $this->actingAs(User::factory()->create()->assignRole(Role::Requester))
             ->get(route('requisitions.deposits.proof', [$requisition, $payment]))
             ->assertForbidden();
