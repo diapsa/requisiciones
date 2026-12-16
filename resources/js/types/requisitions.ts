@@ -159,6 +159,10 @@ export type SettlementPayment = {
     payment_method_label: string;
     reference: string | null;
     has_proof: boolean;
+    /** A refund the requester registered and the manager still has to check. */
+    is_under_review: boolean;
+    /** A rejected refund no longer counts for the balance. */
+    rejection: { reason: string | null; rejected_by: string | null } | null;
 };
 
 export type RequisitionSettlement = {
@@ -276,7 +280,7 @@ export type RequisitionItemFormOptions = {
 export type RequisitionApproval = {
     id: number;
     stage: string;
-    decision: 'approved' | 'rejected' | 'returned' | 'confirmed';
+    decision: 'approved' | 'rejected' | 'returned' | 'confirmed' | 'registered';
     decision_label: string;
     approver: string | null;
     comments: string | null;

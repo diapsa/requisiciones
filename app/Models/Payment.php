@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use App\Enums\ApprovalDecision;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentType;
 use Carbon\CarbonImmutable;
 use Database\Factories\PaymentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -35,6 +37,25 @@ class Payment extends Model
             'paid_on' => 'date',
             'amount' => 'decimal:2',
         ];
+    }
+
+    /**
+     * The movements that count: a refund the manager rejected stays in the history, but the money is still pending
+     * (docs/reglas-de-negocio.md#saldo-y-cierre).
+     *
+     * @param  Builder<Payment>  $query
+     */
+    public function scopeNotRejected(Builder $query): void
+    {
+        $query->whereDoesntHave('approvals', fn (Builder $approvals) => $approvals->where('decision', ApprovalDecision::Rejected));
+    }
+
+    /**
+     * Who rejected the refund, when and why, if somebody did.
+     */
+    public function rejection(): ?Approval
+    {
+        return $this->approvals->firstWhere('decision', ApprovalDecision::Rejected);
     }
 
     /** @return BelongsTo<Requisition, $this> */

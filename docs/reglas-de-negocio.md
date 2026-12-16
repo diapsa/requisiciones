@@ -8,7 +8,7 @@ Se manejan con `spatie/laravel-permission`. No hay registro público: el adminis
 
 | Rol           | En pantalla   | Qué hace                                                                                                                                                                             |
 | ------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `requester`   | Solicitante   | Rol base. Captura requisiciones, registra el depósito que recibió y captura sus comprobaciones                                                                                       |
+| `requester`   | Solicitante   | Rol base. Captura requisiciones, registra el depósito que recibió, captura sus comprobaciones y registra la devolución del sobrante                                                  |
 | `coordinator` | Coordinador   | Lo del solicitante, más la primera autorización de las requisiciones y comprobaciones, ver todas las requisiciones, atender los mantenimientos de los vehículos y llevar los equipos |
 | `manager`     | Gerente       | Lo del solicitante, más la autorización final, revisar comprobaciones, cerrar saldos, ver todas las requisiciones, atender los mantenimientos de los vehículos y llevar los equipos  |
 | `admin`       | Administrador | Todo, incluidos usuarios y catálogos                                                                                                                                                 |
@@ -48,11 +48,12 @@ Mientras está en `submitted`, la etapa en la que va (coordinador o gerente) se 
 
 ### Autorizaciones (`approvals`)
 
-| Etapa (`stage`)        | Quién la registra     | Cuándo                                | Decisiones (`decision`)             |
-| ---------------------- | --------------------- | ------------------------------------- | ----------------------------------- |
-| `coordinator`          | Cualquier coordinador | Al enviarse la requisición            | `approved`, `rejected` o `returned` |
-| `manager`              | Cualquier gerente     | Después del coordinador               | `approved`, `rejected` o `returned` |
-| `deposit_confirmation` | **El solicitante**    | Cuando recibe un depósito del gerente | `confirmed`                         |
+| Etapa (`stage`)        | Quién la registra                                                    | Cuándo                                                 | Decisiones (`decision`)             |
+| ---------------------- | -------------------------------------------------------------------- | ------------------------------------------------------ | ----------------------------------- |
+| `coordinator`          | Cualquier coordinador                                                | Al enviarse la requisición                             | `approved`, `rejected` o `returned` |
+| `manager`              | Cualquier gerente                                                    | Después del coordinador                                | `approved`, `rejected` o `returned` |
+| `deposit_confirmation` | **El solicitante**                                                   | Cuando recibe un depósito del gerente                  | `confirmed`                         |
+| `refund`               | **El solicitante** la registra y cualquier gerente la puede rechazar | Cuando regresa el [sobrante](#devolución-del-sobrante) | `registered` o `rejected`           |
 
 La confirmación del depósito equivale al "Pago recibido" del Excel. El solicitante registra el depósito en `payments` (`type` = `advance`, con su comprobante) y su confirmación en `approvals` (`approvable_type` = `payment`). Se hace por cada depósito, porque una requisición puede tener más de uno. Al registrar el primero, la requisición pasa a `advance_received`. No hay opción de «no recibí»: en la práctica siempre se deposita el monto completo, y si llegara a hacer falta otro depósito, se registra aparte.
 
@@ -177,6 +178,16 @@ saldo = anticipos (payments.type = advance) − total comprobado
 | Negativo | DIAPSA le reembolsa la diferencia                                                     | `reimbursement`                |
 | Cero     | Se cierra la requisición                                                              | —                              |
 
+### Devolución del sobrante
+
+- **Quién la registra**: el solicitante, porque él tiene el comprobante. Lo hace en «Liquidación», en el detalle de su requisición, cuando sus comprobaciones ya están resueltas, hay al menos una aprobada y le sobró dinero.
+- **Qué captura**: la fecha, cómo lo regresó, la referencia y el comprobante (PDF o imagen de hasta 10 MB). El comprobante es obligatorio salvo en efectivo. El importe no se captura: es todo el sobrante.
+- **Revisión**: el gerente revisa el comprobante y que el dinero haya llegado. Si está bien, cierra la requisición; con eso la acepta. Si algo está mal, la rechaza con un motivo.
+- **Si se rechaza**: queda en el historial con su motivo, pero ya no cuenta para el saldo ni sale en el PDF. El sobrante vuelve a estar pendiente y el solicitante la registra otra vez. Con la requisición cerrada ya no se puede rechazar.
+- **Lo que registra el gerente al cerrar**: el descuento de nómina, el reembolso de DIAPSA y la devolución que el solicitante no haya registrado, por ejemplo si se la entregó en efectivo.
+- **Nadie por otro**: ni el administrador registra la devolución de otra persona con esta opción, y nadie rechaza la suya.
+- **Avisos**: el solicitante ve en el panel que le falta regresar el sobrante o que se la rechazaron. El gerente ve en «Depósitos y saldos» cuáles tienen una devolución por revisar.
+
 ## Políticas (compromisos del solicitante)
 
 ### Topes por comida
@@ -222,9 +233,9 @@ El Excel dice "del 23 al 30"; falta confirmar qué pasa con el día 31.
 
 ## Revisión del vehículo
 
-Cuando una requisición sale en auto, se registra una revisión por cada vehículo que usa: 18 puntos y su [inventario](#inventario-del-vehículo). Tablas: `vehicle_inspections` y `vehicle_inspection_items` (ver [base de datos](base-de-datos.md#vehicle_inspections)).
+Cuando una requisición sale en auto, se registra una revisión por cada vehículo que usa: 17 puntos y su [inventario](#inventario-del-vehículo). Tablas: `vehicle_inspections` y `vehicle_inspection_items` (ver [base de datos](base-de-datos.md#vehicle_inspections)).
 
-- **Flujo**: el solicitante asigna, por cada vehículo, a un **responsable de la revisión**, que elige de la lista de usuarios activos (cualquiera que ya activó su cuenta, él mismo incluido). El responsable llena los 18 puntos, revisa el inventario y sube las fotos. Mientras no lo haga, la revisión queda **pendiente**.
+- **Flujo**: el solicitante asigna, por cada vehículo, a un **responsable de la revisión**, que elige de la lista de usuarios activos (cualquiera que ya activó su cuenta, él mismo incluido). El responsable llena los 17 puntos, revisa el inventario y sube las fotos. Mientras no lo haga, la revisión queda **pendiente**.
 - **Correo al responsable**: al asignarlo o cambiarlo, el responsable recibe un correo con el vehículo, el folio, el servicio y la fecha de salida, con un botón a la requisición. No se envía si el solicitante se asigna a sí mismo ni si el responsable no cambió. Si el correo falla, la asignación se queda igual.
 - **Quién ve y quién cambia**: solo el responsable llena el checklist y puede volver a revisar el vehículo. El responsable ve la requisición aunque no sea suya, y en «Mis requisiciones» le aparecen los vehículos que tiene por revisar. El solicitante puede cambiar de responsable mientras la revisión siga pendiente. Coordinadores, gerentes y administrador la consultan. Las reglas están en `VehicleInspectionPolicy`.
 - **Cuándo**: en cualquier momento desde el borrador hasta antes de cerrar: requisiciones `draft`, `submitted`, `approved` o `advance_received`. No se asigna ni se cambia en `rejected`, `cancelled` ni `closed`, ni siquiera el administrador.
@@ -234,9 +245,9 @@ Cuando una requisición sale en auto, se registra una revisión por cada vehícu
 - **Al regresar**: el responsable o el solicitante registran con «Registrar regreso» el **kilometraje de regreso** al punto de partida, el **nivel de combustible** y si el vehículo **regresó con algún daño**; los tres son obligatorios y se pueden corregir. Si hay daño, se describe y se puede agregar una foto. El daño se resalta en la requisición, pero no bloquea nada. Si se corrige a «No», se borran la descripción y la foto.
 - **Kilometrajes**: son cuatro por viaje: salida, llegada al destino, salida del destino y regreso. Los tres últimos se registran solo cuando la revisión ya está llena y en los mismos estados de la requisición. Ninguno puede ser menor que el anterior ni mayor que el siguiente ya registrado. La ida, los movimientos en el destino, el regreso y el recorrido total se calculan solos. Son informativos: no cambian el cálculo de gasolina de las partidas.
 - **Avisos**: ninguno bloquea. Desde el día de regreso, el responsable y el solicitante ven en el panel y en «Requisiciones» los vehículos sin regreso registrado. Al cerrar la requisición se avisa si falta algún kilometraje del destino o del regreso, porque después ya no se puede registrar. Al anotar el kilometraje de salida se muestra el último registrado del vehículo en su viaje anterior y se avisa si el nuevo es menor.
-- **Qué se revisa**: documentos (tarjeta de circulación, póliza de seguro y verificación vigentes), el inventario del vehículo, estado del vehículo (14 puntos mecánicos) y ruta planeada. La lista completa está en [base de datos](base-de-datos.md#vehicle_inspection_items).
+- **Qué se revisa**: documentos (tarjeta de circulación, póliza de seguro y verificación vigentes), el inventario del vehículo y su estado (14 puntos mecánicos). La ruta planeada ya no se pregunta; las revisiones anteriores conservan esa respuesta hasta que el vehículo se vuelva a revisar. La lista completa está en [base de datos](base-de-datos.md#vehicle_inspection_items).
 - **Documentos**: responden a «¿El vehículo lo lleva?» con **Sí** (`ok`), **No** (`needs_attention`) o **No aplica** (`not_applicable`), uno por uno: el botón que marca lo pendiente como Bien no incluye ni los documentos ni el inventario. El comentario es opcional, también cuando la respuesta es No. Un documento vencido se marca como No.
-- **Estado y ruta** se marcan como **Bien** (`ok`), **Requiere atención** (`needs_attention`) o **No aplica** (`not_applicable`). El comentario es obligatorio cuando requiere atención y opcional en los demás.
+- **El estado del vehículo** se marca como **Bien** (`ok`), **Requiere atención** (`needs_attention`) o **No aplica** (`not_applicable`). El comentario es obligatorio cuando requiere atención y opcional en los demás.
 - **Todos los puntos** son obligatorios. Cada punto admite una foto opcional (JPG, PNG o WEBP de hasta 10 MB) que se guarda en el disco privado y solo la abre quien puede ver la requisición. Al cambiar la foto se borra la anterior.
 - **No bloquea nada**: la requisición se envía, se autoriza y se comprueba con o sin revisión, y aunque falte algo o haya puntos que requieren atención. Esos puntos se resaltan en la requisición para que el coordinador y el gerente los vean al autorizar.
 - **Un solo documento**: el PDF de la requisición agrega al final la revisión de cada vehículo, con los cuatro kilometrajes, el combustible de salida y de regreso, los daños al regresar, el recorrido de cada tramo y el total, los puntos, el inventario, sus comentarios y las fotos. Si todavía está pendiente o sin responsable, el PDF lo indica.

@@ -4,9 +4,11 @@ import {
     store,
     update,
 } from '@/actions/App/Http/Controllers/EquipmentController';
+import { show as savedCalibration } from '@/actions/App/Http/Controllers/EquipmentCalibrationController';
 import { EquipmentIcon } from '@/components/equipment/equipment-icon';
 import { ChangeReasonField } from '@/components/equipment/change-reason-field';
 import { LabelledSelect } from '@/components/equipment/labelled-select';
+import { FileField } from '@/components/file-field';
 import InputError from '@/components/input-error';
 import { textareaClassName } from '@/components/requisitions/vehicle-inspection-dialog';
 import { Button } from '@/components/ui/button';
@@ -23,6 +25,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { LabelledInput } from '@/components/vehicles/labelled-input';
 import { today } from '@/lib/catalogs';
+import { documentFiles } from '@/lib/files';
 import type { EquipmentDetail, EquipmentFormOptions } from '@/types';
 
 /**
@@ -199,18 +202,20 @@ export function EquipmentFormDialog({
                                             error={errors.supplier}
                                         />
                                     </div>
-                                    <div className="sm:col-span-2">
-                                        <LabelledInput
-                                            {...field}
+                                    <div className="min-w-0 sm:col-span-2">
+                                        <FileField
+                                            id="equipment-calibration"
                                             name="calibration"
                                             label="Calibración"
-                                            type="file"
-                                            accept=".pdf,.jpg,.jpeg,.png,.webp"
-                                            hint={
+                                            accepted={documentFiles}
+                                            savedUrl={
                                                 equipment?.has_calibration
-                                                    ? 'Ya hay un archivo guardado. Si eliges otro, lo reemplaza.'
-                                                    : 'PDF, JPG, PNG o WEBP de hasta 10 MB.'
+                                                    ? savedCalibration.url(
+                                                          equipment.id,
+                                                      )
+                                                    : null
                                             }
+                                            disabled={processing}
                                             error={errors.calibration}
                                         />
                                     </div>

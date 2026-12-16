@@ -93,7 +93,7 @@ class BuildDocumentPdf
             'bankAccount',
             'closedBy:id,name',
             'items' => fn (HasMany $query) => $query->with(['expenseType:id,code,name', 'vehicle:id,model,plate_number'])->orderBy('id'),
-            'payments' => fn (HasMany $query) => $query->orderBy('paid_on')->orderBy('id'),
+            'payments' => fn (HasMany $query) => $query->notRejected()->orderBy('paid_on')->orderBy('id'),
             'approvals' => fn (MorphMany $query) => $query->with('approver:id,name,signature_path')->orderBy('decided_at'),
         ]);
 

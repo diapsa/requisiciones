@@ -85,9 +85,14 @@ class SaveVehicleInspection
 
                 $this->checkVehicleItems->departure($inspection, $inspector, $articles);
 
-                // What the vehicle carries used to be points of the checklist; those answers would contradict the inventory.
+                // The checklist no longer asks about these points, so nobody could correct them. The answers about what the
+                // vehicle carries stay until its inventory is checked.
                 foreach ($items as $item) {
-                    if ($item->check_point->isInventory() && $inspection->itemChecks->isNotEmpty()) {
+                    $isReplaced = $item->check_point->isInventory()
+                        ? $inspection->itemChecks->isNotEmpty()
+                        : ! $item->check_point->isAsked();
+
+                    if ($isReplaced) {
                         if ($item->photo_path !== null) {
                             $previousPhotoPaths[] = $item->photo_path;
                         }

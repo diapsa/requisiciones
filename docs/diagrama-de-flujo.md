@@ -52,7 +52,7 @@ flowchart TD
     end
 
     subgraph VEHICULO["7. Vehículo, solo si la comprobable sale en auto. No bloquea"]
-        V1["Solicitante asigna quién<br/>revisa el vehículo"] --> V2["El responsable revisa: 18 puntos,<br/>inventario, km y combustible"]
+        V1["Solicitante asigna quién<br/>revisa el vehículo"] --> V2["El responsable revisa: 17 puntos,<br/>inventario, km y combustible"]
         V2 --> V3["Km al llegar y al salir<br/>del destino"]
         V3 --> V4["Regreso: km, combustible,<br/>inventario y daños"]
     end
@@ -75,10 +75,12 @@ flowchart TD
 
     subgraph CIERRE["10. Saldo y cierre"]
         S1{"Gerente revisa el saldo:<br/>anticipos menos comprobado"}
-        S1 -->|Sobró| S2["Empleado regresa el sobrante<br/>o se le descuenta"]
+        S1 -->|Sobró| S2["Solicitante regresa el sobrante y registra<br/>la devolución con su comprobante,<br/>o se le descuenta"]
         S1 -->|Faltó| S3["DIAPSA reembolsa"]
         S1 -->|Cero| S4["Gerente registra la<br/>liquidación y cierra"]
-        S2 --> S4
+        S2 --> S6{"Gerente revisa<br/>la devolución"}
+        S6 -->|Rechaza, con motivo| S2
+        S6 -->|Llegó bien| S4
         S3 --> S4
         S4 --> S5(["Requisición cerrada"])
     end
@@ -124,9 +126,9 @@ flowchart TD
     classDef rechazo fill:#fee2e2,stroke:#b91c1c,color:#0f172a
     classDef control fill:#ccfbf1,stroke:#0f766e,color:#0f172a
 
-    class A2,A3,R1,R2,R3,R4,R5,R6,D2,V1,V2,V3,V4,Q3,G1,G3 solicitante
+    class A2,A3,R1,R2,R3,R4,R5,R6,D2,V1,V2,V3,V4,Q3,G1,G3,S2 solicitante
     class U1,G4 coordinador
-    class U2,U4,D1,G5,S1,S4,P2 gerente
+    class U2,U4,D1,G5,S1,S4,S6,P2 gerente
     class A1,C1,C2,C3,C4 admin
     class S5 fin
     class U3,G6,X2 rechazo

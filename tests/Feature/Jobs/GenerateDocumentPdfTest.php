@@ -2,11 +2,14 @@
 
 namespace Tests\Feature\Jobs;
 
+use App\Enums\ApprovalDecision;
+use App\Enums\ApprovalStage;
 use App\Enums\DocumentExportStatus;
 use App\Enums\DocumentType;
 use App\Enums\EquipmentCondition;
 use App\Enums\FuelLevel;
 use App\Enums\InspectionResult;
+use App\Enums\PaymentType;
 use App\Enums\RequisitionStatus;
 use App\Enums\VehicleCheckPoint;
 use App\Enums\VehicleItemStatus;
@@ -16,6 +19,7 @@ use App\Models\Equipment;
 use App\Models\EquipmentItem;
 use App\Models\EquipmentLoan;
 use App\Models\Expense;
+use App\Models\Payment;
 use App\Models\Requisition;
 use App\Models\RequisitionItem;
 use App\Models\User;
@@ -52,6 +56,24 @@ class GenerateDocumentPdfTest extends TestCase
         Pdf::assertViewIs('pdf.requisition');
         Pdf::assertSee([$requisition->number, 'Hotel en Saltillo']);
         Pdf::assertSaved((string) $export->path);
+    }
+
+    public function test_the_requisition_pdf_leaves_out_a_rejected_refund(): void
+    {
+        Pdf::fake();
+        $requisition = Requisition::factory()->create();
+        Payment::factory()->for($requisition)->create(['type' => PaymentType::Refund, 'reference' => 'RECHAZADA-1'])->approvals()->create([
+            'approver_id' => User::factory()->create()->id,
+            'stage' => ApprovalStage::Refund,
+            'decision' => ApprovalDecision::Rejected,
+            'decided_at' => now(),
+        ]);
+        Payment::factory()->for($requisition)->create(['type' => PaymentType::Refund, 'reference' => 'VALIDA-2']);
+
+        GenerateDocumentPdf::dispatchSync(DocumentExport::factory()->for($requisition, 'exportable')->create());
+
+        Pdf::assertSee('VALIDA-2');
+        Pdf::assertDontSee('RECHAZADA-1');
     }
 
     public function test_the_requisition_pdf_ends_with_the_vehicle_checklist_and_its_photos(): void

@@ -5,6 +5,7 @@ namespace Tests\Feature\Http\Controllers;
 use App\Enums\ApprovalDecision;
 use App\Enums\ApprovalStage;
 use App\Enums\ExpenseReportStatus;
+use App\Enums\PaymentType;
 use App\Enums\RequisitionStatus;
 use App\Enums\Role;
 use App\Models\ExpenseReport;
@@ -97,6 +98,37 @@ class DashboardControllerTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->has('attention', 0)
                 ->where('attentionTotal', 0));
+    }
+
+    public function test_asks_to_return_the_leftover_until_the_refund_is_registered_and_again_if_it_is_rejected(): void
+    {
+        $requisition = $this->requisition(RequisitionStatus::AdvanceReceived, endedDaysAgo: 3);
+        Payment::factory()->for($requisition)->create(['amount' => '300.00']);
+        $this->report($requisition, ExpenseReportStatus::Approved);
+
+        $this->actingAs($this->requester)
+            ->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('attention', 1)
+                ->where('attention.0.type', 'refund')
+                ->where('attention.0.requisition_id', $requisition->id)
+                ->where('attention.0.amount', '300.00'));
+
+        $refund = Payment::factory()->for($requisition)->create(['type' => PaymentType::Refund, 'amount' => '300.00']);
+        $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->has('attention', 0));
+
+        $refund->approvals()->create([
+            'approver_id' => User::factory()->create()->id,
+            'stage' => ApprovalStage::Refund,
+            'decision' => ApprovalDecision::Rejected,
+            'comments' => 'La imagen no se lee.',
+            'decided_at' => now(),
+        ]);
+        $this->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('attention', 1)
+                ->where('attention.0.type', 'refund_rejected')
+                ->where('attention.0.detail', 'La imagen no se lee.'));
     }
 
     public function test_the_recent_requisitions_are_the_last_five_of_the_user(): void

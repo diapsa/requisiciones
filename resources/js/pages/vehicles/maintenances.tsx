@@ -5,6 +5,7 @@ import { destroy } from '@/actions/App/Http/Controllers/VehicleMaintenanceContro
 import { show as receipt } from '@/actions/App/Http/Controllers/VehicleMaintenanceReceiptController';
 import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog';
 import { EmptyState } from '@/components/empty-state';
+import { FileViewer } from '@/components/file-viewer';
 import {
     formatKm,
     vehicleName,
@@ -200,18 +201,21 @@ export default function VehicleMaintenances({
                                                 .join(' · ')}
                                         </p>
                                         {maintenance.has_receipt && (
-                                            <a
-                                                href={receipt.url({
+                                            <FileViewer
+                                                url={receipt.url({
                                                     vehicle: vehicle.id,
                                                     maintenance: maintenance.id,
                                                 })}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="inline-flex items-center gap-1.5 justify-self-start font-medium underline underline-offset-4"
+                                                title={`Mantenimiento del ${formatDate(maintenance.performed_on)}`}
                                             >
-                                                <FileText className="size-4" />
-                                                Ver comprobante
-                                            </a>
+                                                <button
+                                                    type="button"
+                                                    className="inline-flex items-center gap-1.5 justify-self-start font-medium underline underline-offset-4"
+                                                >
+                                                    <FileText className="size-4" />
+                                                    Ver comprobante
+                                                </button>
+                                            </FileViewer>
                                         )}
                                     </div>
                                     <div className="flex shrink-0 gap-1">

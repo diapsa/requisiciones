@@ -8,14 +8,17 @@ use App\Enums\PaymentType;
 use App\Enums\RequisitionStatus;
 use App\Models\EquipmentLoan;
 use App\Models\ExpenseReport;
+use App\Models\Payment;
 use App\Models\Requisition;
 use App\Models\User;
 use App\Services\Balances\ListPendingBalances;
 use App\Services\Equipment\ListPendingEquipment;
+use App\Services\Requisitions\CalculateRequisitionSettlement;
 use App\Services\VehicleInspections\ListAssignedInspections;
 use App\Services\VehicleInspections\ListPendingArrivals;
 use App\Services\Vehicles\ListDueServices;
 use App\Services\Vehicles\ListExpiringDocuments;
+use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Container\Attributes\CurrentUser;
@@ -32,10 +35,12 @@ class DashboardController extends Controller
     /**
      * Kinds of pending work of the requester, the most urgent first.
      */
-    private const ATTENTION_ORDER = ['returned', 'report_rejected', 'report_due', 'report_draft', 'deposit', 'draft'];
+    private const ATTENTION_ORDER = ['returned', 'report_rejected', 'refund_rejected', 'report_due', 'report_draft', 'refund', 'deposit', 'draft'];
 
     /** How many rows each list of the panel shows. */
     private const LIST_LIMIT = 5;
+
+    public function __construct(private CalculateRequisitionSettlement $calculateSettlement) {}
 
     /**
      * The panel of the signed-in user: their own pending work, vehicle checks and equipment for everyone, plus the
@@ -92,7 +97,7 @@ class DashboardController extends Controller
     /**
      * What depends on the requester to move their own requisitions forward, the most urgent first.
      *
-     * @return Collection<int, array{type: string, requisition_id: int, number: string, project: string|null, expense_report_id: int|null, report_sequence: int|null, detail: string|null, date: string|null}>
+     * @return Collection<int, array{type: string, requisition_id: int, number: string, project: string|null, expense_report_id: int|null, report_sequence: int|null, detail: string|null, amount: string|null, date: string|null}>
      */
     private function attention(User $user): Collection
     {
@@ -135,6 +140,12 @@ class DashboardController extends Controller
                 $items[] = $this->attentionItem('report_draft', $requisition, $latestReport->updated_at, report: $latestReport);
             } elseif ($latestReport?->status === ExpenseReportStatus::Rejected) {
                 $items[] = $this->attentionItem('report_rejected', $requisition, $latestReport->updated_at, report: $latestReport);
+            } elseif ($latestReport?->status === ExpenseReportStatus::Approved && $requisition->settlementBlocker() === null) {
+                $refund = $this->refundAttention($requisition, $latestReport);
+
+                if ($refund !== null) {
+                    $items[] = $refund;
+                }
             }
         }
 
@@ -146,9 +157,31 @@ class DashboardController extends Controller
     }
 
     /**
+     * The leftover of the advance the requester still has to return, with the reason when their last refund was rejected.
+     *
+     * @return array{type: string, requisition_id: int, number: string, project: string|null, expense_report_id: int|null, report_sequence: int|null, detail: string|null, amount: string|null, date: string|null}|null
+     */
+    private function refundAttention(Requisition $requisition, ExpenseReport $latestReport): ?array
+    {
+        $pending = $this->calculateSettlement->handle($requisition)['pending_balance'];
+
+        if (! BigDecimal::of($pending)->isPositive()) {
+            return null;
+        }
+
+        /** @var Payment|null $lastRefund */
+        $lastRefund = $requisition->payments()->where('type', PaymentType::Refund)->latest('id')->first();
+        $rejection = $lastRefund?->rejection();
+
+        return $rejection === null
+            ? $this->attentionItem('refund', $requisition, $latestReport->updated_at, amount: $pending)
+            : $this->attentionItem('refund_rejected', $requisition, $rejection->decided_at, $rejection->comments, amount: $pending);
+    }
+
+    /**
      * One row of "Requieren tu atención". The page writes the text and the link from the type.
      *
-     * @return array{type: string, requisition_id: int, number: string, project: string|null, expense_report_id: int|null, report_sequence: int|null, detail: string|null, date: string|null}
+     * @return array{type: string, requisition_id: int, number: string, project: string|null, expense_report_id: int|null, report_sequence: int|null, detail: string|null, amount: string|null, date: string|null}
      */
     private function attentionItem(
         string $type,
@@ -156,6 +189,7 @@ class DashboardController extends Controller
         ?CarbonInterface $date,
         ?string $detail = null,
         ?ExpenseReport $report = null,
+        ?string $amount = null,
     ): array {
         return [
             'type' => $type,
@@ -165,6 +199,7 @@ class DashboardController extends Controller
             'expense_report_id' => $report?->id,
             'report_sequence' => $report?->sequence,
             'detail' => $detail,
+            'amount' => $amount,
             'date' => $date?->toIso8601String(),
         ];
     }

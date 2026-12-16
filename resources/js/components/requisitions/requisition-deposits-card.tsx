@@ -1,5 +1,6 @@
 import { FileText, HandCoins } from 'lucide-react';
 import { show as proof } from '@/actions/App/Http/Controllers/DepositProofController';
+import { FileViewer } from '@/components/file-viewer';
 import { RegisterDepositDialog } from '@/components/requisitions/register-deposit-dialog';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { formatCurrency, formatDate } from '@/lib/catalogs';
@@ -132,20 +133,21 @@ export function RequisitionDepositsCard({
                                     )}
                                 </div>
                                 {deposit.has_proof && (
-                                    <a
-                                        href={
-                                            proof({
-                                                requisition: requisitionId,
-                                                payment: deposit.id,
-                                            }).url
-                                        }
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-navy underline-offset-4 hover:underline dark:text-brand-orange"
+                                    <FileViewer
+                                        url={proof.url({
+                                            requisition: requisitionId,
+                                            payment: deposit.id,
+                                        })}
+                                        title={`Depósito del ${formatDate(deposit.paid_on)} · ${formatCurrency(deposit.amount)}`}
                                     >
-                                        <FileText className="size-4" />
-                                        Ver comprobante
-                                    </a>
+                                        <button
+                                            type="button"
+                                            className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-navy underline-offset-4 hover:underline dark:text-brand-orange"
+                                        >
+                                            <FileText className="size-4" />
+                                            Ver comprobante
+                                        </button>
+                                    </FileViewer>
                                 )}
                                 <p className="w-28 text-right font-semibold tabular-nums">
                                     {formatCurrency(deposit.amount)}

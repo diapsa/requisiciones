@@ -11,6 +11,9 @@ enum ApprovalStage: string
     case Manager = 'manager';
     case DepositConfirmation = 'deposit_confirmation';
 
+    /** The requester registers the leftover they returned and the manager may reject it. */
+    case Refund = 'refund';
+
     /**
      * Name shown in the interface.
      */
@@ -20,6 +23,7 @@ enum ApprovalStage: string
             self::Coordinator => 'Coordinador',
             self::Manager => 'Gerente',
             self::DepositConfirmation => 'Confirmación del depósito',
+            self::Refund => 'Devolución del sobrante',
         };
     }
 }

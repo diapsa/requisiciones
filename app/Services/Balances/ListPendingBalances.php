@@ -25,7 +25,7 @@ class ListPendingBalances
     /**
      * @return array{
      *     pendingDeposits: list<array{id: int, number: string, is_deductible: bool, requester: string|null, project: array<string, mixed>|null, starts_on: string, ends_on: string, approved_amount: string|null, deposited_amount: string, missing_amount: string, bank_account: array<string, mixed>|null}>,
-     *     pendingSettlements: array<int, array{id: int, number: string, is_deductible: bool, requester: string|null, project: array<string, mixed>|null, advances: string, approved_expenses: string, balance: string, pending_balance: string}>,
+     *     pendingSettlements: array<int, array{id: int, number: string, is_deductible: bool, requester: string|null, project: array<string, mixed>|null, advances: string, approved_expenses: string, balance: string, pending_balance: string, refund_to_review: string|null}>,
      *     summary: array{to_deposit: string, to_reimburse: string, to_recover: string},
      * }
      */
@@ -66,10 +66,7 @@ class ListPendingBalances
             ->get();
 
         foreach ($requisitions as $requisition) {
-            $deposited = $requisition->payments->reduce(
-                fn (BigDecimal $total, Payment $payment): BigDecimal => $total->plus($payment->amount),
-                BigDecimal::zero(),
-            );
+            $deposited = $this->total($requisition->payments);
             $missing = BigDecimal::of($requisition->approved_amount ?? '0')->minus($deposited);
 
             if (! $missing->isPositive()) {
@@ -95,16 +92,24 @@ class ListPendingBalances
     }
 
     /**
-     * Requisitions of other people ready to settle, by the date the trip ended.
+     * Requisitions of other people ready to settle, by the date the trip ended, with what the requester says they
+     * already returned and the manager still has to check.
      *
-     * @return array<int, array{id: int, number: string, is_deductible: bool, requester: string|null, project: array<string, mixed>|null, advances: string, approved_expenses: string, balance: string, pending_balance: string}>
+     * @return array<int, array{id: int, number: string, is_deductible: bool, requester: string|null, project: array<string, mixed>|null, advances: string, approved_expenses: string, balance: string, pending_balance: string, refund_to_review: string|null}>
      */
     private function pendingSettlements(User $manager): array
     {
         return Requisition::query()
             ->readyForSettlement()
             ->where('requester_id', '!=', $manager->id)
-            ->with(['requester:id,name', 'project:id,code,name'])
+            ->with([
+                'payments' => fn (HasMany $query) => $query
+                    ->where('type', PaymentType::Refund)
+                    ->notRejected()
+                    ->select(['id', 'requisition_id', 'amount']),
+                'requester:id,name',
+                'project:id,code,name',
+            ])
             ->orderBy('ends_on')
             ->get()
             ->map(fn (Requisition $requisition): array => [
@@ -114,8 +119,25 @@ class ListPendingBalances
                 'requester' => $requisition->requester?->name,
                 'project' => $requisition->project?->only(['code', 'name']),
                 ...$this->calculateSettlement->handle($requisition),
+                'refund_to_review' => $requisition->payments->isEmpty()
+                    ? null
+                    : (string) $this->total($requisition->payments)->toScale(2),
             ])
             ->all();
+    }
+
+    /**
+     * @param  iterable<Payment>  $payments
+     */
+    private function total(iterable $payments): BigDecimal
+    {
+        $total = BigDecimal::zero();
+
+        foreach ($payments as $payment) {
+            $total = $total->plus($payment->amount);
+        }
+
+        return $total;
     }
 
     /**
