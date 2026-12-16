@@ -272,6 +272,31 @@ class VehicleInspectionControllerTest extends TestCase
         Storage::disk('local')->assertMissing([$oldTiresPhoto, $oldBrakesPhoto]);
     }
 
+    public function test_a_point_that_is_no_longer_asked_stays_until_the_vehicle_is_checked_again(): void
+    {
+        $requisition = $this->tripByCar(['status' => RequisitionStatus::Approved]);
+        $inspection = $this->inspection($requisition, filled: true);
+        $inspection->items()->create([
+            'check_point' => VehicleCheckPoint::PlannedRoute,
+            'result' => InspectionResult::NeedsAttention,
+            'comment' => 'Falta definir las casetas',
+        ]);
+        $routePosition = count(VehicleCheckPoint::asked());
+
+        $this->actingAs($this->inspector)
+            ->get(route('requisitions.show', $requisition))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where("vehicleInspections.0.inspection.items.{$routePosition}.check_point", 'planned_route')
+                ->where("vehicleInspections.0.inspection.items.{$routePosition}.comment", 'Falta definir las casetas'));
+
+        $this->put(route('requisitions.vehicle-inspections.update', [$requisition, $inspection]), $this->validPayload())
+            ->assertSessionHasNoErrors();
+
+        $this->assertFalse($inspection->items()->where('check_point', VehicleCheckPoint::PlannedRoute)->exists());
+        $this->assertSame(0, $inspection->refresh()->attentionCount());
+    }
+
     public function test_every_point_needs_a_result_and_what_needs_attention_needs_a_comment(): void
     {
         $requisition = $this->tripByCar();

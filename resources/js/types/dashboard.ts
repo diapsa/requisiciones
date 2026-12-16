@@ -7,8 +7,10 @@ export type AttentionItem = {
     type:
         | 'returned'
         | 'report_rejected'
+        | 'refund_rejected'
         | 'report_due'
         | 'report_draft'
+        | 'refund'
         | 'deposit'
         | 'draft';
     requisition_id: number;
@@ -16,8 +18,10 @@ export type AttentionItem = {
     project: string | null;
     expense_report_id: number | null;
     report_sequence: number | null;
-    /** The comment of whoever returned it. */
+    /** The comment of whoever returned it or rejected the refund. */
     detail: string | null;
+    /** The leftover to return. */
+    amount: string | null;
     date: string | null;
 };
 

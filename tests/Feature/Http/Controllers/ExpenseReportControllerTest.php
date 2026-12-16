@@ -470,6 +470,11 @@ class ExpenseReportControllerTest extends TestCase
             ->assertHeader('content-disposition', 'inline; filename=comprobante-1-1.pdf');
 
         $this->actingAs($this->requester)
+            ->head(route('expense-reports.expenses.file', [$report, $expense, 'receipt']))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+
+        $this->actingAs($this->requester)
             ->get(route('expense-reports.expenses.file', [$report, $expense, 'xml']))
             ->assertNotFound();
 

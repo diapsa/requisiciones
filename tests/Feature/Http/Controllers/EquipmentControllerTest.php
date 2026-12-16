@@ -85,6 +85,10 @@ class EquipmentControllerTest extends TestCase
         $this->get(route('equipment.calibration', $equipment))
             ->assertOk()
             ->assertHeader('content-disposition', "inline; filename=calibracion-{$equipment->id}.pdf");
+
+        $this->head(route('equipment.calibration', $equipment))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
     }
 
     public function test_a_new_calibration_replaces_the_saved_one_and_editing_without_one_keeps_it(): void

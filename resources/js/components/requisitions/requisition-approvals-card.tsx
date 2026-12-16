@@ -1,4 +1,10 @@
-import { CircleCheck, CircleDashed, CircleX, Undo2 } from 'lucide-react';
+import {
+    CircleCheck,
+    CircleDashed,
+    CircleX,
+    HandCoins,
+    Undo2,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
@@ -15,6 +21,10 @@ const decisionAppearances: Record<
     confirmed: {
         icon: CircleCheck,
         tone: 'text-emerald-600 dark:text-emerald-400',
+    },
+    registered: {
+        icon: HandCoins,
+        tone: 'text-sky-600 dark:text-sky-400',
     },
     rejected: { icon: CircleX, tone: 'text-red-600 dark:text-red-400' },
     returned: { icon: Undo2, tone: 'text-amber-600 dark:text-amber-400' },

@@ -37,6 +37,7 @@ use App\Services\Requisitions\RequisitionListFilters;
 use App\Services\Requisitions\UpdateRequisition;
 use App\Services\VehicleInspections\ListAssignedInspections;
 use App\Services\VehicleInspections\ListPendingArrivals;
+use Brick\Math\BigDecimal;
 use Closure;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Database\Eloquent\Builder;
@@ -147,8 +148,14 @@ class RequisitionController extends Controller
         $canAssignInspectors = $requisition->acceptsVehicleInspections() && Gate::allows('create', [VehicleInspection::class, $requisition]);
         $canChooseEquipment = $requisition->acceptsEquipment() && Gate::allows('chooseEquipment', $requisition);
         $canRegisterDeposit = $requisition->acceptsDeposits() && Gate::allows('registerDeposit', $requisition);
-        $hasSettlement = $requisition->acceptsExpenseReports() || $requisition->status === RequisitionStatus::Closed;
+        $isClosed = $requisition->status === RequisitionStatus::Closed;
+        $hasSettlement = $requisition->acceptsExpenseReports() || $isClosed;
         $settlementBlocker = $hasSettlement ? $requisition->settlementBlocker() : null;
+        $settlement = $hasSettlement ? $calculateSettlement->handle($requisition) : null;
+        $canRegisterRefund = $settlement !== null
+            && $settlementBlocker === null
+            && BigDecimal::of($settlement['pending_balance'])->isPositive()
+            && Gate::allows('registerRefund', $requisition);
 
         $requisition->load(['requester:id,name', 'businessUnit:id,code,name', 'project:id,code,name', 'department:id,name', 'bankAccount']);
 
@@ -246,25 +253,34 @@ class RequisitionController extends Controller
                     'submitted_at' => $expenseReport->submitted_at?->toIso8601String(),
                     'total' => $expenseReport->totalAmount(),
                 ]),
-            'settlement' => $hasSettlement ? [
-                ...$calculateSettlement->handle($requisition),
-                'blocker' => $requisition->status === RequisitionStatus::Closed ? null : $settlementBlocker,
+            'settlement' => $settlement !== null ? [
+                ...$settlement,
+                'blocker' => $isClosed ? null : $settlementBlocker,
                 'closed_at' => $requisition->closed_at?->toIso8601String(),
                 'closed_by' => $requisition->closedBy?->name,
                 'payments' => $requisition->payments()
                     ->where('type', '!=', PaymentType::Advance)
-                    ->orderBy('paid_on')
+                    ->with('approvals.approver:id,name')
                     ->orderBy('id')
                     ->get()
-                    ->map(fn (Payment $payment): array => [
-                        'id' => $payment->id,
-                        'type_label' => $payment->type->label(),
-                        'amount' => $payment->amount,
-                        'paid_on' => $payment->paid_on->toDateString(),
-                        'payment_method_label' => $payment->payment_method->label(),
-                        'reference' => $payment->reference,
-                        'has_proof' => $payment->proof_path !== null,
-                    ]),
+                    ->map(function (Payment $payment) use ($isClosed): array {
+                        $rejection = $payment->rejection();
+
+                        return [
+                            'id' => $payment->id,
+                            'type_label' => $payment->type->label(),
+                            'amount' => $payment->amount,
+                            'paid_on' => $payment->paid_on->toDateString(),
+                            'payment_method_label' => $payment->payment_method->label(),
+                            'reference' => $payment->reference,
+                            'has_proof' => $payment->proof_path !== null,
+                            'is_under_review' => ! $isClosed && $payment->type === PaymentType::Refund && $rejection === null,
+                            'rejection' => $rejection === null ? null : [
+                                'reason' => $rejection->comments,
+                                'rejected_by' => $rejection->approver?->name,
+                            ],
+                        ];
+                    }),
             ] : null,
             'vehicleInspections' => $this->vehicleInspections($requisition),
             'inspectionOptions' => [
@@ -287,10 +303,13 @@ class RequisitionController extends Controller
                 'cancel' => Gate::allows('cancel', $requisition),
                 'registerDeposit' => $canRegisterDeposit,
                 'closeSettlement' => $hasSettlement && $settlementBlocker === null && Gate::allows('closeSettlement', $requisition),
+                'registerRefund' => $canRegisterRefund,
+                'rejectRefund' => $hasSettlement && ! $isClosed && Gate::allows('closeSettlement', $requisition),
                 'createExpenseReport' => $requisition->acceptsExpenseReports() && Gate::allows('createExpenseReport', $requisition),
                 'assignInspectors' => $canAssignInspectors,
             ],
             'paymentMethods' => $canRegisterDeposit ? PaymentMethod::options() : null,
+            'refundMethods' => $canRegisterRefund ? PaymentMethod::refundOptions() : null,
             'itemForm' => $canUpdate ? $this->itemFormOptions($requisition) : null,
             'editForm' => $canUpdate ? [
                 'options' => $this->formOptions($requisition->requester()->firstOrFail(), $requisition),

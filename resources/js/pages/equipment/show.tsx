@@ -14,6 +14,7 @@ import { destroy } from '@/actions/App/Http/Controllers/EquipmentController';
 import { destroy as retireArticle } from '@/actions/App/Http/Controllers/EquipmentItemController';
 import { store as replaceArticle } from '@/actions/App/Http/Controllers/EquipmentReplacementController';
 import { Pagination } from '@/components/pagination';
+import { FileViewer } from '@/components/file-viewer';
 import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog';
 import { EmptyState } from '@/components/empty-state';
 import {
@@ -191,15 +192,18 @@ export default function EquipmentShow({
                             </Detail>
                             <Detail label="Calibración">
                                 {equipment.has_calibration && (
-                                    <a
-                                        href={calibration.url(equipment.id)}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="inline-flex items-center gap-1.5 underline underline-offset-4"
+                                    <FileViewer
+                                        url={calibration.url(equipment.id)}
+                                        title={`Calibración de ${equipment.name}`}
                                     >
-                                        <FileText className="size-4" />
-                                        Ver calibración
-                                    </a>
+                                        <button
+                                            type="button"
+                                            className="inline-flex items-center gap-1.5 underline underline-offset-4"
+                                        >
+                                            <FileText className="size-4" />
+                                            Ver calibración
+                                        </button>
+                                    </FileViewer>
                                 )}
                             </Detail>
                             {equipment.comments && (

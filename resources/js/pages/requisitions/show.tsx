@@ -84,6 +84,7 @@ export default function RequisitionsShow({
     pendingStage,
     can,
     paymentMethods,
+    refundMethods,
     editForm,
     itemForm,
 }: {
@@ -107,9 +108,12 @@ export default function RequisitionsShow({
         registerDeposit: boolean;
         createExpenseReport: boolean;
         closeSettlement: boolean;
+        registerRefund: boolean;
+        rejectRefund: boolean;
         assignInspectors: boolean;
     };
     paymentMethods: PaymentMethodOption[] | null;
+    refundMethods: PaymentMethodOption[] | null;
     editForm: {
         options: RequisitionFormOptions;
         values: RequisitionFormValues;
@@ -316,7 +320,13 @@ export default function RequisitionsShow({
                             <RequisitionSettlementCard
                                 requisitionId={requisition.id}
                                 settlement={settlement}
+                                number={requisition.number}
+                                requester={requisition.requester}
                                 canClose={can.closeSettlement}
+                                canRejectRefund={can.rejectRefund}
+                                refundMethods={
+                                    can.registerRefund ? refundMethods : null
+                                }
                                 closed={requisition.status === 'closed'}
                                 vehiclesMissingKm={vehiclesMissingKm}
                                 equipmentOut={equipmentOut}

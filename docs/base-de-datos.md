@@ -357,7 +357,7 @@ erDiagram
     }
 ```
 
-`approvals` es una relación polimórfica: `approvable_type` indica si el registro es de una requisición (`requisition`), de una comprobación (`expense_report`) o de un pago (`payment`, el depósito que registra el solicitante), y `approvable_id` cuál. Los alias están en el morph map de `AppServiceProvider`.
+`approvals` es una relación polimórfica: `approvable_type` indica si el registro es de una requisición (`requisition`), de una comprobación (`expense_report`) o de un pago (`payment`, el depósito o la devolución del sobrante que registra el solicitante), y `approvable_id` cuál. Los alias están en el morph map de `AppServiceProvider`.
 
 `document_exports` también es polimórfica: `exportable_type` es `requisition` o `expense_report` y queda vacío en el reporte general, que se arma con `filters`. Por eso no aparece en el diagrama su relación con requisiciones ni comprobaciones.
 
@@ -565,16 +565,16 @@ Cada factura o ticket es un renglón, con su tipo de gasto. Sustituye a las colu
 
 ### approvals
 
-| Campo           | Tipo                        | Descripción                                                                       | Origen                                                                        |
-| --------------- | --------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| id              | bigint unsigned, PK         |                                                                                   |                                                                               |
-| approvable_type | varchar(50)                 | `requisition`, `expense_report` o `payment`                                       |                                                                               |
-| approvable_id   | bigint unsigned             | Id de la requisición, comprobación o pago                                         |                                                                               |
-| approver_id     | bigint unsigned, FK → users | Quién autoriza o confirma; en la confirmación del depósito es el solicitante      | Autoriza coordinador / administración / firma de autorización / pago recibido |
-| stage           | varchar(30)                 | `coordinator`, `manager` o `deposit_confirmation`                                 |                                                                               |
-| decision        | varchar(20)                 | `approved`, `rejected` o `returned`; en la confirmación del depósito, `confirmed` |                                                                               |
-| comments        | text, nulo                  | Comentario                                                                        |                                                                               |
-| decided_at      | timestamp                   | Cuándo se registró                                                                |                                                                               |
+| Campo           | Tipo                        | Descripción                                                                                                                                 | Origen                                                                        |
+| --------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| id              | bigint unsigned, PK         |                                                                                                                                             |                                                                               |
+| approvable_type | varchar(50)                 | `requisition`, `expense_report` o `payment`                                                                                                 |                                                                               |
+| approvable_id   | bigint unsigned             | Id de la requisición, comprobación o pago                                                                                                   |                                                                               |
+| approver_id     | bigint unsigned, FK → users | Quién autoriza o confirma; el depósito y la devolución los registra el solicitante                                                          | Autoriza coordinador / administración / firma de autorización / pago recibido |
+| stage           | varchar(30)                 | `coordinator`, `manager`, `deposit_confirmation` o `refund`                                                                                 |                                                                               |
+| decision        | varchar(20)                 | `approved`, `rejected` o `returned`; en la confirmación del depósito, `confirmed`; en la devolución del sobrante, `registered` o `rejected` |                                                                               |
+| comments        | text, nulo                  | Comentario                                                                                                                                  |                                                                               |
+| decided_at      | timestamp                   | Cuándo se registró                                                                                                                          |                                                                               |
 
 ### document_exports
 
@@ -671,7 +671,7 @@ Qué servicios programados se hicieron en cada mantenimiento. Llave primaria: la
 
 ### vehicle_inspection_items
 
-Un renglón por cada uno de los 18 puntos de la revisión. Índice único en `(vehicle_inspection_id, check_point)`.
+Un renglón por cada uno de los 17 puntos de la revisión. Índice único en `(vehicle_inspection_id, check_point)`.
 
 | Campo                 | Tipo                                      | Descripción                                                                     | Origen |
 | --------------------- | ----------------------------------------- | ------------------------------------------------------------------------------- | ------ |
@@ -682,7 +682,7 @@ Un renglón por cada uno de los 18 puntos de la revisión. Índice único en `(v
 | comment               | text, nulo                                | Comentario; obligatorio con `needs_attention`, excepto en Documentos            |        |
 | photo_path            | varchar(255), nulo                        | Foto opcional (JPG, PNG o WEBP de hasta 10 MB), en el disco privado             |        |
 
-Los puntos son un enum y no un catálogo: la lista es fija y viene de la política de DIAPSA, el orden en pantalla es el del enum y agregar uno no requiere migración. En pantalla se agrupan para llenarlos más rápido en el celular. El grupo Documentos pregunta si el vehículo lo lleva (`VehicleCheckPoint::isCarried()`); los demás, en qué estado está. Equipo a bordo ya no se pregunta (`VehicleCheckPoint::asked()`): ahora es el inventario del vehículo (`vehicle_item_checks`), y solo lo tienen las revisiones anteriores.
+Los puntos son un enum y no un catálogo: la lista es fija y viene de la política de DIAPSA, el orden en pantalla es el del enum y agregar uno no requiere migración. En pantalla se agrupan para llenarlos más rápido en el celular. El grupo Documentos pregunta si el vehículo lo lleva (`VehicleCheckPoint::isCarried()`); los demás, en qué estado está. Dos grupos ya no se preguntan (`VehicleCheckPoint::asked()`) y solo los tienen las revisiones anteriores: Equipo a bordo, que ahora es el inventario del vehículo (`vehicle_item_checks`), y Ruta. Si el vehículo de una de esas revisiones se vuelve a revisar, esas respuestas se quitan; las de Equipo a bordo, solo si se revisa el inventario.
 
 | Grupo               | `check_point`           | En pantalla                                          |
 | ------------------- | ----------------------- | ---------------------------------------------------- |

@@ -22,6 +22,8 @@ export type PendingSettlement = {
     approved_expenses: string;
     balance: string;
     pending_balance: string;
+    /** What the requester says they already returned, until the manager closes it. */
+    refund_to_review: string | null;
 };
 
 export type BalanceSummary = {

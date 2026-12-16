@@ -1,7 +1,8 @@
 import { Form } from '@inertiajs/react';
-import { FileUp, HandCoins, TriangleAlert } from 'lucide-react';
+import { HandCoins, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { store } from '@/actions/App/Http/Controllers/RequisitionDepositController';
+import { FileField, UploadProgress } from '@/components/file-field';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,10 +25,8 @@ import {
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { formatCurrency, today } from '@/lib/catalogs';
-import { cn } from '@/lib/utils';
+import { documentFiles } from '@/lib/files';
 import type { PaymentMethod, PaymentMethodOption } from '@/types';
-
-const acceptedProofTypes = 'application/pdf,image/jpeg,image/png,image/webp';
 
 /**
  * The requester registers a deposit they received from the manager, with its receipt.
@@ -257,28 +256,23 @@ function DepositForm({
                                 />
                             </div>
 
-                            <ProofField
-                                error={errors.proof}
-                                disabled={processing}
-                            />
+                            <div className="min-w-0 sm:col-span-2">
+                                <FileField
+                                    id="deposit-proof"
+                                    name="proof"
+                                    label="Comprobante"
+                                    accepted={documentFiles}
+                                    required
+                                    error={errors.proof}
+                                    disabled={processing}
+                                />
+                            </div>
                         </div>
 
                         {progress && (
-                            <div
-                                role="progressbar"
-                                aria-label="Subiendo el comprobante"
-                                aria-valuemin={0}
-                                aria-valuemax={100}
-                                aria-valuenow={progress.percentage ?? 0}
-                                className="h-1.5 overflow-hidden rounded-full bg-muted"
-                            >
-                                <div
-                                    className="h-full bg-brand-orange transition-[width]"
-                                    style={{
-                                        width: `${progress.percentage ?? 0}%`,
-                                    }}
-                                />
-                            </div>
+                            <UploadProgress
+                                percentage={progress.percentage ?? 0}
+                            />
                         )}
                     </div>
 
@@ -300,60 +294,5 @@ function DepositForm({
                 </>
             )}
         </Form>
-    );
-}
-
-/**
- * A drop area that opens the file picker (or the camera on a phone) and shows the chosen file.
- */
-function ProofField({
-    error,
-    disabled,
-}: {
-    error?: string;
-    disabled: boolean;
-}) {
-    const [fileName, setFileName] = useState<string | null>(null);
-
-    return (
-        <div className="grid content-start gap-2 sm:col-span-2">
-            <Label htmlFor="deposit-proof" required>
-                Comprobante
-            </Label>
-            <label
-                className={cn(
-                    'flex cursor-pointer items-center gap-3 rounded-lg border border-dashed px-4 py-3 text-sm transition-colors focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/70 hover:bg-muted/50',
-                    error && 'border-destructive',
-                    disabled && 'pointer-events-none opacity-50',
-                )}
-            >
-                <FileUp className="size-5 shrink-0 text-muted-foreground" />
-                <span className="grid min-w-0 flex-1">
-                    <span className="font-medium wrap-anywhere">
-                        {fileName ?? 'Elige el archivo o toma una foto'}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                        {fileName
-                            ? 'Toca para cambiarlo'
-                            : 'PDF, JPG, PNG o WEBP de hasta 10 MB'}
-                    </span>
-                </span>
-                <input
-                    id="deposit-proof"
-                    name="proof"
-                    type="file"
-                    accept={acceptedProofTypes}
-                    required
-                    disabled={disabled}
-                    onChange={(event) =>
-                        setFileName(event.target.files?.[0]?.name ?? null)
-                    }
-                    aria-invalid={Boolean(error)}
-                    aria-describedby={error ? 'deposit-proof-error' : undefined}
-                    className="sr-only"
-                />
-            </label>
-            <InputError id="deposit-proof-error" message={error} />
-        </div>
     );
 }

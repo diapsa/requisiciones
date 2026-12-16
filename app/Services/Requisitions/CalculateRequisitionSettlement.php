@@ -11,12 +11,16 @@ use Illuminate\Database\Eloquent\Builder;
 
 class CalculateRequisitionSettlement
 {
-    /** @return array{advances: string, approved_expenses: string, balance: string, pending_balance: string} */
+    /**
+     * A refund the requester registered already lowers the pending balance, before the manager checks it; a rejected one does not.
+     *
+     * @return array{advances: string, approved_expenses: string, balance: string, pending_balance: string}
+     */
     public function handle(Requisition $requisition): array
     {
         $paymentsByType = [];
 
-        foreach ($requisition->payments()->get(['type', 'amount']) as $payment) {
+        foreach ($requisition->payments()->notRejected()->get(['type', 'amount']) as $payment) {
             $type = $payment->type->value;
             $paymentsByType[$type] = ($paymentsByType[$type] ?? BigDecimal::zero())
                 ->plus($payment->amount);

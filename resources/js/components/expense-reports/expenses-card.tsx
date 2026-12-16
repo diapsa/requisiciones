@@ -4,6 +4,7 @@ import { destroy } from '@/actions/App/Http/Controllers/ExpenseReports/ExpenseCo
 import { show as file } from '@/actions/App/Http/Controllers/ExpenseReports/ExpenseFileController';
 import { DeleteCatalogItemDialog } from '@/components/delete-catalog-item-dialog';
 import { ExpenseDialog } from '@/components/expense-reports/expense-dialog';
+import { FileViewer } from '@/components/file-viewer';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -19,6 +20,9 @@ const receiptTones: Record<ReceiptType, string> = {
     no_receipt:
         'bg-red-500/10 text-red-700 dark:bg-red-400/15 dark:text-red-300',
 };
+
+const fileLinkClassName =
+    'inline-flex min-h-6 items-center gap-1 text-xs font-medium text-brand-navy underline-offset-4 hover:underline dark:text-brand-orange';
 
 /**
  * The invoices and tickets of a report with its total. In a draft, the requester adds, changes and removes them here.
@@ -124,34 +128,43 @@ export function ExpensesCard({
                                             {expense.receipt_type_label}
                                         </Badge>
                                         {expense.has_receipt && (
-                                            <FileLink
-                                                href={
-                                                    file({
-                                                        expenseReport:
-                                                            expenseReportId,
-                                                        expense: expense.id,
-                                                        file: 'receipt',
-                                                    }).url
-                                                }
-                                                icon={FileText}
-                                                label="Ver"
-                                                description={`Ver comprobante de ${expense.vendor_name}`}
-                                            />
+                                            <FileViewer
+                                                url={file.url({
+                                                    expenseReport:
+                                                        expenseReportId,
+                                                    expense: expense.id,
+                                                    file: 'receipt',
+                                                })}
+                                                title={`${expense.vendor_name} · ${formatCurrency(expense.total_amount)}`}
+                                            >
+                                                <button
+                                                    type="button"
+                                                    aria-label={`Ver comprobante de ${expense.vendor_name}`}
+                                                    className={
+                                                        fileLinkClassName
+                                                    }
+                                                >
+                                                    <FileText className="size-3.5" />
+                                                    Ver
+                                                </button>
+                                            </FileViewer>
                                         )}
                                         {expense.has_xml && (
-                                            <FileLink
-                                                href={
-                                                    file({
-                                                        expenseReport:
-                                                            expenseReportId,
-                                                        expense: expense.id,
-                                                        file: 'xml',
-                                                    }).url
-                                                }
-                                                icon={FileCode2}
-                                                label="XML"
-                                                description={`XML de ${expense.vendor_name}`}
-                                            />
+                                            <a
+                                                href={file.url({
+                                                    expenseReport:
+                                                        expenseReportId,
+                                                    expense: expense.id,
+                                                    file: 'xml',
+                                                })}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                aria-label={`XML de ${expense.vendor_name}`}
+                                                className={fileLinkClassName}
+                                            >
+                                                <FileCode2 className="size-3.5" />
+                                                XML
+                                            </a>
                                         )}
                                     </div>
                                     {expenseForm && (
@@ -222,29 +235,4 @@ function expenseDetail(expense: Expense): string {
             : [expense.justification];
 
     return [expense.expense_type, ...invoice].filter(Boolean).join(' · ');
-}
-
-function FileLink({
-    href,
-    icon: Icon,
-    label,
-    description,
-}: {
-    href: string;
-    icon: typeof FileText;
-    label: string;
-    description: string;
-}) {
-    return (
-        <a
-            href={href}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={description}
-            className="inline-flex min-h-6 items-center gap-1 text-xs font-medium text-brand-navy underline-offset-4 hover:underline dark:text-brand-orange"
-        >
-            <Icon className="size-3.5" />
-            {label}
-        </a>
-    );
 }
