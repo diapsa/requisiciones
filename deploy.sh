@@ -7,7 +7,8 @@
 # Optional environment variables:
 #   DEPLOY_HOME    HOME of the site's user (defaults to the home of the user running the script)
 #   NODE_VERSION   Node version installed with NVM (defaults to v22.17.0)
-#   COMPOSER_PATH, PHP_PATH  Paths to composer and php when they are not in the PATH
+#   COMPOSER_PATH  Path to composer when it is not in the PATH
+#   PHP_PATH       Path to php (defaults to cPanel's PHP 8.4, then to the php in the PATH)
 
 set -e  # Exit on any error
 
@@ -46,6 +47,9 @@ COMPOSER_CMD=${COMPOSER_PATH:-"composer"}
 PHP_CMD=${PHP_PATH:-"php"}
 NPM_CMD="npm"
 
+# Oldest PHP the dependencies accept (see vendor/composer/platform_check.php)
+MIN_PHP_VERSION="8.4.1"
+
 # Find a command in the PATH or in common locations
 find_command() {
     local cmd_name=$1
@@ -59,6 +63,26 @@ find_command() {
     for path in "${common_paths[@]}"; do
         if [ -x "$path" ]; then
             echo "$path"
+            return 0
+        fi
+    done
+
+    return 1
+}
+
+# Find a PHP that is new enough: on cPanel the php in the PATH can be older than the site's.
+# With PHP_PATH only that one is tried, so a wrong path is reported instead of being replaced silently.
+find_php() {
+    local candidates=("/opt/cpanel/ea-php84/root/usr/bin/php" "php" "/usr/local/bin/php" "/usr/bin/php")
+
+    if [ -n "${PHP_PATH:-}" ]; then
+        candidates=("$PHP_PATH")
+    fi
+
+    for candidate in "${candidates[@]}"; do
+        if command -v "$candidate" >/dev/null 2>&1 \
+            && "$candidate" -r "exit(version_compare(PHP_VERSION, '$MIN_PHP_VERSION', '>=') ? 0 : 1);" >/dev/null 2>&1; then
+            echo "$candidate"
             return 0
         fi
     done
@@ -138,8 +162,8 @@ deploy() {
     fi
     log "Using composer: $COMPOSER_CMD"
 
-    if ! PHP_CMD=$(find_command "$PHP_CMD" "/opt/cpanel/ea-php84/root/usr/bin/php" "/usr/local/bin/php" "/usr/bin/php"); then
-        log_error "php command not found"
+    if ! PHP_CMD=$(find_php); then
+        log_error "PHP $MIN_PHP_VERSION or newer not found${PHP_PATH:+ at PHP_PATH ($PHP_PATH)}"
         exit 1
     fi
     log "Using PHP: $PHP_CMD ($($PHP_CMD -r 'echo PHP_VERSION;'))"
@@ -180,26 +204,28 @@ deploy() {
     $PHP_CMD artisan migrate --force || handle_error "Database migration" $?
     log_success "Database migrations completed"
 
-    # Step 5: Exact NPM install from package-lock.json (it also downloads Puppeteer's Chrome)
-    log "Step 5: Installing frontend dependencies..."
+    # Step 5: Clear the caches of the previous release.
+    # It goes before the build: Wayfinder generates the frontend routes from the route cache,
+    # and with the old one the build fails as soon as a release adds a route.
+    log "Step 5: Clearing Laravel caches..."
+    $PHP_CMD artisan optimize:clear || handle_error "Optimize clear" $?
+    log_success "Laravel caches cleared"
+
+    # Step 6: Exact NPM install from package-lock.json (it also downloads Puppeteer's Chrome)
+    log "Step 6: Installing frontend dependencies..."
     $NPM_CMD ci || handle_error "NPM install" $?
     log_success "NPM install completed"
 
-    # Step 6: Build assets
-    log "Step 6: Building frontend assets..."
+    # Step 7: Build assets
+    log "Step 7: Building frontend assets..."
     $NPM_CMD run build 2>&1 || handle_error "NPM build" $?
     log_success "Frontend build completed"
 
-    # Step 7: Remove only the development dependencies.
+    # Step 8: Remove only the development dependencies.
     # node_modules is not deleted entirely: the PDFs are generated with Browsershot, which runs Puppeteer from there.
-    log "Step 7: Removing frontend development dependencies..."
+    log "Step 8: Removing frontend development dependencies..."
     $NPM_CMD prune --omit=dev || log_warning "Could not prune development dependencies (this is usually fine)"
     log_success "Cleanup completed"
-
-    # Step 8: Clearing Laravel caches
-    log "Step 8: Clearing Laravel caches..."
-    $PHP_CMD artisan optimize:clear || handle_error "Optimize clear" $?
-    log_success "Laravel caches cleared"
 
     # Step 9: Optimizing application and caching configurations
     log "Step 9: Optimizing application and caching configurations..."
