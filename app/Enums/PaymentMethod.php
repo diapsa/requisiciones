@@ -40,10 +40,17 @@ enum PaymentMethod: string
      */
     public static function options(): array
     {
-        return array_map(
-            fn (self $method): array => ['value' => $method->value, 'label' => $method->label()],
-            self::advanceMethods(),
-        );
+        return self::toOptions(self::advanceMethods());
+    }
+
+    /**
+     * Options for the select of whoever returns the leftover, with cash.
+     *
+     * @return list<array{value: string, label: string}>
+     */
+    public static function refundOptions(): array
+    {
+        return self::toOptions(self::depositMethods());
     }
 
     /**
@@ -64,5 +71,17 @@ enum PaymentMethod: string
     public static function depositMethods(): array
     {
         return [self::Transfer, self::Cash, self::Card];
+    }
+
+    /**
+     * @param  list<self>  $methods
+     * @return list<array{value: string, label: string}>
+     */
+    private static function toOptions(array $methods): array
+    {
+        return array_map(
+            fn (self $method): array => ['value' => $method->value, 'label' => $method->label()],
+            $methods,
+        );
     }
 }

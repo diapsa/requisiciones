@@ -357,7 +357,7 @@ erDiagram
     }
 ```
 
-`approvals` es una relación polimórfica: `approvable_type` indica si el registro es de una requisición (`requisition`), de una comprobación (`expense_report`) o de un pago (`payment`, el depósito que registra el solicitante), y `approvable_id` cuál. Los alias están en el morph map de `AppServiceProvider`.
+`approvals` es una relación polimórfica: `approvable_type` indica si el registro es de una requisición (`requisition`), de una comprobación (`expense_report`) o de un pago (`payment`, el depósito o la devolución del sobrante que registra el solicitante), y `approvable_id` cuál. Los alias están en el morph map de `AppServiceProvider`.
 
 `document_exports` también es polimórfica: `exportable_type` es `requisition` o `expense_report` y queda vacío en el reporte general, que se arma con `filters`. Por eso no aparece en el diagrama su relación con requisiciones ni comprobaciones.
 
@@ -565,16 +565,16 @@ Cada factura o ticket es un renglón, con su tipo de gasto. Sustituye a las colu
 
 ### approvals
 
-| Campo           | Tipo                        | Descripción                                                                       | Origen                                                                        |
-| --------------- | --------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| id              | bigint unsigned, PK         |                                                                                   |                                                                               |
-| approvable_type | varchar(50)                 | `requisition`, `expense_report` o `payment`                                       |                                                                               |
-| approvable_id   | bigint unsigned             | Id de la requisición, comprobación o pago                                         |                                                                               |
-| approver_id     | bigint unsigned, FK → users | Quién autoriza o confirma; en la confirmación del depósito es el solicitante      | Autoriza coordinador / administración / firma de autorización / pago recibido |
-| stage           | varchar(30)                 | `coordinator`, `manager` o `deposit_confirmation`                                 |                                                                               |
-| decision        | varchar(20)                 | `approved`, `rejected` o `returned`; en la confirmación del depósito, `confirmed` |                                                                               |
-| comments        | text, nulo                  | Comentario                                                                        |                                                                               |
-| decided_at      | timestamp                   | Cuándo se registró                                                                |                                                                               |
+| Campo           | Tipo                        | Descripción                                                                                                                                 | Origen                                                                        |
+| --------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| id              | bigint unsigned, PK         |                                                                                                                                             |                                                                               |
+| approvable_type | varchar(50)                 | `requisition`, `expense_report` o `payment`                                                                                                 |                                                                               |
+| approvable_id   | bigint unsigned             | Id de la requisición, comprobación o pago                                                                                                   |                                                                               |
+| approver_id     | bigint unsigned, FK → users | Quién autoriza o confirma; el depósito y la devolución los registra el solicitante                                                          | Autoriza coordinador / administración / firma de autorización / pago recibido |
+| stage           | varchar(30)                 | `coordinator`, `manager`, `deposit_confirmation` o `refund`                                                                                 |                                                                               |
+| decision        | varchar(20)                 | `approved`, `rejected` o `returned`; en la confirmación del depósito, `confirmed`; en la devolución del sobrante, `registered` o `rejected` |                                                                               |
+| comments        | text, nulo                  | Comentario                                                                                                                                  |                                                                               |
+| decided_at      | timestamp                   | Cuándo se registró                                                                                                                          |                                                                               |
 
 ### document_exports
 

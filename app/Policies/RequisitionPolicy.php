@@ -66,7 +66,7 @@ class RequisitionPolicy
         return match ($stage) {
             ApprovalStage::Coordinator => $user->can('approve team requisitions'),
             ApprovalStage::Manager => $user->can('approve requisitions'),
-            ApprovalStage::DepositConfirmation, null => false,
+            ApprovalStage::DepositConfirmation, ApprovalStage::Refund, null => false,
         };
     }
 
@@ -82,6 +82,16 @@ class RequisitionPolicy
     }
 
     /**
+     * The requester registers the leftover they returned, because they have its receipt. Not even the administrator does
+     * it for them: whoever closes the balance registers it then (docs/reglas-de-negocio.md#saldo-y-cierre).
+     */
+    public function registerRefund(User $user, Requisition $requisition): bool
+    {
+        return $requisition->requester_id === $user->id
+            && $user->can('register deposits');
+    }
+
+    /**
      * Whoever looks after the equipment assigns it to the trip, their own included, from the draft until the
      * requisition is finished (docs/reglas-de-negocio.md#equipos).
      */
@@ -91,6 +101,9 @@ class RequisitionPolicy
             && $requisition->acceptsEquipment();
     }
 
+    /**
+     * The same people check the refund the requester registered and may reject it.
+     */
     public function closeSettlement(User $user, Requisition $requisition): bool
     {
         return $requisition->requester_id !== $user->id

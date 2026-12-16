@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Http\Controllers;
 
+use App\Enums\ApprovalDecision;
+use App\Enums\ApprovalStage;
 use App\Enums\ExpenseReportStatus;
 use App\Enums\PaymentType;
 use App\Enums\RequisitionStatus;
@@ -105,6 +107,28 @@ class BalanceControllerTest extends TestCase
                 ->where('pendingSettlements.0.pending_balance', $pendingBalance)
                 ->where('summary.to_reimburse', $toReimburse)
                 ->where('summary.to_recover', $toRecover));
+    }
+
+    public function test_tells_which_refunds_still_have_to_be_checked(): void
+    {
+        $registered = $this->readyRequisition('1500.00', '1200.00');
+        Payment::factory()->for($registered)->create(['type' => PaymentType::Refund, 'amount' => '300.00']);
+        $rejected = $this->readyRequisition('1500.00', '1100.00');
+        Payment::factory()->for($rejected)->create(['type' => PaymentType::Refund, 'amount' => '400.00'])->approvals()->create([
+            'approver_id' => $this->manager->id,
+            'stage' => ApprovalStage::Refund,
+            'decision' => ApprovalDecision::Rejected,
+            'decided_at' => now(),
+        ]);
+
+        $response = $this->actingAs($this->manager)->get(route('balances.index'));
+
+        $settlements = collect($response->inertiaProps('pendingSettlements'))->keyBy('id');
+        $this->assertSame('300.00', $settlements[$registered->id]['refund_to_review']);
+        $this->assertSame('0.00', $settlements[$registered->id]['pending_balance']);
+        $this->assertNull($settlements[$rejected->id]['refund_to_review']);
+        $this->assertSame('400.00', $settlements[$rejected->id]['pending_balance']);
+        $this->assertSame('400.00', $response->inertiaProps('summary.to_recover'));
     }
 
     public function test_leaves_out_requisitions_that_cannot_be_settled_by_the_manager(): void

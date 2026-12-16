@@ -8,7 +8,7 @@ import {
     Undo2,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { formatDate, formatDaysAgo } from '@/lib/catalogs';
+import { formatCurrency, formatDate, formatDaysAgo } from '@/lib/catalogs';
 import { cn } from '@/lib/utils';
 import { show as showExpenseReport } from '@/routes/expense-reports';
 import { show } from '@/routes/requisitions';
@@ -24,8 +24,10 @@ const appearances: Record<
 > = {
     returned: { icon: Undo2, tone: urgentTone },
     report_rejected: { icon: CircleX, tone: urgentTone },
+    refund_rejected: { icon: CircleX, tone: urgentTone },
     report_due: { icon: ReceiptText, tone: pendingTone },
     report_draft: { icon: ReceiptText, tone: pendingTone },
+    refund: { icon: HandCoins, tone: pendingTone },
     deposit: { icon: HandCoins, tone: pendingTone },
     draft: { icon: FilePen, tone: quietTone },
 };
@@ -47,6 +49,11 @@ function texts(item: AttentionItem): { action: string; reason: string } {
                 action: `Revisa por qué rechazaron la comprobación ${item.report_sequence}`,
                 reason: `Rechazada ${when}`,
             };
+        case 'refund_rejected':
+            return {
+                action: 'Registra otra vez la devolución del sobrante',
+                reason: item.detail ?? `Te la rechazaron ${when}`,
+            };
         case 'report_due':
             return {
                 action: 'Comprueba los gastos del viaje',
@@ -58,6 +65,13 @@ function texts(item: AttentionItem): { action: string; reason: string } {
             return {
                 action: `Termina y envía la comprobación ${item.report_sequence}`,
                 reason: `Último cambio ${when}`,
+            };
+        case 'refund':
+            return {
+                action: 'Regresa el sobrante y registra la devolución',
+                reason: item.amount
+                    ? `Te sobraron ${formatCurrency(item.amount)}`
+                    : 'Te sobró anticipo',
             };
         case 'deposit':
             return {

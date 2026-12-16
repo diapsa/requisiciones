@@ -39,7 +39,7 @@ class DecideRequisition
                 ApprovalDecision::Approved => $stage === ApprovalStage::Manager ? RequisitionStatus::Approved : RequisitionStatus::Submitted,
                 ApprovalDecision::Rejected => RequisitionStatus::Rejected,
                 ApprovalDecision::Returned => RequisitionStatus::Draft,
-                ApprovalDecision::Confirmed => throw new LogicException('Deposit confirmations are not authorization decisions.'),
+                ApprovalDecision::Confirmed, ApprovalDecision::Registered => throw new LogicException('Deposit confirmations and refunds are not authorization decisions.'),
             };
 
             $requisition->update(['status' => $status]);

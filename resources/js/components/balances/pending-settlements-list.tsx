@@ -7,9 +7,16 @@ import { show } from '@/routes/requisitions';
 import type { PendingSettlement } from '@/types';
 
 /**
- * Who owes whom, in words: a positive balance comes back from the employee, a negative one DIAPSA pays out.
+ * Who owes whom, in words: a positive balance comes back from the employee, a negative one DIAPSA pays out. When the
+ * requester already registered the refund, what is left is to check it.
  */
-function SettlementBadge({ balance }: { balance: string }) {
+function SettlementBadge({
+    balance,
+    refundToReview,
+}: {
+    balance: string;
+    refundToReview: string | null;
+}) {
     const amount = Number(balance);
 
     if (amount > 0) {
@@ -30,6 +37,17 @@ function SettlementBadge({ balance }: { balance: string }) {
                 className="border-transparent bg-sky-500/10 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300"
             >
                 DIAPSA reembolsa {formatCurrency(String(-amount))}
+            </Badge>
+        );
+    }
+
+    if (refundToReview !== null) {
+        return (
+            <Badge
+                variant="outline"
+                className="border-transparent bg-amber-500/10 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300"
+            >
+                Devolución de {formatCurrency(refundToReview)} por revisar
             </Badge>
         );
     }
@@ -101,6 +119,7 @@ export function PendingSettlementsList({
                         <div className="@3xl:w-60">
                             <SettlementBadge
                                 balance={settlement.pending_balance}
+                                refundToReview={settlement.refund_to_review}
                             />
                         </div>
                         <Button

@@ -8,7 +8,7 @@ Se manejan con `spatie/laravel-permission`. No hay registro público: el adminis
 
 | Rol           | En pantalla   | Qué hace                                                                                                                                                                             |
 | ------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `requester`   | Solicitante   | Rol base. Captura requisiciones, registra el depósito que recibió y captura sus comprobaciones                                                                                       |
+| `requester`   | Solicitante   | Rol base. Captura requisiciones, registra el depósito que recibió, captura sus comprobaciones y registra la devolución del sobrante                                                  |
 | `coordinator` | Coordinador   | Lo del solicitante, más la primera autorización de las requisiciones y comprobaciones, ver todas las requisiciones, atender los mantenimientos de los vehículos y llevar los equipos |
 | `manager`     | Gerente       | Lo del solicitante, más la autorización final, revisar comprobaciones, cerrar saldos, ver todas las requisiciones, atender los mantenimientos de los vehículos y llevar los equipos  |
 | `admin`       | Administrador | Todo, incluidos usuarios y catálogos                                                                                                                                                 |
@@ -48,11 +48,12 @@ Mientras está en `submitted`, la etapa en la que va (coordinador o gerente) se 
 
 ### Autorizaciones (`approvals`)
 
-| Etapa (`stage`)        | Quién la registra     | Cuándo                                | Decisiones (`decision`)             |
-| ---------------------- | --------------------- | ------------------------------------- | ----------------------------------- |
-| `coordinator`          | Cualquier coordinador | Al enviarse la requisición            | `approved`, `rejected` o `returned` |
-| `manager`              | Cualquier gerente     | Después del coordinador               | `approved`, `rejected` o `returned` |
-| `deposit_confirmation` | **El solicitante**    | Cuando recibe un depósito del gerente | `confirmed`                         |
+| Etapa (`stage`)        | Quién la registra                                                    | Cuándo                                                 | Decisiones (`decision`)             |
+| ---------------------- | -------------------------------------------------------------------- | ------------------------------------------------------ | ----------------------------------- |
+| `coordinator`          | Cualquier coordinador                                                | Al enviarse la requisición                             | `approved`, `rejected` o `returned` |
+| `manager`              | Cualquier gerente                                                    | Después del coordinador                                | `approved`, `rejected` o `returned` |
+| `deposit_confirmation` | **El solicitante**                                                   | Cuando recibe un depósito del gerente                  | `confirmed`                         |
+| `refund`               | **El solicitante** la registra y cualquier gerente la puede rechazar | Cuando regresa el [sobrante](#devolución-del-sobrante) | `registered` o `rejected`           |
 
 La confirmación del depósito equivale al "Pago recibido" del Excel. El solicitante registra el depósito en `payments` (`type` = `advance`, con su comprobante) y su confirmación en `approvals` (`approvable_type` = `payment`). Se hace por cada depósito, porque una requisición puede tener más de uno. Al registrar el primero, la requisición pasa a `advance_received`. No hay opción de «no recibí»: en la práctica siempre se deposita el monto completo, y si llegara a hacer falta otro depósito, se registra aparte.
 
@@ -176,6 +177,16 @@ saldo = anticipos (payments.type = advance) − total comprobado
 | Positivo | El empleado regresa el sobrante, o se le descuenta de nómina o del siguiente anticipo | `refund` o `payroll_deduction` |
 | Negativo | DIAPSA le reembolsa la diferencia                                                     | `reimbursement`                |
 | Cero     | Se cierra la requisición                                                              | —                              |
+
+### Devolución del sobrante
+
+- **Quién la registra**: el solicitante, porque él tiene el comprobante. Lo hace en «Liquidación», en el detalle de su requisición, cuando sus comprobaciones ya están resueltas, hay al menos una aprobada y le sobró dinero.
+- **Qué captura**: la fecha, cómo lo regresó, la referencia y el comprobante (PDF o imagen de hasta 10 MB). El comprobante es obligatorio salvo en efectivo. El importe no se captura: es todo el sobrante.
+- **Revisión**: el gerente revisa el comprobante y que el dinero haya llegado. Si está bien, cierra la requisición; con eso la acepta. Si algo está mal, la rechaza con un motivo.
+- **Si se rechaza**: queda en el historial con su motivo, pero ya no cuenta para el saldo ni sale en el PDF. El sobrante vuelve a estar pendiente y el solicitante la registra otra vez. Con la requisición cerrada ya no se puede rechazar.
+- **Lo que registra el gerente al cerrar**: el descuento de nómina, el reembolso de DIAPSA y la devolución que el solicitante no haya registrado, por ejemplo si se la entregó en efectivo.
+- **Nadie por otro**: ni el administrador registra la devolución de otra persona con esta opción, y nadie rechaza la suya.
+- **Avisos**: el solicitante ve en el panel que le falta regresar el sobrante o que se la rechazaron. El gerente ve en «Depósitos y saldos» cuáles tienen una devolución por revisar.
 
 ## Políticas (compromisos del solicitante)
 
