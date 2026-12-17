@@ -9,7 +9,7 @@ use App\Models\Requisition;
 use App\Models\User;
 
 /**
- * Administrators get every ability through Gate::before in AppServiceProvider.
+ * Administrators get every ability through Gate::before in AppServiceProvider, except the ones it leaves to these rules.
  */
 class RequisitionPolicy
 {

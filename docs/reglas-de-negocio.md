@@ -57,7 +57,7 @@ Mientras está en `submitted`, la etapa en la que va (coordinador o gerente) se 
 
 La confirmación del depósito equivale al "Pago recibido" del Excel. El solicitante registra el depósito en `payments` (`type` = `advance`, con su comprobante) y su confirmación en `approvals` (`approvable_type` = `payment`). Se hace por cada depósito, porque una requisición puede tener más de uno. Al registrar el primero, la requisición pasa a `advance_received`. No hay opción de «no recibí»: en la práctica siempre se deposita el monto completo, y si llegara a hacer falta otro depósito, se registra aparte.
 
-- Solo se registran depósitos de requisiciones `approved` o `advance_received`, y solo los registra el solicitante.
+- Solo se registran depósitos de requisiciones `approved` o `advance_received`, y solo los registra el solicitante, ni siquiera el administrador por otra persona.
 - El anticipo nunca se entrega en efectivo: se registra como transferencia o depósito a tarjeta, siempre con su comprobante (PDF o imagen de hasta 10 MB). Se guarda en el disco privado y solo lo abre quien puede ver la requisición. El efectivo solo vale al liquidar el saldo, cuando el empleado regresa el sobrante o DIAPSA le reembolsa.
 - Se pueden registrar depósitos que sumen más de lo autorizado; la diferencia se aclara en la comprobación.
 - La cuenta de depósito lleva banco, titular y la CLABE o el número de tarjeta; no se piden plaza ni sucursal.
@@ -162,6 +162,7 @@ amount = unit_price × quantity
     - **Gastado**: suma de lo comprobado.
     - **Disponible**: presupuesto − gastado. Si es negativo, se excedió.
 - Una requisición puede comprobarse en varias partes (`expense_reports.sequence`).
+- Solo el solicitante abre las comprobaciones de su requisición; ni siquiera el administrador abre la de otra persona.
 - Una factura con el mismo `cfdi_uuid` no puede registrarse dos veces.
 - **Proyecto**: el del catálogo «Proyectos» que se eligió en la requisición.
 - **Ciudad**: la ciudad del servicio de la requisición (`requisitions.service_location`); la comprobación no la pide de nuevo.

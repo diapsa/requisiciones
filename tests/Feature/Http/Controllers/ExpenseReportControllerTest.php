@@ -113,9 +113,11 @@ class ExpenseReportControllerTest extends TestCase
             ->post(route('requisitions.expense-reports.store', $sent))
             ->assertForbidden();
 
-        $this->actingAs(User::factory()->create()->assignRole(Role::Requester))
-            ->post(route('requisitions.expense-reports.store', $this->requisition))
-            ->assertForbidden();
+        foreach ([Role::Requester, Role::Admin] as $role) {
+            $this->actingAs(User::factory()->create()->assignRole($role))
+                ->post(route('requisitions.expense-reports.store', $this->requisition))
+                ->assertForbidden();
+        }
 
         $this->assertDatabaseCount('expense_reports', 0);
     }
