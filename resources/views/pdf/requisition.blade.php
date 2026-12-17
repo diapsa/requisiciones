@@ -63,7 +63,12 @@
                                 <div class="muted">{{ collect([$item->vehicle->model, $item->vehicle->plate_number])->filter()->implode(' · ') }}</div>
                             @endif
                         </td>
-                        <td class="num">{{ $item->quantity }} <span class="muted">{{ mb_strtolower($item->unit) }}</span></td>
+                        <td class="num">
+                            {{ $item->quantity }} <span class="muted">{{ mb_strtolower($item->unit) }}</span>
+                            @if ($item->people_count)
+                                <div class="muted">× {{ $item->people_count === 1 ? '1 persona' : $item->people_count.' personas' }}</div>
+                            @endif
+                        </td>
                         <td class="num"><x-pdf.money :amount="$item->unit_price" /></td>
                         <td class="num"><x-pdf.money :amount="$item->amount" /></td>
                     </tr>

@@ -58,6 +58,26 @@ class GenerateDocumentPdfTest extends TestCase
         Pdf::assertSaved((string) $export->path);
     }
 
+    public function test_the_requisition_pdf_shows_the_people_a_per_person_item_covers(): void
+    {
+        Pdf::fake();
+        $requisition = Requisition::factory()->create();
+        RequisitionItem::factory()->for($requisition)->create([
+            'people_count' => 2,
+            'days' => 3,
+            'meals_per_day' => 2,
+            'unit_price' => '170.00',
+            'quantity' => '6.00',
+            'unit' => 'CONSUMO',
+            'amount' => '2040.00',
+        ]);
+        $export = DocumentExport::factory()->for($requisition, 'exportable')->create();
+
+        GenerateDocumentPdf::dispatchSync($export);
+
+        Pdf::assertSee('× 2 personas');
+    }
+
     public function test_the_requisition_pdf_leaves_out_a_rejected_refund(): void
     {
         Pdf::fake();
