@@ -16,6 +16,7 @@ use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class VehicleInspectionShotTest extends TestCase
@@ -251,6 +252,59 @@ class VehicleInspectionShotTest extends TestCase
         Storage::disk('local')->assertMissing($arrivalDamage->path);
         $this->assertModelExists($departureDamage);
         $this->assertSame([$departureDamage->path], Storage::disk('local')->allFiles());
+    }
+
+    public function test_whoever_sees_the_requisition_opens_a_shot(): void
+    {
+        $requisition = $this->tripByCar();
+        $inspection = $this->inspection($requisition, filled: true);
+        $shot = VehicleInspectionShot::factory()->for($inspection)->create([
+            'moment' => InspectionMoment::Arrival,
+            'shot' => VehicleShot::RightSide,
+            'path' => UploadedFile::fake()->image('lado.jpg')->store("vehicle-inspections/{$requisition->id}", 'local'),
+        ]);
+        $route = route('requisitions.vehicle-inspections.shots.show', [$requisition, $inspection, $shot]);
+
+        foreach ([$this->requester, $this->inspector] as $viewer) {
+            $this->actingAs($viewer)
+                ->get($route)
+                ->assertOk()
+                ->assertHeader('content-disposition', "inline; filename=revision-{$requisition->number}-arrival-right_side.jpg");
+        }
+
+        $this->actingAs(User::factory()->create()->assignRole(Role::Requester))
+            ->get($route)
+            ->assertForbidden();
+
+        $otherShot = VehicleInspectionShot::factory()->for(VehicleInspection::factory()->withAllPoints())->create();
+
+        $this->actingAs($this->requester)
+            ->get(route('requisitions.vehicle-inspections.shots.show', [$requisition, $inspection, $otherShot]))
+            ->assertNotFound();
+    }
+
+    public function test_the_requisition_lists_the_shots_in_order(): void
+    {
+        $requisition = $this->tripByCar();
+        $inspection = $this->inspection($requisition, filled: true);
+        $arrivalFront = VehicleInspectionShot::factory()->for($inspection)->create(['moment' => InspectionMoment::Arrival, 'shot' => VehicleShot::Front]);
+        $damage = VehicleInspectionShot::factory()->for($inspection)->create(['shot' => VehicleShot::Damage]);
+        $rear = VehicleInspectionShot::factory()->for($inspection)->create(['shot' => VehicleShot::Rear]);
+        $front = VehicleInspectionShot::factory()->for($inspection)->create(['shot' => VehicleShot::Front]);
+
+        $this->actingAs($this->requester)
+            ->get(route('requisitions.show', $requisition))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('vehicleInspections.0.inspection.shots', [
+                    ['id' => $front->id, 'moment' => 'departure', 'shot' => 'front'],
+                    ['id' => $rear->id, 'moment' => 'departure', 'shot' => 'rear'],
+                    ['id' => $damage->id, 'moment' => 'departure', 'shot' => 'damage'],
+                    ['id' => $arrivalFront->id, 'moment' => 'arrival', 'shot' => 'front'],
+                ])
+                ->missing('vehicleInspections.0.inspection.has_arrival_photo')
+                ->where('inspectionOptions.shots', VehicleShot::options())
+                ->where('inspectionOptions.maxDamagePhotos', VehicleInspectionShot::MaxDamagePhotos)
+            );
     }
 
     /**

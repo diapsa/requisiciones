@@ -5,12 +5,14 @@ namespace App\Http\Controllers;
 use App\Enums\CalculationMethod;
 use App\Enums\EquipmentCondition;
 use App\Enums\FuelLevel;
+use App\Enums\InspectionMoment;
 use App\Enums\InspectionResult;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentType;
 use App\Enums\RequisitionScope;
 use App\Enums\RequisitionStatus;
 use App\Enums\VehicleCheckPoint;
+use App\Enums\VehicleShot;
 use App\Http\Requests\StoreRequisitionRequest;
 use App\Http\Requests\UpdateRequisitionRequest;
 use App\Models\Approval;
@@ -28,6 +30,7 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleInspection;
 use App\Models\VehicleInspectionItem;
+use App\Models\VehicleInspectionShot;
 use App\Models\VehicleItemCheck;
 use App\Services\Equipment\ListRequisitionEquipment;
 use App\Services\Requisitions\CalculateRequisitionSettlement;
@@ -288,6 +291,8 @@ class RequisitionController extends Controller
                 'results' => InspectionResult::options(),
                 'carriedResults' => InspectionResult::carriedOptions(),
                 'fuelLevels' => FuelLevel::options(),
+                'shots' => VehicleShot::options(),
+                'maxDamagePhotos' => VehicleInspectionShot::MaxDamagePhotos,
                 'inspectors' => $canAssignInspectors
                     ? User::query()->enabled()->whereNotNull('email_verified_at')->orderBy('name')->get(['id', 'name'])
                     : [],
@@ -367,18 +372,20 @@ class RequisitionController extends Controller
     private function vehicleInspections(Requisition $requisition): array
     {
         $inspections = $requisition->vehicleInspections()
-            ->with(['vehicle:id,model,plate_number', 'inspector:id,name', 'requisition', 'items', 'itemChecks'])
+            ->with(['vehicle:id,model,plate_number', 'inspector:id,name', 'requisition', 'items', 'itemChecks', 'shots'])
             ->get()
             ->keyBy('vehicle_id');
 
         $checklistOrder = array_flip(array_column(VehicleCheckPoint::cases(), 'value'));
+        $shotOrder = array_flip(array_column(VehicleShot::cases(), 'value'));
+        $shotMomentOrder = array_flip(array_column(InspectionMoment::cases(), 'value'));
 
         $vehicles = $requisition->inspectableVehicles()
             ->concat($inspections->pluck('vehicle')->filter())
             ->unique('id')
             ->values();
 
-        return $vehicles->map(function (Vehicle $vehicle) use ($inspections, $checklistOrder): array {
+        return $vehicles->map(function (Vehicle $vehicle) use ($inspections, $checklistOrder, $shotOrder, $shotMomentOrder): array {
             /** @var VehicleInspection|null $inspection */
             $inspection = $inspections->get($vehicle->id);
 
@@ -400,7 +407,6 @@ class RequisitionController extends Controller
                     'arrival_km' => $inspection->arrival_km,
                     'arrival_fuel_level' => $inspection->arrival_fuel_level?->value,
                     'arrival_damage' => $inspection->arrival_damage,
-                    'has_arrival_photo' => $inspection->arrival_photo_path !== null,
                     'outbound_km' => $inspection->outboundKm(),
                     'local_km' => $inspection->localKm(),
                     'return_km' => $inspection->returnKm(),
@@ -416,6 +422,15 @@ class RequisitionController extends Controller
                             'result' => $item->result->value,
                             'comment' => $item->comment,
                             'has_photo' => $item->photo_path !== null,
+                        ])
+                        ->all(),
+                    'shots' => $inspection->shots
+                        ->sortBy(fn (VehicleInspectionShot $shot): array => [$shotMomentOrder[$shot->moment->value], $shotOrder[$shot->shot->value], $shot->id])
+                        ->values()
+                        ->map(fn (VehicleInspectionShot $shot): array => [
+                            'id' => $shot->id,
+                            'moment' => $shot->moment->value,
+                            'shot' => $shot->shot->value,
                         ])
                         ->all(),
                     'articles' => $inspection->itemsToCheck()
