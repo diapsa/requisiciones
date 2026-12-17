@@ -4,18 +4,19 @@ namespace App\Http\Requests;
 
 use App\Enums\FuelLevel;
 use App\Http\Requests\Concerns\ChecksVehicleItems;
+use App\Http\Requests\Concerns\ReceivesVehicleShots;
 use App\Models\VehicleInspection;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 
 /**
- * How the vehicle comes back from the trip: the odometer, the fuel, any damage and what it carries.
+ * How the vehicle comes back from the trip: the odometer, the fuel, any damage, what it carries and its photos.
  */
 class RecordVehicleArrivalRequest extends FormRequest
 {
     use ChecksVehicleItems;
+    use ReceivesVehicleShots;
 
     /**
      * See VehicleInspectionPolicy::recordArrival.
@@ -37,9 +38,8 @@ class RecordVehicleArrivalRequest extends FormRequest
             'arrival_fuel_level' => ['required', Rule::enum(FuelLevel::class)],
             'has_damage' => ['required', 'boolean'],
             'arrival_damage' => ['nullable', 'required_if_accepted:has_damage', 'string', 'max:500'],
-            'arrival_photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:'.SaveVehicleInspectionRequest::MaxPhotoKilobytes],
-            'remove_arrival_photo' => ['nullable', 'boolean'],
             ...$this->articleRules($this->inspection()->itemsToReturn()),
+            ...$this->shotRules($this->inspection()->arrived_at === null),
         ];
     }
 
@@ -58,11 +58,8 @@ class RecordVehicleArrivalRequest extends FormRequest
             'has_damage.*' => 'Marca si el vehículo regresó con algún daño.',
             'arrival_damage.required_if_accepted' => 'Describe el daño.',
             'arrival_damage.max' => 'La descripción no puede tener más de 500 caracteres.',
-            'arrival_photo.file' => 'No se pudo subir la foto. Intenta de nuevo.',
-            'arrival_photo.uploaded' => 'No se pudo subir la foto. Intenta de nuevo.',
-            'arrival_photo.mimes' => 'La foto debe ser JPG, PNG o WEBP.',
-            'arrival_photo.max' => 'La foto no puede pesar más de 10 MB.',
             ...$this->articleMessages(),
+            ...$this->shotMessages(),
         ];
     }
 
@@ -80,19 +77,12 @@ class RecordVehicleArrivalRequest extends FormRequest
         ];
     }
 
-    public function photo(): ?UploadedFile
-    {
-        $photo = $this->file('arrival_photo');
-
-        return $this->boolean('has_damage') && $photo instanceof UploadedFile ? $photo : null;
-    }
-
     /**
-     * The saved photo goes away when the user removes it, or when there is no damage to show.
+     * Without damage there is no damage photo to keep: the new ones are left out and the saved ones go away.
      */
-    public function removesPhoto(): bool
+    public function hasDamage(): bool
     {
-        return ! $this->boolean('has_damage') || $this->boolean('remove_arrival_photo');
+        return $this->boolean('has_damage');
     }
 
     /**

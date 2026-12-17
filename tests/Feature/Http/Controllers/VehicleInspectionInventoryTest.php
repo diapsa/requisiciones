@@ -249,7 +249,7 @@ class VehicleInspectionInventoryTest extends TestCase
     {
         return $this->actingAs($this->requester)->put(
             route('requisitions.vehicle-inspections.arrival.update', [$this->requisition, $this->inspection]),
-            ['arrival_km' => 45550, 'arrival_fuel_level' => 'half', 'has_damage' => '0', 'articles' => $articles],
+            ['arrival_km' => 45550, 'arrival_fuel_level' => 'half', 'has_damage' => '0', 'articles' => $articles, 'shots' => $this->vehicleShots()],
         );
     }
 }

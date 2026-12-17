@@ -188,6 +188,71 @@ class VehicleInspectionShotTest extends TestCase
         $this->assertSame([], Storage::disk('local')->allFiles());
     }
 
+    public function test_the_first_arrival_asks_for_every_shot(): void
+    {
+        $requisition = $this->tripByCar();
+        $inspection = $this->inspection($requisition, filled: true);
+
+        $this->actingAs($this->inspector)
+            ->put(route('requisitions.vehicle-inspections.arrival.update', [$requisition, $inspection]), $this->arrivalPayload())
+            ->assertSessionHasErrors([
+                'shots.front' => 'Falta la foto delantera.',
+                'shots.instrument_panel' => 'Falta la foto del panel con el vehículo encendido.',
+                'shots.engine' => 'Falta la foto del motor.',
+            ]);
+
+        $this->assertNull($inspection->fresh()?->arrived_at);
+        $this->assertDatabaseCount('vehicle_inspection_shots', 0);
+    }
+
+    public function test_the_arrival_shots_are_saved_apart_from_the_departure_ones(): void
+    {
+        $requisition = $this->tripByCar();
+        $inspection = $this->inspection($requisition, filled: true);
+        $departureFront = VehicleInspectionShot::factory()->for($inspection)->create([
+            'path' => UploadedFile::fake()->image('salida.jpg')->store("vehicle-inspections/{$requisition->id}", 'local'),
+        ]);
+
+        $this->actingAs($this->inspector)
+            ->put(route('requisitions.vehicle-inspections.arrival.update', [$requisition, $inspection]), $this->arrivalPayload([
+                'shots' => $this->vehicleShots(),
+                'has_damage' => '1',
+                'arrival_damage' => 'Golpe en la defensa trasera',
+                'damage_photos' => [UploadedFile::fake()->image('defensa.jpg')],
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $arrivalShots = $inspection->shots()->where('moment', InspectionMoment::Arrival)->orderBy('id')->get();
+        $this->assertSame(
+            [...array_column(VehicleShot::required(), 'value'), 'damage'],
+            $arrivalShots->map(fn (VehicleInspectionShot $shot): string => $shot->shot->value)->all(),
+        );
+        $arrivalShots->each(fn (VehicleInspectionShot $shot) => Storage::disk('local')->assertExists($shot->path));
+        $this->assertSame($departureFront->path, $departureFront->fresh()?->path);
+        Storage::disk('local')->assertExists($departureFront->path);
+    }
+
+    public function test_a_vehicle_back_without_damage_loses_only_its_arrival_damage_photos(): void
+    {
+        $requisition = $this->tripByCar();
+        $inspection = $this->inspection($requisition, filled: true);
+        $inspection->update(['arrival_km' => 45550, 'arrival_fuel_level' => 'half', 'arrival_damage' => 'Golpe', 'arrived_at' => now()]);
+        $arrivalDamage = $this->damagePhoto($inspection, InspectionMoment::Arrival);
+        $departureDamage = $this->damagePhoto($inspection, InspectionMoment::Departure);
+
+        $this->actingAs($this->inspector)
+            ->put(route('requisitions.vehicle-inspections.arrival.update', [$requisition, $inspection]), $this->arrivalPayload([
+                'damage_photos' => [UploadedFile::fake()->image('otra.jpg')],
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertNull($inspection->fresh()?->arrival_damage);
+        $this->assertModelMissing($arrivalDamage);
+        Storage::disk('local')->assertMissing($arrivalDamage->path);
+        $this->assertModelExists($departureDamage);
+        $this->assertSame([$departureDamage->path], Storage::disk('local')->allFiles());
+    }
+
     /**
      * A draft of the requester with a car trip that uses the test vehicle.
      */
@@ -245,5 +310,16 @@ class VehicleInspectionShotTest extends TestCase
         }
 
         return ['departure_km' => 45200, 'departure_fuel_level' => 'full', 'items' => $items, ...$overrides];
+    }
+
+    /**
+     * Back after 350 km with half a tank and no damage, without shots, with the given changes merged in.
+     *
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function arrivalPayload(array $overrides = []): array
+    {
+        return ['arrival_km' => 45550, 'arrival_fuel_level' => 'half', 'has_damage' => '0', ...$overrides];
     }
 }

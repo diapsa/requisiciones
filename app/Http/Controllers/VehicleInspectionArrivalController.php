@@ -19,7 +19,7 @@ class VehicleInspectionArrivalController extends Controller
      */
     public function update(RecordVehicleArrivalRequest $request, Requisition $requisition, VehicleInspection $vehicleInspection, #[CurrentUser] User $user, RecordVehicleArrival $recordArrival): RedirectResponse
     {
-        $inspection = $recordArrival->handle($requisition, $vehicleInspection, $user, $request->arrival(), $request->photo(), $request->removesPhoto(), $request->articles());
+        $inspection = $recordArrival->handle($requisition, $vehicleInspection, $user, $request->arrival(), $request->shots(takesDamage: $request->hasDamage()), $request->articles());
         $distanceKm = $inspection->distanceKm();
 
         $message = $distanceKm === null
