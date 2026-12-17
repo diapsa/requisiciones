@@ -166,14 +166,14 @@ class RequisitionDepositControllerTest extends TestCase
         $this->assertDatabaseCount('payments', 0);
     }
 
-    public function test_an_administrator_cannot_register_a_deposit_before_it_is_authorized(): void
+    public function test_not_even_an_administrator_registers_someone_elses_deposit(): void
     {
-        $sent = $this->authorizedRequisition(['status' => RequisitionStatus::Submitted]);
+        $authorized = $this->authorizedRequisition();
         $administrator = User::factory()->create()->assignRole(Role::Admin);
 
         $this->actingAs($administrator)
-            ->post(route('requisitions.deposits.store', $sent), $this->validPayload())
-            ->assertSessionHasErrors(['requisition' => 'Solo se registran depósitos de requisiciones autorizadas.']);
+            ->post(route('requisitions.deposits.store', $authorized), $this->validPayload())
+            ->assertForbidden();
 
         $this->assertDatabaseCount('payments', 0);
     }

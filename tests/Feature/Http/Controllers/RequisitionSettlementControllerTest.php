@@ -178,14 +178,15 @@ class RequisitionSettlementControllerTest extends TestCase
             ->post(route('requisitions.settlement.store', $requisition), ['expected_balance' => '0.00'])
             ->assertSessionHasNoErrors();
 
+        $this->actingAs($requisition->requester);
         $this->post(route('requisitions.deposits.store', $requisition), [
             'paid_on' => today()->toDateString(),
             'amount' => '100.00',
-            'payment_method' => 'cash',
-        ])->assertSessionHasErrors('requisition');
+            'payment_method' => 'transfer',
+        ])->assertForbidden();
 
         $this->post(route('requisitions.expense-reports.store', $requisition))
-            ->assertSessionHasErrors('requisition');
+            ->assertSessionHasErrors(['requisition' => 'Esta requisición ya está cerrada.']);
         $this->delete(route('requisitions.items.destroy', [$requisition, $item]))->assertForbidden();
         $this->delete(route('requisitions.destroy', $requisition))->assertForbidden();
 

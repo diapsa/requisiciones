@@ -9,6 +9,13 @@ import { formatCurrency, formatNumber, formatUnit } from '@/lib/catalogs';
 import type { RequisitionItem, RequisitionItemFormOptions } from '@/types';
 
 /**
+ * «1 persona» or «N personas».
+ */
+function formatPeople(count: number): string {
+    return count === 1 ? '1 persona' : `${count} personas`;
+}
+
+/**
  * The data each item was calculated with, in one line.
  */
 function itemDetail(item: RequisitionItem): string {
@@ -28,9 +35,7 @@ function itemDetail(item: RequisitionItem): string {
                 .join(' · ');
         case 'per_person_meals':
             return [
-                item.people_count === 1
-                    ? '1 persona'
-                    : `${item.people_count} personas`,
+                formatPeople(item.people_count ?? 1),
                 item.days === 1 ? '1 día' : `${item.days} días`,
                 item.meals_per_day === 1
                     ? '1 comida al día'
@@ -38,9 +43,7 @@ function itemDetail(item: RequisitionItem): string {
             ].join(' · ');
         case 'per_person_daily':
             return [
-                item.people_count === 1
-                    ? '1 persona'
-                    : `${item.people_count} personas`,
+                formatPeople(item.people_count ?? 1),
                 item.days === 1 ? '1 día' : `${item.days} días`,
             ].join(' · ');
         default:
@@ -123,7 +126,9 @@ export function RequisitionItemsCard({
                                         {formatUnit(
                                             item.unit,
                                             Number(item.quantity),
-                                        )}{' '}
+                                        )}
+                                        {item.people_count !== null &&
+                                            ` × ${formatPeople(item.people_count)}`}{' '}
                                         × {formatCurrency(item.unit_price)}
                                     </p>
                                     {itemForm && (

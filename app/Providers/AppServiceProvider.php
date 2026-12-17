@@ -69,7 +69,8 @@ class AppServiceProvider extends ServiceProvider
 
     /**
      * Grant administrator access while preserving approval and closure rules. Not even the administrator changes a
-     * requisition that is no longer a draft, cancels one that no longer accepts it or registers someone else's refund.
+     * requisition that is no longer a draft, cancels one that no longer accepts it, registers someone else's deposit or
+     * refund, or opens their expense report.
      */
     protected function configureAuthorization(): void
     {
@@ -89,7 +90,7 @@ class AppServiceProvider extends ServiceProvider
 
             if (
                 $subject instanceof Requisition
-                && (in_array($ability, ['closeSettlement', 'registerRefund'], true)
+                && (in_array($ability, ['closeSettlement', 'registerRefund', 'registerDeposit', 'createExpenseReport'], true)
                     || ($subject->status !== RequisitionStatus::Draft && in_array($ability, ['update', 'delete'], true))
                     || ($ability === 'cancel' && ! $subject->acceptsCancellation()))
             ) {
