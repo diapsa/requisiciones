@@ -254,4 +254,14 @@ class VehicleInspection extends Model
     {
         return $this->hasMany(VehicleItemCheck::class);
     }
+
+    /**
+     * The photos of the vehicle taken when it left and when it came back.
+     *
+     * @return HasMany<VehicleInspectionShot, $this>
+     */
+    public function shots(): HasMany
+    {
+        return $this->hasMany(VehicleInspectionShot::class);
+    }
 }
