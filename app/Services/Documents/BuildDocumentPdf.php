@@ -6,9 +6,11 @@ use App\Enums\ApprovalDecision;
 use App\Enums\ApprovalStage;
 use App\Enums\DocumentType;
 use App\Enums\ExpenseReportStatus;
+use App\Enums\InspectionMoment;
 use App\Enums\InspectionResult;
 use App\Enums\RequisitionStatus;
 use App\Enums\VehicleCheckPoint;
+use App\Enums\VehicleShot;
 use App\Models\Approval;
 use App\Models\DocumentExport;
 use App\Models\EquipmentItem;
@@ -20,6 +22,7 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleInspection;
 use App\Models\VehicleInspectionItem;
+use App\Models\VehicleInspectionShot;
 use App\Models\VehicleItemCheck;
 use App\Services\ExpenseReports\CompareRequisitionBudget;
 use App\Services\Requisitions\CalculateRequisitionSettlement;
@@ -204,12 +207,12 @@ class BuildDocumentPdf
      * (docs/reglas-de-negocio.md#revisión-del-vehículo). A vehicle nobody has checked yet is listed as pending.
      * The photos are embedded, because Chrome cannot read the private disk.
      *
-     * @return list<array{vehicle: string, inspector: string|null, inspected_at: CarbonInterface|null, departure_km: int|null, fuel_level: string|null, destination_arrival_km: int|null, destination_departure_km: int|null, arrival_km: int|null, arrival_fuel_level: string|null, arrival_damage: string|null, arrival_photo: string|null, outbound_km: int|null, local_km: int|null, return_km: int|null, distance_km: int|null, notes: string|null, attention_count: int, points: list<array{label: string, group: string, is_carried: bool, result: InspectionResult, comment: string|null, photo: string|null}>, articles: list<array{name: string, departure: string|null, arrival: string|null, comment: string}>}>
+     * @return list<array{vehicle: string, inspector: string|null, inspected_at: CarbonInterface|null, departure_km: int|null, fuel_level: string|null, destination_arrival_km: int|null, destination_departure_km: int|null, arrival_km: int|null, arrival_fuel_level: string|null, arrival_damage: string|null, outbound_km: int|null, local_km: int|null, return_km: int|null, distance_km: int|null, notes: string|null, attention_count: int, points: list<array{label: string, group: string, is_carried: bool, result: InspectionResult, comment: string|null, photo: string|null}>, shots: list<array{label: string, departure: string|null, arrival: string|null}>, departure_damage_photos: list<string>, arrival_damage_photos: list<string>, articles: list<array{name: string, departure: string|null, arrival: string|null, comment: string}>}>
      */
     private function vehicleInspections(Requisition $requisition): array
     {
         $inspections = $requisition->vehicleInspections()
-            ->with(['vehicle:id,model,plate_number', 'inspector:id,name', 'items', 'itemChecks'])
+            ->with(['vehicle:id,model,plate_number', 'inspector:id,name', 'items', 'itemChecks', 'shots'])
             ->get()
             ->keyBy('vehicle_id');
 
@@ -234,7 +237,6 @@ class BuildDocumentPdf
                 'arrival_km' => $inspection?->arrival_km,
                 'arrival_fuel_level' => $inspection?->arrival_fuel_level?->label(),
                 'arrival_damage' => $inspection?->arrival_damage,
-                'arrival_photo' => $this->inspectionPhoto($inspection?->arrival_photo_path),
                 'outbound_km' => $inspection?->outboundKm(),
                 'local_km' => $inspection?->localKm(),
                 'return_km' => $inspection?->returnKm(),
@@ -242,6 +244,9 @@ class BuildDocumentPdf
                 'notes' => $inspection?->notes,
                 'attention_count' => $inspection === null || $inspection->isPending() ? 0 : $inspection->attentionCount(),
                 'points' => $inspection === null || $inspection->isPending() ? [] : $this->inspectionPoints($inspection),
+                'shots' => $inspection === null ? [] : $this->inspectionShots($inspection),
+                'departure_damage_photos' => $inspection === null ? [] : $this->damagePhotos($inspection, InspectionMoment::Departure),
+                'arrival_damage_photos' => $inspection === null ? [] : $this->damagePhotos($inspection, InspectionMoment::Arrival),
                 'articles' => array_values(($inspection === null ? collect() : $inspection->itemChecks)
                     ->map(fn (VehicleItemCheck $check): array => [
                         'name' => $check->name,
@@ -289,6 +294,53 @@ class BuildDocumentPdf
     /**
      * A photo of the inspection as a data URI, or null when there is none.
      */
+    /**
+     * The required shots that have a photo, in screen order, with the one taken when it left next to the one taken when
+     * it came back. An inspection filled in before the shots existed has none.
+     *
+     * @return list<array{label: string, departure: string|null, arrival: string|null}>
+     */
+    private function inspectionShots(VehicleInspection $inspection): array
+    {
+        $rows = [];
+
+        foreach (VehicleShot::required() as $shot) {
+            $photos = $inspection->shots->filter(fn (VehicleInspectionShot $photo): bool => $photo->shot === $shot);
+            $departure = $photos->first(fn (VehicleInspectionShot $photo): bool => $photo->moment === InspectionMoment::Departure);
+            $arrival = $photos->first(fn (VehicleInspectionShot $photo): bool => $photo->moment === InspectionMoment::Arrival);
+
+            if ($departure === null && $arrival === null) {
+                continue;
+            }
+
+            $rows[] = [
+                'label' => $shot->label(),
+                'departure' => $this->inspectionPhoto($departure?->path),
+                'arrival' => $this->inspectionPhoto($arrival?->path),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * The damage photos of one moment as data URIs, in the order they were taken.
+     *
+     * @return list<string>
+     */
+    private function damagePhotos(VehicleInspection $inspection, InspectionMoment $moment): array
+    {
+        $photos = [];
+
+        foreach ($inspection->shots->sortBy('id') as $photo) {
+            if ($photo->shot === VehicleShot::Damage && $photo->moment === $moment) {
+                $photos[] = $this->inspectionPhoto($photo->path);
+            }
+        }
+
+        return array_values(array_filter($photos));
+    }
+
     private function inspectionPhoto(?string $path): ?string
     {
         $disk = Storage::disk(SaveVehicleInspection::PhotoDisk);
