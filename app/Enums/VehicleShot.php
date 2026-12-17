@@ -80,7 +80,7 @@ enum VehicleShot: string
      */
     public static function required(): array
     {
-        return array_values(array_filter(self::cases(), fn (self $shot): bool => $shot !== self::Damage));
+        return [self::Front, self::Rear, self::RightSide, self::LeftSide, self::InstrumentPanel, self::Dashboard, self::Trunk, self::Engine];
     }
 
     /**

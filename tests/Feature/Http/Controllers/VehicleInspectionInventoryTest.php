@@ -43,6 +43,8 @@ class VehicleInspectionInventoryTest extends TestCase
     {
         parent::setUp();
 
+        Storage::fake('local');
+
         $this->seed(RolePermissionSeeder::class);
         $this->requester = User::factory()->create(['name' => 'Luis Peña'])->assignRole(Role::Requester);
         $vehicle = Vehicle::factory()->create();
@@ -233,7 +235,7 @@ class VehicleInspectionInventoryTest extends TestCase
 
         return $this->actingAs($this->requester)->put(
             route('requisitions.vehicle-inspections.update', [$this->requisition, $this->inspection]),
-            ['departure_km' => 45200, 'departure_fuel_level' => 'full', 'items' => $items, ...$payload],
+            ['departure_km' => 45200, 'departure_fuel_level' => 'full', 'items' => $items, 'shots' => $this->vehicleShots(), ...$payload],
         );
     }
 

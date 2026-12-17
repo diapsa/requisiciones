@@ -40,6 +40,8 @@ class VehicleInspectionControllerTest extends TestCase
     {
         parent::setUp();
 
+        Storage::fake('local');
+
         $this->seed(RolePermissionSeeder::class);
         $this->requester = User::factory()->create()->assignRole(Role::Requester);
         $this->inspector = User::factory()->create(['name' => 'Raúl Ortega'])->assignRole(Role::Requester);
@@ -932,7 +934,7 @@ class VehicleInspectionControllerTest extends TestCase
     }
 
     /**
-     * Every point found in good condition, with the given changes merged in.
+     * Every point found in good condition and every shot of the vehicle, with the given changes merged in.
      *
      * @param  array<string, mixed>  $overrides
      * @return array<string, mixed>
@@ -949,6 +951,6 @@ class VehicleInspectionControllerTest extends TestCase
         $itemOverrides = $overrides['items'] ?? [];
         unset($overrides['items']);
 
-        return ['departure_km' => 45200, 'departure_fuel_level' => 'three_quarters', ...$overrides, 'items' => array_replace($items, $itemOverrides)];
+        return ['departure_km' => 45200, 'departure_fuel_level' => 'three_quarters', 'shots' => $this->vehicleShots(), ...$overrides, 'items' => array_replace($items, $itemOverrides)];
     }
 }
