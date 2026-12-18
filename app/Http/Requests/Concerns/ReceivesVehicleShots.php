@@ -11,7 +11,7 @@ use Illuminate\Support\Arr;
 
 /**
  * The part of a form that takes the photos of the vehicle when it leaves or comes back: one per required shot and up to
- * six of damage (docs/reglas-de-negocio.md#revisión-del-vehículo).
+ * six of damage (docs/reglas-de-negocio.md#fotos-del-vehículo).
  */
 trait ReceivesVehicleShots
 {

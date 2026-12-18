@@ -13,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
- * The photos of the vehicle taken when it leaves or comes back (docs/reglas-de-negocio.md#revisión-del-vehículo).
+ * The photos of the vehicle taken when it leaves or comes back (docs/reglas-de-negocio.md#fotos-del-vehículo).
  * The files are stored before the transaction and deleted if it fails; the ones replaced or removed are deleted only
  * after it commits, so a failed save never loses a saved photo.
  */

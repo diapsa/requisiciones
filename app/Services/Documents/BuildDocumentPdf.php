@@ -292,9 +292,6 @@ class BuildDocumentPdf
     }
 
     /**
-     * A photo of the inspection as a data URI, or null when there is none.
-     */
-    /**
      * The required shots that have a photo, in screen order, with the one taken when it left next to the one taken when
      * it came back. An inspection filled in before the shots existed has none.
      *
@@ -341,6 +338,9 @@ class BuildDocumentPdf
         return array_values(array_filter($photos));
     }
 
+    /**
+     * A photo of the inspection as a data URI, or null when there is none.
+     */
     private function inspectionPhoto(?string $path): ?string
     {
         $disk = Storage::disk(SaveVehicleInspection::PhotoDisk);
