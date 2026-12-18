@@ -8,11 +8,13 @@ use App\Enums\DocumentExportStatus;
 use App\Enums\DocumentType;
 use App\Enums\EquipmentCondition;
 use App\Enums\FuelLevel;
+use App\Enums\InspectionMoment;
 use App\Enums\InspectionResult;
 use App\Enums\PaymentType;
 use App\Enums\RequisitionStatus;
 use App\Enums\VehicleCheckPoint;
 use App\Enums\VehicleItemStatus;
+use App\Enums\VehicleShot;
 use App\Jobs\GenerateDocumentPdf;
 use App\Models\DocumentExport;
 use App\Models\Equipment;
@@ -25,6 +27,7 @@ use App\Models\RequisitionItem;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleInspection;
+use App\Models\VehicleInspectionShot;
 use App\Models\VehicleItem;
 use App\Services\Documents\BuildDocumentPdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -114,8 +117,15 @@ class GenerateDocumentPdfTest extends TestCase
                 'arrival_km' => 45550,
                 'arrival_fuel_level' => FuelLevel::Quarter,
                 'arrival_damage' => 'Golpe en la defensa trasera',
-                'arrival_photo_path' => UploadedFile::fake()->image('defensa.jpg')->store("vehicle-inspections/{$requisition->id}", 'local'),
             ]);
+
+        foreach ([[InspectionMoment::Departure, VehicleShot::Front], [InspectionMoment::Arrival, VehicleShot::Front], [InspectionMoment::Departure, VehicleShot::Damage], [InspectionMoment::Arrival, VehicleShot::Damage]] as [$moment, $shot]) {
+            VehicleInspectionShot::factory()->for($inspection)->create([
+                'moment' => $moment,
+                'shot' => $shot,
+                'path' => UploadedFile::fake()->image("{$shot->value}.jpg")->store("vehicle-inspections/{$requisition->id}", 'local'),
+            ]);
+        }
         $inspection->items()->where('check_point', VehicleCheckPoint::Tires)->update([
             'result' => InspectionResult::NeedsAttention,
             'comment' => 'Llanta trasera baja',
@@ -156,7 +166,14 @@ class GenerateDocumentPdfTest extends TestCase
             '1/4',
             'Golpe en la defensa trasera',
             'data:image/jpeg;base64,',
+            'Fotos del vehículo',
+            '<th>Al salir</th>',
+            '<th>Al regresar</th>',
+            'Delantera',
+            'Daños al salir',
+            'Daños al regresar',
         ]);
+        Pdf::assertDontSee('Lateral izquierda');
     }
 
     public function test_the_requisition_pdf_says_when_the_vehicle_check_is_still_pending(): void

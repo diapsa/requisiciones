@@ -361,7 +361,7 @@ export function RequisitionVehicleInspectionsCard({
                     requisitionId={requisitionId}
                     vehicle={arrivalEntry.vehicle}
                     inspection={arrivalEntry.inspection}
-                    fuelLevels={options.fuelLevels}
+                    options={options}
                 />
             )}
         </Card>

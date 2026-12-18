@@ -39,16 +39,24 @@ import {
 } from 'lucide-react';
 import { Fragment, useId, useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
-import { show as arrivalPhoto } from '@/actions/App/Http/Controllers/VehicleArrivalPhotoController';
 import { show as photo } from '@/actions/App/Http/Controllers/VehicleInspectionPhotoController';
 import { update } from '@/actions/App/Http/Controllers/VehicleInspectionController';
-import { FileViewer } from '@/components/file-viewer';
 import InputError from '@/components/input-error';
 import {
     VehicleArticleChecks,
     VehicleArticlesSummary,
 } from '@/components/requisitions/vehicle-articles';
 import type { ArticleAnswers } from '@/components/requisitions/vehicle-articles';
+import {
+    countFiles,
+    DamagePhotoFields,
+    DamagePhotoList,
+    maxFilesPerSave,
+    PhotoThumbnail,
+    tooManyFilesMessage,
+    VehicleShotFields,
+    VehicleShotsSummary,
+} from '@/components/requisitions/vehicle-shots';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -322,7 +330,9 @@ function InspectionForm({
     const checkedCount =
         askedPoints.filter((point) => results[point.value] !== undefined)
             .length + checkedArticles.length;
-    const pendingCount = totalCount - checkedCount;
+    const [missingShotCount, setMissingShotCount] = useState(0);
+    const [tooManyFiles, setTooManyFiles] = useState<string | null>(null);
+    const pendingCount = totalCount - checkedCount + missingShotCount;
     const attentionCount =
         askedPoints.filter(
             (point) => results[point.value] === 'needs_attention',
@@ -358,6 +368,17 @@ function InspectionForm({
                 vehicleInspection: inspection.id,
             })}
             options={{ preserveScroll: true }}
+            onBefore={(visit) => {
+                const fileCount = countFiles(visit.data);
+
+                setTooManyFiles(
+                    fileCount > maxFilesPerSave
+                        ? tooManyFilesMessage(fileCount)
+                        : null,
+                );
+
+                return fileCount <= maxFilesPerSave;
+            }}
             onSuccess={onSaved}
             className="flex min-h-0 flex-1 flex-col"
         >
@@ -458,6 +479,30 @@ function InspectionForm({
                                     error={errors.departure_fuel_level}
                                 />
                             </section>
+
+                            <div className="grid gap-4 rounded-2xl border bg-card p-4 shadow-xs">
+                                <VehicleShotFields
+                                    requisitionId={requisitionId}
+                                    inspection={inspection}
+                                    moment="departure"
+                                    options={options.shots}
+                                    requiresShots={
+                                        inspection.inspected_at === null
+                                    }
+                                    errors={errors}
+                                    disabled={processing}
+                                    onMissingCountChange={setMissingShotCount}
+                                />
+                                <DamagePhotoFields
+                                    requisitionId={requisitionId}
+                                    inspection={inspection}
+                                    moment="departure"
+                                    max={options.maxDamagePhotos}
+                                    label="Daños que ya tiene, si los hay"
+                                    errors={errors}
+                                    disabled={processing}
+                                />
+                            </div>
 
                             {pendingConditionCount > 0 && (
                                 <button
@@ -611,6 +656,15 @@ function InspectionForm({
                     </div>
 
                     <div className="shrink-0 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
+                        {tooManyFiles && (
+                            <p
+                                role="alert"
+                                className="mb-3 flex gap-2 text-sm text-destructive"
+                            >
+                                <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+                                {tooManyFiles}
+                            </p>
+                        )}
                         {progress && (
                             <div
                                 role="progressbar"
@@ -1097,6 +1151,7 @@ export function PhotoField({
         dropAreaProps,
     } = useFileInput(photoFiles, {
         disabled,
+        shrink: true,
         onFile: () => setRemovesPhoto(false),
     });
     const inputId = useId();
@@ -1255,6 +1310,12 @@ function InspectionSummary({
                         requisitionId={requisitionId}
                         inspection={inspection}
                         options={options}
+                    />
+
+                    <VehicleShotsSummary
+                        requisitionId={requisitionId}
+                        inspection={inspection}
+                        options={options.shots}
                     />
 
                     {attentionPoints.length > 0 && (
@@ -1416,7 +1477,7 @@ export function TripReadings({
 }
 
 /**
- * The damage the vehicle came back with and its photo. An arrival recorded before the fuel and the damage were asked
+ * The damage the vehicle came back with and its photos. An arrival recorded before the fuel and the damage were asked
  * says nothing about it.
  */
 function ArrivalDamage({
@@ -1426,6 +1487,10 @@ function ArrivalDamage({
     requisitionId: number;
     inspection: VehicleInspectionDetail;
 }) {
+    const photos = inspection.shots.filter(
+        (shot) => shot.moment === 'arrival' && shot.shot === 'damage',
+    );
+
     if (inspection.arrival_damage === null) {
         return inspection.arrival_fuel_level === null ? null : (
             <p className="flex items-center gap-2 px-1 text-sm text-emerald-700 dark:text-emerald-400">
@@ -1438,21 +1503,21 @@ function ArrivalDamage({
     return (
         <div className="flex items-start gap-3 rounded-xl border border-amber-500/60 bg-amber-500/10 px-3 py-2.5">
             <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-            <div className="grid min-w-0 flex-1 gap-0.5 text-sm">
-                <p className="font-medium">Regresó con un daño</p>
-                <p className="wrap-anywhere whitespace-pre-line text-muted-foreground">
-                    {inspection.arrival_damage}
-                </p>
+            <div className="grid min-w-0 flex-1 gap-2 text-sm">
+                <div className="grid gap-0.5">
+                    <p className="font-medium">Regresó con un daño</p>
+                    <p className="wrap-anywhere whitespace-pre-line text-muted-foreground">
+                        {inspection.arrival_damage}
+                    </p>
+                </div>
+                {photos.length > 0 && (
+                    <DamagePhotoList
+                        requisitionId={requisitionId}
+                        inspectionId={inspection.id}
+                        photos={photos}
+                    />
+                )}
             </div>
-            {inspection.has_arrival_photo && (
-                <PhotoThumbnail
-                    url={arrivalPhoto.url({
-                        requisition: requisitionId,
-                        vehicleInspection: inspection.id,
-                    })}
-                    label="daño al regresar"
-                />
-            )}
         </div>
     );
 }
@@ -1541,26 +1606,5 @@ function SummaryGroup({
                 })}
             </ol>
         </section>
-    );
-}
-
-/**
- * A small photo that opens complete over the page.
- */
-function PhotoThumbnail({ url, label }: { url: string; label: string }) {
-    return (
-        <FileViewer url={url} title={`Foto de ${label}`} type="image/*">
-            <button
-                type="button"
-                className="ml-auto size-16 shrink-0 cursor-zoom-in overflow-hidden rounded-xl border bg-muted outline-none focus-visible:ring-[3px] focus-visible:ring-ring/70"
-            >
-                <img
-                    src={url}
-                    alt={`Foto de ${label}`}
-                    loading="lazy"
-                    className="size-full object-cover"
-                />
-            </button>
-        </FileViewer>
     );
 }

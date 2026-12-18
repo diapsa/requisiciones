@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent as ReactDragEvent } from 'react';
-import { acceptAttribute, fileProblem } from '@/lib/files';
+import { acceptAttribute, fileProblem, shrinkPhoto } from '@/lib/files';
 import type { AcceptedFiles } from '@/lib/files';
 
 type SelectedFile = {
@@ -26,13 +26,19 @@ function putFile(input: HTMLInputElement, file: File | undefined): void {
 /**
  * A file input that also takes the file dragged over its area, checks it and keeps a preview. The file stays in the
  * input, so the form sends it like any other field. A file that cannot be uploaded never replaces the chosen one.
+ * With shrink, a photo is made smaller in the browser before it is uploaded, and its weight is checked after that.
  */
 export function useFileInput(
     accepted: AcceptedFiles,
     {
         disabled,
         onFile,
-    }: { disabled: boolean; onFile?: (file: File | undefined) => void },
+        shrink = false,
+    }: {
+        disabled: boolean;
+        onFile?: (file: File | undefined) => void;
+        shrink?: boolean;
+    },
 ) {
     const inputRef = useRef<HTMLInputElement>(null);
     const [selected, setSelected] = useState<SelectedFile | null>(null);
@@ -97,13 +103,22 @@ export function useFileInput(
             accept: acceptAttribute(accepted),
             disabled,
             onChange: (event: ChangeEvent<HTMLInputElement>) => {
-                const file = event.target.files?.[0];
-                const foundProblem = file ? fileProblem(file, accepted) : null;
+                const input = event.target;
+                const file = input.files?.[0];
+                const previousFile = selected?.file;
+                const foundProblem = file
+                    ? fileProblem(
+                          file,
+                          shrink
+                              ? { ...accepted, maxMegabytes: Infinity }
+                              : accepted,
+                      )
+                    : null;
 
                 setProblem(foundProblem);
 
                 if (foundProblem) {
-                    putFile(event.target, selected?.file);
+                    putFile(input, previousFile);
 
                     return;
                 }
@@ -112,6 +127,43 @@ export function useFileInput(
                     file ? { file, url: URL.createObjectURL(file) } : null,
                 );
                 onFile?.(file);
+
+                if (!file || !shrink) {
+                    return;
+                }
+
+                void shrinkPhoto(file).then((smaller) => {
+                    /* Another photo was chosen meanwhile. */
+                    if (input.files?.[0] !== file) {
+                        return;
+                    }
+
+                    const sizeProblem = fileProblem(smaller, accepted);
+
+                    if (sizeProblem) {
+                        setProblem(sizeProblem);
+                        putFile(input, previousFile);
+                        setSelected(
+                            previousFile
+                                ? {
+                                      file: previousFile,
+                                      url: URL.createObjectURL(previousFile),
+                                  }
+                                : null,
+                        );
+                        onFile?.(previousFile);
+
+                        return;
+                    }
+
+                    if (smaller !== file) {
+                        putFile(input, smaller);
+                        setSelected({
+                            file: smaller,
+                            url: URL.createObjectURL(smaller),
+                        });
+                    }
+                });
             },
         },
         dropAreaProps: {

@@ -366,7 +366,6 @@ export type VehicleInspectionDetail = {
     arrival_fuel_level: FuelLevel | null;
     /** The damage it came back with; null when there is none or the arrival is not recorded yet. */
     arrival_damage: string | null;
-    has_arrival_photo: boolean;
     /** Each part of the trip and the whole of it; null until the two readings it needs are recorded. */
     outbound_km: number | null;
     local_km: number | null;
@@ -376,6 +375,20 @@ export type VehicleInspectionDetail = {
     attention_count: number;
     items: VehicleInspectionItem[];
     articles: VehicleInspectionArticle[];
+    /** The photos of the vehicle, departure first, each moment in screen order and its damage photos last. */
+    shots: VehicleInspectionShot[];
+};
+
+export type InspectionMoment = 'departure' | 'arrival';
+
+/**
+ * A photo of the vehicle taken when it left or came back: one of the required shots or a damage photo.
+ */
+export type VehicleInspectionShot = {
+    id: number;
+    moment: InspectionMoment;
+    /** front, rear… or damage. */
+    shot: string;
 };
 
 /**
@@ -400,6 +413,9 @@ export type VehicleInspectionOptions = {
     /** The same results worded for documents and equipment: Sí, No, No aplica. */
     carriedResults: { value: InspectionResult; label: string }[];
     fuelLevels: { value: FuelLevel; label: string }[];
+    /** The photos asked for when the vehicle leaves and when it comes back, in screen order. */
+    shots: { value: string; label: string; hint: string }[];
+    maxDamagePhotos: number;
     /** Active users the requester can make responsible; empty for whoever cannot assign. */
     inspectors: NamedOption[];
 };

@@ -49,6 +49,7 @@ erDiagram
     vehicle_inspections ||--|{ vehicle_inspection_items : "contains"
     vehicles ||--o{ vehicle_items : "carries"
     vehicle_inspections ||--o{ vehicle_item_checks : "checks"
+    vehicle_inspections ||--o{ vehicle_inspection_shots : "photographed in"
     vehicle_items ||--o{ vehicle_item_checks : "checked in"
     vehicles ||--o{ vehicle_item_events : "logs"
     vehicle_items ||--o{ vehicle_item_events : "logs"
@@ -243,7 +244,6 @@ erDiagram
         int arrival_km
         varchar arrival_fuel_level
         text arrival_damage
-        varchar arrival_photo_path
         text notes
         timestamp inspected_at
         timestamp arrived_at
@@ -255,6 +255,13 @@ erDiagram
         varchar result
         text comment
         varchar photo_path
+    }
+    vehicle_inspection_shots {
+        bigint id PK
+        bigint vehicle_inspection_id FK
+        varchar moment
+        varchar shot
+        varchar path
     }
     vehicle_items {
         bigint id PK
@@ -611,8 +618,7 @@ Revisión del vehículo antes de un viaje en auto: una por cada vehículo que us
 | destination_departure_km | int unsigned, nulo                 | Kilometraje al salir del destino para regresar                                                   |        |
 | arrival_km               | int unsigned, nulo                 | Kilometraje al volver al punto de partida                                                        |        |
 | arrival_fuel_level       | varchar(20), nulo                  | Combustible al regresar, con los mismos valores; obligatorio al registrar el regreso             |        |
-| arrival_damage           | text, nulo                         | Daño con el que regresó; vacío = sin daños                                                       |        |
-| arrival_photo_path       | varchar(255), nulo                 | Foto opcional del daño (JPG, PNG o WEBP de hasta 10 MB), en el disco privado                     |        |
+| arrival_damage           | text, nulo                         | Daño con el que regresó; vacío = sin daños. Sus fotos están en `vehicle_inspection_shots`        |        |
 | notes                    | text, nulo                         | Observaciones generales                                                                          |        |
 | inspected_at             | timestamp, nulo                    | Cuándo la guardó el responsable por última vez; vacío = pendiente                                |        |
 | arrived_at               | timestamp, nulo                    | Cuándo se registró el regreso                                                                    |        |
@@ -711,6 +717,32 @@ Los puntos son un enum y no un catálogo: la lista es fija y viene de la políti
 | Eléctrico y confort | `wipers`                | Limpiaparabrisas y líquido limpiaparabrisas          |
 | Eléctrico y confort | `air_conditioning`      | Aire acondicionado y climatización                   |
 | Ruta                | `planned_route`         | Ruta planeada                                        |
+
+### vehicle_inspection_shots
+
+Fotos del vehículo de cada revisión, al salir y al regresar (ver [reglas](reglas-de-negocio.md#fotos-del-vehículo)): una por toma en cada momento y hasta 6 de daños por momento. Se borran con la revisión. Índice en `(vehicle_inspection_id, moment, shot)`.
+
+| Campo                 | Tipo                                      | Descripción                                                                             |
+| --------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------- |
+| id                    | bigint unsigned, PK                       |                                                                                         |
+| vehicle_inspection_id | bigint unsigned, FK → vehicle_inspections | Revisión                                                                                |
+| moment                | varchar(20)                               | `departure` (al salir) o `arrival` (al regresar) (enum `InspectionMoment`)              |
+| shot                  | varchar(30)                               | Toma, del enum `VehicleShot`: una de las 8 obligatorias o `damage`, que puede repetirse |
+| path                  | varchar(255)                              | Foto (JPG, PNG o WEBP de hasta 10 MB), en el disco privado                              |
+| created_at            | timestamp                                 |                                                                                         |
+| updated_at            | timestamp                                 |                                                                                         |
+
+| `shot`             | En pantalla                |
+| ------------------ | -------------------------- |
+| `front`            | Delantera                  |
+| `rear`             | Posterior                  |
+| `right_side`       | Lateral derecha            |
+| `left_side`        | Lateral izquierda          |
+| `instrument_panel` | Panel (vehículo encendido) |
+| `dashboard`        | Tablero                    |
+| `trunk`            | Cajuela                    |
+| `engine`           | Motor                      |
+| `damage`           | Daño                       |
 
 ### vehicle_items
 
@@ -893,6 +925,7 @@ No se guardan; el sistema los calcula al mostrarlos.
 | PDF de requisición, comprobación o reporte | `document_exports`         |
 | Revisión del vehículo                      | `vehicle_inspections`      |
 | Punto de la revisión del vehículo          | `vehicle_inspection_items` |
+| Foto del vehículo (toma o daño)            | `vehicle_inspection_shots` |
 | Artículo del vehículo                      | `vehicle_items`            |
 | Revisión de un artículo del vehículo       | `vehicle_item_checks`      |
 | Equipo                                     | `equipment`                |
