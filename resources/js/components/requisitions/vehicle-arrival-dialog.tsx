@@ -8,16 +8,21 @@ import {
     TriangleAlert,
 } from 'lucide-react';
 import { useState } from 'react';
-import { show as arrivalPhoto } from '@/actions/App/Http/Controllers/VehicleArrivalPhotoController';
 import { update as recordArrival } from '@/actions/App/Http/Controllers/VehicleInspectionArrivalController';
 import InputError from '@/components/input-error';
 import { VehicleArticleChecks } from '@/components/requisitions/vehicle-articles';
 import type { ArticleAnswers } from '@/components/requisitions/vehicle-articles';
 import {
+    countFiles,
+    DamagePhotoFields,
+    maxFilesPerSave,
+    tooManyFilesMessage,
+    VehicleShotFields,
+} from '@/components/requisitions/vehicle-shots';
+import {
     formatKm,
     FuelLevelPicker,
     OdometerInput,
-    PhotoField,
     textareaClassName,
     vehicleName,
 } from '@/components/requisitions/vehicle-inspection-dialog';
@@ -48,15 +53,19 @@ export function VehicleArrivalDialog({
     requisitionId,
     vehicle,
     inspection,
-    fuelLevels,
+    options,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     requisitionId: number;
     vehicle: RequisitionVehicleInspection['vehicle'];
     inspection: VehicleInspectionDetail;
-    fuelLevels: VehicleInspectionOptions['fuelLevels'];
+    options: VehicleInspectionOptions;
 }) {
+    /* The kilometers come back with every arrival; the fuel was asked later, so an old arrival has none. */
+    const isFirstArrival = inspection.arrival_km === null;
+    const [missingShotCount, setMissingShotCount] = useState(0);
+    const [tooManyFiles, setTooManyFiles] = useState<string | null>(null);
     const [arrivalKm, setArrivalKm] = useState<number | null>(
         inspection.arrival_km,
     );
@@ -107,6 +116,17 @@ export function VehicleArrivalDialog({
                         vehicleInspection: inspection.id,
                     })}
                     options={{ preserveScroll: true }}
+                    onBefore={(visit) => {
+                        const fileCount = countFiles(visit.data);
+
+                        setTooManyFiles(
+                            fileCount > maxFilesPerSave
+                                ? tooManyFilesMessage(fileCount)
+                                : null,
+                        );
+
+                        return fileCount <= maxFilesPerSave;
+                    }}
                     onSuccess={() => onOpenChange(false)}
                 >
                     {({ processing, errors }) => (
@@ -149,14 +169,25 @@ export function VehicleArrivalDialog({
                                 <FuelLevelPicker
                                     name="arrival_fuel_level"
                                     label="Combustible al regresar"
-                                    levels={fuelLevels}
+                                    levels={options.fuelLevels}
                                     defaultValue={inspection.arrival_fuel_level}
                                     disabled={processing}
                                     error={errors.arrival_fuel_level}
                                 />
+                                <VehicleShotFields
+                                    requisitionId={requisitionId}
+                                    inspection={inspection}
+                                    moment="arrival"
+                                    options={options.shots}
+                                    requiresShots={isFirstArrival}
+                                    errors={errors}
+                                    disabled={processing}
+                                    onMissingCountChange={setMissingShotCount}
+                                />
                                 <DamageFields
                                     requisitionId={requisitionId}
                                     inspection={inspection}
+                                    maxDamagePhotos={options.maxDamagePhotos}
                                     errors={errors}
                                     disabled={processing}
                                 />
@@ -206,6 +237,15 @@ export function VehicleArrivalDialog({
                                 <InputError message={errors.requisition} />
                             </div>
 
+                            {tooManyFiles && (
+                                <p
+                                    role="alert"
+                                    className="flex gap-2 border-t px-6 pt-3 text-sm text-destructive"
+                                >
+                                    <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+                                    {tooManyFiles}
+                                </p>
+                            )}
                             <div className="flex flex-col-reverse gap-3 border-t bg-muted/40 px-6 py-4 sm:flex-row sm:justify-end">
                                 <DialogClose asChild>
                                     <Button
@@ -218,7 +258,9 @@ export function VehicleArrivalDialog({
                                 </DialogClose>
                                 <Button type="submit" disabled={processing}>
                                     {processing ? <Spinner /> : <Flag />}
-                                    Guardar regreso
+                                    {missingShotCount > 0
+                                        ? `Guardar regreso · faltan ${missingShotCount} fotos`
+                                        : 'Guardar regreso'}
                                 </Button>
                             </div>
                         </>
@@ -245,17 +287,19 @@ const damageAnswers = [
 ];
 
 /**
- * Whether it came back with any damage and, only then, what happened and a photo. Nothing is chosen the first time, so
- * nobody says "No" without looking.
+ * Whether it came back with any damage and, only then, what happened and its photos. Nothing is chosen the first time,
+ * so nobody says "No" without looking.
  */
 function DamageFields({
     requisitionId,
     inspection,
+    maxDamagePhotos,
     errors,
     disabled,
 }: {
     requisitionId: number;
     inspection: VehicleInspectionDetail;
+    maxDamagePhotos: number;
     errors: Record<string, string>;
     disabled: boolean;
 }) {
@@ -326,19 +370,13 @@ function DamageFields({
                         />
                         <InputError message={errors.arrival_damage} />
                     </div>
-                    <PhotoField
-                        name="arrival_photo"
-                        removeName="remove_arrival_photo"
-                        label="daño al regresar"
-                        savedPhotoUrl={
-                            inspection.has_arrival_photo
-                                ? arrivalPhoto.url({
-                                      requisition: requisitionId,
-                                      vehicleInspection: inspection.id,
-                                  })
-                                : null
-                        }
-                        error={errors.arrival_photo}
+                    <DamagePhotoFields
+                        requisitionId={requisitionId}
+                        inspection={inspection}
+                        moment="arrival"
+                        max={maxDamagePhotos}
+                        label="Fotos del daño"
+                        errors={errors}
                         disabled={disabled}
                     />
                 </>
