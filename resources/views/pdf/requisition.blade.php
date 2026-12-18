@@ -256,7 +256,48 @@
                         <dd>{{ $inspection['notes'] }}</dd>
                     </dl>
                 @endif
-                @php($photos = array_values(array_filter([...$inspection['points'], ['label' => 'Daño al regresar', 'photo' => $inspection['arrival_photo']]], fn (array $point): bool => $point['photo'] !== null)))
+                @if ($inspection['shots'] !== [])
+                    <table class="checklist shots" style="margin-top: 8px;">
+                        <thead>
+                            <tr>
+                                <th style="width: 16%;">Fotos del vehículo</th>
+                                <th>Al salir</th>
+                                <th>Al regresar</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($inspection['shots'] as $shot)
+                                <tr>
+                                    <td>{{ $shot['label'] }}</td>
+                                    <td class="shot">
+                                        @if ($shot['departure'])
+                                            <img src="{{ $shot['departure'] }}" alt="{{ $shot['label'] }} al salir">
+                                        @endif
+                                    </td>
+                                    <td class="shot">
+                                        @if ($shot['arrival'])
+                                            <img src="{{ $shot['arrival'] }}" alt="{{ $shot['label'] }} al regresar">
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                @endif
+                @foreach (['Daños al salir' => $inspection['departure_damage_photos'], 'Daños al regresar' => $inspection['arrival_damage_photos']] as $title => $damagePhotos)
+                    @if ($damagePhotos !== [])
+                        <h4 class="photos-title">{{ $title }}</h4>
+                        <div class="photos">
+                            @foreach ($damagePhotos as $index => $damagePhoto)
+                                <figure>
+                                    <img src="{{ $damagePhoto }}" alt="{{ $title }} {{ $index + 1 }}">
+                                    <figcaption>Daño {{ $index + 1 }}</figcaption>
+                                </figure>
+                            @endforeach
+                        </div>
+                    @endif
+                @endforeach
+                @php($photos = array_values(array_filter($inspection['points'], fn (array $point): bool => $point['photo'] !== null)))
                 @if ($photos !== [])
                     <div class="photos">
                         @foreach ($photos as $point)

@@ -3,15 +3,18 @@
 namespace Tests\Feature\Http\Controllers;
 
 use App\Enums\FuelLevel;
+use App\Enums\InspectionMoment;
 use App\Enums\InspectionResult;
 use App\Enums\RequisitionStatus;
 use App\Enums\Role;
 use App\Enums\VehicleCheckPoint;
+use App\Enums\VehicleShot;
 use App\Models\Requisition;
 use App\Models\RequisitionItem;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleInspection;
+use App\Models\VehicleInspectionShot;
 use App\Notifications\VehicleInspectionAssigned;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -39,6 +42,8 @@ class VehicleInspectionControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        Storage::fake('local');
 
         $this->seed(RolePermissionSeeder::class);
         $this->requester = User::factory()->create()->assignRole(Role::Requester);
@@ -717,7 +722,7 @@ class VehicleInspectionControllerTest extends TestCase
         $this->assertNull($filled->refresh()->destination_arrival_km);
     }
 
-    public function test_the_damage_the_vehicle_came_back_with_is_recorded_with_a_photo_and_whoever_authorizes_sees_it(): void
+    public function test_the_damage_the_vehicle_came_back_with_is_recorded_with_its_photos_and_whoever_authorizes_sees_it(): void
     {
         Storage::fake('local');
         $requisition = $this->tripByCar(['status' => RequisitionStatus::Submitted]);
@@ -727,7 +732,7 @@ class VehicleInspectionControllerTest extends TestCase
             ->put(route('requisitions.vehicle-inspections.arrival.update', [$requisition, $inspection]), $this->arrivalPayload([
                 'has_damage' => '1',
                 'arrival_damage' => ' Golpe en la defensa trasera ',
-                'arrival_photo' => UploadedFile::fake()->image('defensa.jpg'),
+                'damage_photos' => [UploadedFile::fake()->image('defensa.jpg'), UploadedFile::fake()->image('faro.jpg')],
             ]))
             ->assertSessionHasNoErrors()
             ->assertInertiaFlash('toast.type', 'warning')
@@ -735,26 +740,16 @@ class VehicleInspectionControllerTest extends TestCase
 
         $inspection->refresh();
         $this->assertSame('Golpe en la defensa trasera', $inspection->arrival_damage);
-        $this->assertNotNull($inspection->arrival_photo_path);
-        Storage::disk('local')->assertExists($inspection->arrival_photo_path);
+        $damagePhotos = $inspection->shots()->where('moment', InspectionMoment::Arrival)->where('shot', VehicleShot::Damage)->get();
+        $this->assertCount(2, $damagePhotos);
+        $damagePhotos->each(fn (VehicleInspectionShot $photo) => Storage::disk('local')->assertExists($photo->path));
 
         $this->actingAs($this->coordinator)
             ->get(route('requisitions.show', $requisition))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('vehicleInspections.0.inspection.arrival_fuel_level', 'half')
                 ->where('vehicleInspections.0.inspection.arrival_damage', 'Golpe en la defensa trasera')
-                ->where('vehicleInspections.0.inspection.has_arrival_photo', true)
             );
-
-        $photoRoute = route('requisitions.vehicle-inspections.arrival.photo', [$requisition, $inspection]);
-
-        $this->get($photoRoute)
-            ->assertOk()
-            ->assertHeader('content-disposition', "inline; filename=regreso-{$requisition->number}.jpg");
-
-        $this->actingAs(User::factory()->create()->assignRole(Role::Requester))
-            ->get($photoRoute)
-            ->assertForbidden();
     }
 
     /**
@@ -766,17 +761,25 @@ class VehicleInspectionControllerTest extends TestCase
         Storage::fake('local');
         $requisition = $this->tripByCar();
         $inspection = $this->inspection($requisition, filled: true);
-        $savedPhoto = (string) UploadedFile::fake()->image('defensa.jpg')->store("vehicle-inspections/{$requisition->id}", 'local');
-        $inspection->update(['arrival_km' => 45550, 'arrival_fuel_level' => FuelLevel::Half, 'arrival_damage' => 'Golpe', 'arrival_photo_path' => $savedPhoto]);
+        $inspection->update(['arrival_km' => 45550, 'arrival_fuel_level' => FuelLevel::Half, 'arrival_damage' => 'Golpe', 'arrived_at' => now()]);
+        $savedPhoto = VehicleInspectionShot::factory()->for($inspection)->create([
+            'moment' => InspectionMoment::Arrival,
+            'shot' => VehicleShot::Damage,
+            'path' => UploadedFile::fake()->image('defensa.jpg')->store("vehicle-inspections/{$requisition->id}", 'local'),
+        ]);
+
+        if (isset($correction['remove_damage_photos'])) {
+            $correction['remove_damage_photos'] = [$savedPhoto->id];
+        }
 
         $this->actingAs($this->inspector)
-            ->put(route('requisitions.vehicle-inspections.arrival.update', [$requisition, $inspection]), $this->arrivalPayload($correction))
+            ->put(route('requisitions.vehicle-inspections.arrival.update', [$requisition, $inspection]), $this->arrivalPayload(['shots' => [], ...$correction]))
             ->assertSessionHasNoErrors();
 
-        $inspection->refresh();
-        $this->assertSame($damage, $inspection->arrival_damage);
-        $this->assertSame($keepsPhoto, $inspection->arrival_photo_path === $savedPhoto);
-        $this->assertSame(array_filter([$inspection->arrival_photo_path]), Storage::disk('local')->allFiles());
+        $photos = $inspection->shots()->where('moment', InspectionMoment::Arrival)->where('shot', VehicleShot::Damage)->get();
+        $this->assertSame($damage, $inspection->refresh()->arrival_damage);
+        $this->assertSame($keepsPhoto, $photos->contains('id', $savedPhoto->id));
+        $this->assertEqualsCanonicalizing($photos->pluck('path')->all(), Storage::disk('local')->allFiles());
         $this->assertCount($photoCount, Storage::disk('local')->allFiles());
     }
 
@@ -787,9 +790,10 @@ class VehicleInspectionControllerTest extends TestCase
     {
         return [
             'only the description' => [['has_damage' => '1', 'arrival_damage' => 'Rayón'], 'Rayón', true, 1],
-            'another photo' => [['has_damage' => '1', 'arrival_damage' => 'Golpe', 'arrival_photo' => UploadedFile::fake()->image('otra.jpg')], 'Golpe', false, 1],
-            'without the photo' => [['has_damage' => '1', 'arrival_damage' => 'Golpe', 'remove_arrival_photo' => '1'], 'Golpe', false, 0],
-            'no damage after all' => [['has_damage' => '0', 'arrival_damage' => 'Golpe', 'arrival_photo' => UploadedFile::fake()->image('otra.jpg')], null, false, 0],
+            'another photo' => [['has_damage' => '1', 'arrival_damage' => 'Golpe', 'damage_photos' => [UploadedFile::fake()->image('otra.jpg')], 'remove_damage_photos' => ['saved']], 'Golpe', false, 1],
+            'one more photo' => [['has_damage' => '1', 'arrival_damage' => 'Golpe', 'damage_photos' => [UploadedFile::fake()->image('otra.jpg')]], 'Golpe', true, 2],
+            'without the photo' => [['has_damage' => '1', 'arrival_damage' => 'Golpe', 'remove_damage_photos' => ['saved']], 'Golpe', false, 0],
+            'no damage after all' => [['has_damage' => '0', 'arrival_damage' => 'Golpe', 'damage_photos' => [UploadedFile::fake()->image('otra.jpg')]], null, false, 0],
         ];
     }
 
@@ -821,7 +825,8 @@ class VehicleInspectionControllerTest extends TestCase
             'unknown fuel level' => [['arrival_fuel_level' => 'empty'], 'arrival_fuel_level', 'Elige un nivel de combustible de la lista.'],
             'damage not answered' => [['has_damage' => ''], 'has_damage', 'Marca si el vehículo regresó con algún daño.'],
             'damage without a description' => [['has_damage' => '1', 'arrival_damage' => '  '], 'arrival_damage', 'Describe el daño.'],
-            'photo that is not an image' => [['has_damage' => '1', 'arrival_damage' => 'Golpe', 'arrival_photo' => UploadedFile::fake()->create('golpe.pdf', 50, 'application/pdf')], 'arrival_photo', 'La foto debe ser JPG, PNG o WEBP.'],
+            'photo that is not an image' => [['has_damage' => '1', 'arrival_damage' => 'Golpe', 'damage_photos' => [UploadedFile::fake()->create('golpe.pdf', 50, 'application/pdf')]], 'damage_photos.0', 'Las fotos del daño deben ser JPG, PNG o WEBP.'],
+            'a shot that is not an image' => [['shots' => ['front' => UploadedFile::fake()->create('frente.pdf', 50, 'application/pdf')]], 'shots.front', 'La foto debe ser JPG, PNG o WEBP.'],
         ];
     }
 
@@ -921,18 +926,18 @@ class VehicleInspectionControllerTest extends TestCase
     }
 
     /**
-     * The vehicle back after 350 km with half a tank and no damage, with the given changes merged in.
+     * The vehicle back after 350 km with half a tank, no damage and every shot, with the given changes merged in.
      *
      * @param  array<string, mixed>  $overrides
      * @return array<string, mixed>
      */
     private function arrivalPayload(array $overrides = []): array
     {
-        return ['arrival_km' => 45550, 'arrival_fuel_level' => 'half', 'has_damage' => '0', ...$overrides];
+        return ['arrival_km' => 45550, 'arrival_fuel_level' => 'half', 'has_damage' => '0', 'shots' => $this->vehicleShots(), ...$overrides];
     }
 
     /**
-     * Every point found in good condition, with the given changes merged in.
+     * Every point found in good condition and every shot of the vehicle, with the given changes merged in.
      *
      * @param  array<string, mixed>  $overrides
      * @return array<string, mixed>
@@ -949,6 +954,6 @@ class VehicleInspectionControllerTest extends TestCase
         $itemOverrides = $overrides['items'] ?? [];
         unset($overrides['items']);
 
-        return ['departure_km' => 45200, 'departure_fuel_level' => 'three_quarters', ...$overrides, 'items' => array_replace($items, $itemOverrides)];
+        return ['departure_km' => 45200, 'departure_fuel_level' => 'three_quarters', 'shots' => $this->vehicleShots(), ...$overrides, 'items' => array_replace($items, $itemOverrides)];
     }
 }

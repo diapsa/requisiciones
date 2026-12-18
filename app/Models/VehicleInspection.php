@@ -31,12 +31,11 @@ use Illuminate\Validation\ValidationException;
  * @property int|null $arrival_km What the odometer read back where it left from
  * @property FuelLevel|null $arrival_fuel_level
  * @property string|null $arrival_damage What the vehicle came back with; null when it came back without damage
- * @property string|null $arrival_photo_path
  * @property string|null $notes
  * @property CarbonImmutable|null $inspected_at
  * @property CarbonImmutable|null $arrived_at
  */
-#[Fillable(['requisition_id', 'vehicle_id', 'inspector_id', 'assigned_by', 'departure_km', 'departure_fuel_level', 'destination_arrival_km', 'destination_departure_km', 'arrival_km', 'arrival_fuel_level', 'arrival_damage', 'arrival_photo_path', 'notes', 'inspected_at', 'arrived_at'])]
+#[Fillable(['requisition_id', 'vehicle_id', 'inspector_id', 'assigned_by', 'departure_km', 'departure_fuel_level', 'destination_arrival_km', 'destination_departure_km', 'arrival_km', 'arrival_fuel_level', 'arrival_damage', 'notes', 'inspected_at', 'arrived_at'])]
 class VehicleInspection extends Model
 {
     /** @use HasFactory<VehicleInspectionFactory> */
@@ -253,5 +252,15 @@ class VehicleInspection extends Model
     public function itemChecks(): HasMany
     {
         return $this->hasMany(VehicleItemCheck::class);
+    }
+
+    /**
+     * The photos of the vehicle taken when it left and when it came back.
+     *
+     * @return HasMany<VehicleInspectionShot, $this>
+     */
+    public function shots(): HasMany
+    {
+        return $this->hasMany(VehicleInspectionShot::class);
     }
 }

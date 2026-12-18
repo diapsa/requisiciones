@@ -3,6 +3,7 @@
 namespace App\Services\VehicleInspections;
 
 use App\Enums\FuelLevel;
+use App\Enums\InspectionMoment;
 use App\Enums\VehicleItemStatus;
 use App\Models\Requisition;
 use App\Models\User;
@@ -10,30 +11,29 @@ use App\Models\VehicleInspection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class RecordVehicleArrival
 {
-    public function __construct(private CheckVehicleItems $checkVehicleItems) {}
+    public function __construct(private CheckVehicleItems $checkVehicleItems, private SaveInspectionShots $saveShots) {}
 
     /**
      * Save how the vehicle comes back: the odometer, from which the distance driven is calculated, the fuel, any
-     * damage with its photo and what it carries (docs/reglas-de-negocio.md#revisión-del-vehículo). Recording it again corrects it, and a
-     * photo that is replaced or removed is deleted.
+     * damage, what it carries and its photos (docs/reglas-de-negocio.md#revisión-del-vehículo). Recording it again
+     * corrects it; without damage, the damage photos of the return are deleted.
      *
      * @param  array{arrival_km: int, arrival_fuel_level: FuelLevel, arrival_damage: string|null}  $arrival
+     * @param  array{fixed: array<string, UploadedFile>, damage: list<UploadedFile>, removed_damage: list<int>}  $shots
      * @param  array<int, array{status: VehicleItemStatus, comment: string|null}>  $articles  By the id of the vehicle item.
      */
-    public function handle(Requisition $requisition, VehicleInspection $inspection, User $user, array $arrival, ?UploadedFile $photo, bool $removesPhoto, array $articles): VehicleInspection
+    public function handle(Requisition $requisition, VehicleInspection $inspection, User $user, array $arrival, array $shots, array $articles): VehicleInspection
     {
-        $disk = Storage::disk(SaveVehicleInspection::PhotoDisk);
-        $newPhotoPath = $photo?->store("vehicle-inspections/{$requisition->id}", SaveVehicleInspection::PhotoDisk) ?: null;
-        $previousPhotoPath = null;
+        $storedShots = $this->saveShots->store($requisition, $shots);
+        $replacedShotPaths = [];
 
         try {
-            $inspection = DB::transaction(function () use ($requisition, $inspection, $user, $arrival, $newPhotoPath, $removesPhoto, $articles, &$previousPhotoPath): VehicleInspection {
+            $inspection = DB::transaction(function () use ($requisition, $inspection, $user, $arrival, $storedShots, $articles, &$replacedShotPaths): VehicleInspection {
                 $requisition = $requisition->lockForOpenMutation();
 
                 if (! $requisition->acceptsVehicleInspections()) {
@@ -47,28 +47,25 @@ class RecordVehicleArrival
                     throw ValidationException::withMessages(['arrival_km' => 'Primero se llena la revisión con el kilometraje de salida.']);
                 }
 
-                $previousPhotoPath = $inspection->arrival_photo_path;
-
                 $inspection->fill($arrival)->ensureOdometerGoesUp();
-                $inspection->update([
-                    'arrival_photo_path' => $newPhotoPath ?? ($removesPhoto ? null : $previousPhotoPath),
-                    'arrived_at' => now(),
-                ]);
+                $inspection->update(['arrived_at' => now()]);
                 $this->checkVehicleItems->arrival($inspection, $user, $articles);
+
+                $replacedShotPaths = $this->saveShots->save($inspection, InspectionMoment::Arrival, $storedShots);
+
+                if ($inspection->arrival_damage === null) {
+                    $replacedShotPaths = [...$replacedShotPaths, ...$this->saveShots->removeDamage($inspection, InspectionMoment::Arrival)];
+                }
 
                 return $inspection;
             });
         } catch (Throwable $exception) {
-            if ($newPhotoPath !== null) {
-                $disk->delete($newPhotoPath);
-            }
+            $this->saveShots->discard($storedShots);
 
             throw $exception;
         }
 
-        if ($previousPhotoPath !== null && $previousPhotoPath !== $inspection->arrival_photo_path) {
-            $disk->delete($previousPhotoPath);
-        }
+        $this->saveShots->delete($replacedShotPaths);
 
         return $inspection;
     }

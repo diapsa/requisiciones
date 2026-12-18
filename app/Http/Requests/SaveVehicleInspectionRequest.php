@@ -6,6 +6,7 @@ use App\Enums\FuelLevel;
 use App\Enums\InspectionResult;
 use App\Enums\VehicleCheckPoint;
 use App\Http\Requests\Concerns\ChecksVehicleItems;
+use App\Http\Requests\Concerns\ReceivesVehicleShots;
 use App\Models\VehicleInspection;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -14,11 +15,12 @@ use Illuminate\Validation\Rule;
 
 /**
  * The person responsible fills in the vehicle checklist, or checks the vehicle again. Every point and
- * every article of its inventory is sent each time.
+ * every article of its inventory is sent each time; the photos of the vehicle only when they are new.
  */
 class SaveVehicleInspectionRequest extends FormRequest
 {
     use ChecksVehicleItems;
+    use ReceivesVehicleShots;
 
     /**
      * Largest photo accepted, in kilobytes (10 MB, enough for a photo taken with a phone).
@@ -51,6 +53,7 @@ class SaveVehicleInspectionRequest extends FormRequest
             'notes' => ['nullable', 'string', 'max:1000'],
             'items' => ['required', 'array:'.implode(',', array_column(VehicleCheckPoint::asked(), 'value'))],
             ...$this->articleRules($this->inspection()->itemsToCheck()),
+            ...$this->shotRules($this->inspection()->isPending()),
         ];
 
         foreach (VehicleCheckPoint::asked() as $point) {
@@ -91,6 +94,7 @@ class SaveVehicleInspectionRequest extends FormRequest
             'items.*.photo.mimes' => 'La foto debe ser JPG, PNG o WEBP.',
             'items.*.photo.max' => 'La foto no puede pesar más de 10 MB.',
             ...$this->articleMessages(),
+            ...$this->shotMessages(),
         ];
     }
 

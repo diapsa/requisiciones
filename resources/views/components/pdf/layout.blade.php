@@ -426,6 +426,30 @@
             font-size: 8px;
             color: var(--muted);
         }
+
+        .shots tr {
+            page-break-inside: avoid;
+        }
+
+        .shots td.shot {
+            width: 42%;
+            padding: 3px;
+        }
+
+        .shots td.shot img {
+            display: block;
+            width: 100%;
+            height: 170px;
+            object-fit: contain;
+            background: var(--tint-soft);
+        }
+
+        .photos-title {
+            margin: 10px 0 0;
+            font-size: 9px;
+            font-weight: 600;
+            color: var(--text);
+        }
     </style>
 </head>
 <body>

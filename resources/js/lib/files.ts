@@ -81,3 +81,47 @@ export function fileProblem(
 
     return null;
 }
+
+/**
+ * The photo as a JPEG whose longest side is at most maxSide pixels, so a phone photo of 3 to 8 MB uploads as a few
+ * hundred KB. The original is kept when the browser cannot read it or the smaller one would not weigh less.
+ */
+export async function shrinkPhoto(
+    file: File,
+    maxSide = 1920,
+    quality = 0.8,
+): Promise<File> {
+    let bitmap: ImageBitmap;
+
+    try {
+        bitmap = await createImageBitmap(file, {
+            imageOrientation: 'from-image',
+        });
+    } catch {
+        return file;
+    }
+
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas
+        .getContext('2d')
+        ?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, 'image/jpeg', quality),
+    );
+
+    if (!blob || blob.size >= file.size) {
+        return file;
+    }
+
+    const name = file.name.replace(/\.[^.]+$/, '') || 'foto';
+
+    return new File([blob], `${name}.jpg`, {
+        type: 'image/jpeg',
+        lastModified: file.lastModified,
+    });
+}
