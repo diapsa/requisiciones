@@ -283,12 +283,12 @@ function ShotTile({
     ] ?? { icon: Camera };
 
     return (
-        <li className="grid content-start gap-1">
-            <div {...dropAreaProps} className="relative">
+        <li className="flex flex-col gap-1">
+            <div {...dropAreaProps} className="relative flex flex-1 flex-col">
                 <label
                     htmlFor={inputId}
                     className={cn(
-                        'relative flex aspect-[4/3] cursor-pointer flex-col overflow-hidden rounded-2xl border-2 border-dashed border-input bg-card transition-[border-color,box-shadow,background-color] select-none focus-within:ring-[3px] focus-within:ring-ring/70 hover:bg-muted/50 active:scale-[0.99]',
+                        'relative flex min-h-32 flex-1 cursor-pointer flex-col overflow-hidden rounded-2xl border-2 border-dashed border-input bg-card transition-[border-color,box-shadow,background-color] select-none focus-within:ring-[3px] focus-within:ring-ring/70 hover:bg-muted/50 active:scale-[0.99]',
                         thumbnailUrl && 'border-solid border-emerald-600/60',
                         isNext &&
                             !thumbnailUrl &&
@@ -318,7 +318,7 @@ function ShotTile({
                             </span>
                         </>
                     ) : (
-                        <span className="flex flex-1 flex-col items-center justify-center gap-1 px-2.5 py-2 text-center">
+                        <span className="flex flex-1 flex-col items-center justify-center gap-1 px-2.5 py-3 text-center">
                             <ShotIcon
                                 className={cn(
                                     'size-7 text-muted-foreground',
@@ -330,7 +330,7 @@ function ShotTile({
                                 {option.label}
                                 {isRequired && <RequiredMark />}
                             </span>
-                            <span className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">
+                            <span className="text-[11px] leading-snug text-muted-foreground">
                                 {isDraggingOver ? 'Suéltala aquí' : option.hint}
                             </span>
                         </span>
@@ -606,11 +606,21 @@ export function VehicleShotsSummary({
                 Fotos del vehículo
             </h3>
             {rows.length > 0 && (
-                <div className="grid gap-3 rounded-2xl border bg-card p-3">
-                    <div className="grid grid-cols-2 gap-2 text-xs font-medium text-muted-foreground">
-                        <span>Al salir</span>
-                        <span>Al regresar</span>
-                    </div>
+                <div className="grid gap-x-4 gap-y-3 rounded-2xl border bg-card p-3 sm:grid-cols-2">
+                    {/* On a computer two shots go side by side, so the column names go over each one. */}
+                    {[0, 1].map((column) => (
+                        <div
+                            key={column}
+                            aria-hidden={column === 1}
+                            className={cn(
+                                'grid grid-cols-2 gap-2 text-xs font-medium text-muted-foreground',
+                                column === 1 && 'hidden sm:grid',
+                            )}
+                        >
+                            <span>Al salir</span>
+                            <span>Al regresar</span>
+                        </div>
+                    ))}
                     {rows.map(({ option, departure, arrival }) => (
                         <figure key={option.value} className="grid gap-1.5">
                             <figcaption className="text-sm font-medium">
